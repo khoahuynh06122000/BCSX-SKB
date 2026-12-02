@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 12:04 27/11/2026 · 9 hướng dẫn · 12 bài học · 0 sự cố 30 ngày
+Cập nhật: 17:00 02/12/2026 · 9 hướng dẫn · 12 bài học · 1 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -124,6 +124,7 @@ Cập nhật: 12:04 27/11/2026 · 9 hướng dẫn · 12 bài học · 0 sự c�
 - **Chặn tái phát:** Không để dữ liệu quyết định khoá nghiệp vụ nằm ở localStorage; trạng thái dùng chung phải lưu máy chủ.
 - **Nhận diện:** `hd_cho_so`
 - **Sửa ở:** 51d59e7 2026-11-25
+- **♻️ Tái phát:** 1 lần
 
 ### Tài khoản admin bị bỏ sót vì hồ sơ users ghi "chờ duyệt"
 
@@ -201,3 +202,4 @@ Cập nhật: 12:04 27/11/2026 · 9 hướng dẫn · 12 bài học · 0 sự c�
 
 | Mở lúc | Mức | Sự cố | Đóng |
 |---|---|---|---|
+| 2026-12-02 17:00 | S2 | 1 hóa đơn đã tải tệp TEMPLATE quá 3 ngày chưa điền số | đang mở |
