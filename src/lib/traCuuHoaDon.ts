@@ -35,7 +35,6 @@
 
 import type { Partner, Product, Transaction } from "../types";
 import {
-  dungBangCongNo,
   nhanNgayGiao,
   type BangCongNo,
   type DongCongNo,
@@ -43,6 +42,7 @@ import {
 } from "./congNo";
 import { ngayCham } from "./oNgay";
 import type { HoaDonGhiNhan, ThamChieuHoaDon } from "./hoaDon";
+import { bangTuDong, dongTheoHoaDon } from "./hoaDonTheoChuyen";
 
 /** Một hóa đơn đã phát hành, kèm các dòng hàng hóa dựng lại được. */
 export interface HoaDonDaXuat {
@@ -138,7 +138,7 @@ export interface NenTraCuu {
   daCoSo: HoaDonGhiNhan[];
   /** Tờ đã bị thay thế (bản lưu, có `banChup`). */
   biThayThe: HoaDonGhiNhan[];
-  /** Dòng chi tiết, tra theo `<nhãn đợt>|<mã BP>`. */
+  /** Dòng chi tiết, tra theo id tờ `hoa_don`. */
   theoKhoa: Map<string, DongCongNo[]>;
   /** Thống kê theo đợt của bảng đầy đủ, để lọc lại về sau. */
   theoDot: BangCongNo["theoDot"];
@@ -172,11 +172,6 @@ export function dotTuHoaDon(ds: HoaDonGhiNhan[]): DotChot[] {
     if (!m.has(k)) m.set(k, { id: `dot-${k}`, tuNgay, denNgay });
   });
   return Array.from(m.values()).sort((a, b) => a.tuNgay.localeCompare(b.tuNgay));
-}
-
-/** Khoá nối một dòng bảng với một hóa đơn đã ghi: nhãn đợt + mã BP. */
-function khoaDong(nhanDot: string, maBp: string): string {
-  return `${nhanDot}|${maBp}`;
 }
 
 function trong(s: unknown): string {
@@ -235,53 +230,26 @@ export function nenTraCuu(input: DuLieuTraCuu): NenTraCuu {
   const biThayThe = (input.hoaDon || []).filter(
     (h) => h?.biThayTheBoi && String(h.soHoaDon || "").trim() !== "",
   );
-  const dot = dotTuHoaDon(daCoSo);
-  if (dot.length === 0) {
+  if (daCoSo.length === 0) {
     return { daCoSo: [], biThayThe, theoKhoa: new Map(), theoDot: [] };
   }
 
-  /* Số thật để `dungBangCongNo` gán đúng số vào từng dòng. */
-  const hoaDonThat = new Map<string, { soHoaDon: string; ngayHoaDon: string }>();
-  daCoSo.forEach((h) => {
-    hoaDonThat.set(
-      [
-        String(h.tuNgay || "").slice(0, 10),
-        String(h.denNgay || "").slice(0, 10),
-        h.maBp || h.donVi,
-      ].join("|"),
-      {
-        soHoaDon: String(h.soHoaDon).trim(),
-        ngayHoaDon: String(h.ngayHoaDon || "").slice(0, 10),
-      },
-    );
-  });
-
-  const dayDu = dungBangCongNo({
+  /*
+   * DỰNG THEO TỪNG TỜ (08/12/2026): dòng của tờ = đúng các chuyến ghi trên tờ
+   * (`hoaDonTheoChuyen.ts`), không còn "mọi xuất kho trong khoảng ngày" — phiếu
+   * nhập lùi ngày sau khi tờ đã phát hành không bị tính vào tờ.
+   */
+  const { theoId } = dongTheoHoaDon({
     transactions: input.transactions,
     products: input.products,
     partners: input.partners,
-    dot,
-    /*
-     * Tiền tố rỗng và số 0: phần tra cứu chỉ nhận hóa đơn ĐÃ CÓ SỐ THẬT, nên số
-     * app tự gợi ý không được dùng tới. Truyền tiền tố thật vào đây thì những
-     * đơn vị chưa điền số cũng mang một số trông y như số thật, rất dễ lọt vào
-     * bảng tra cứu.
-     */
-    tienToHoaDon: "",
-    soHoaDonBatDau: 0,
-    hoaDonThat,
+    hoaDon: input.hoaDon,
   });
-
-  /* Nhóm dòng theo (nhãn đợt | mã BP) để nối với hóa đơn đã ghi. */
   const theoKhoa = new Map<string, DongCongNo[]>();
-  dayDu.dong.forEach((d) => {
-    const k = khoaDong(d.ngayGiaoBia, d.maBp || d.donVi);
-    const cu = theoKhoa.get(k);
-    if (cu) cu.push(d);
-    else theoKhoa.set(k, [d]);
-  });
+  daCoSo.forEach((h) => theoKhoa.set(h.id, theoId.get(h.id) || []));
+  const tatCa = daCoSo.flatMap((h) => theoKhoa.get(h.id) || []);
 
-  return { daCoSo, biThayThe, theoKhoa, theoDot: dayDu.theoDot };
+  return { daCoSo, biThayThe, theoKhoa, theoDot: bangTuDong(tatCa).theoDot };
 }
 
 /**
@@ -312,7 +280,7 @@ export function locTraCuu(nen: NenTraCuu, loc: BoLocTraCuu): KetQuaTraCuu {
     const denNgay = String(h.denNgay || "").slice(0, 10);
     const ngayHoaDon = String(h.ngayHoaDon || "").slice(0, 10);
     const nhanDot = nhanNgayGiao(tuNgay, denNgay);
-    const dong = theoKhoa.get(khoaDong(nhanDot, h.maBp || h.donVi)) || [];
+    const dong = theoKhoa.get(h.id) || [];
 
     /*
      * Hóa đơn không còn dòng nào: báo ra kể cả khi đang lọc, vì đây là lỗi dữ

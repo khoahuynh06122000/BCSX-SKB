@@ -21,7 +21,6 @@ import {
   tenTepTraCuu,
   type HoaDonDaXuat,
 } from "../lib/traCuuHoaDon";
-import { nhanNgayGiao } from "../lib/congNo";
 import type { KetQuaThayThe, ToHoaDon } from "../lib/hoaDonThayThe";
 import LapHoaDonThayThe from "./LapHoaDonThayThe";
 import { formatNumber, homNayDiaPhuong } from "../lib/utils";
@@ -129,7 +128,7 @@ export default function TraCuuHoaDon({
         (h.maBp || h.donVi) === maBp,
     );
     if (!ban) return undefined;
-    return { ban, dong: nen.theoKhoa.get(`${nhanNgayGiao(tu, den)}|${maBp}`) || [] };
+    return { ban, dong: nen.theoKhoa.get(ban.id) || [] };
   };
   const soDaCo = useMemo(
     () =>

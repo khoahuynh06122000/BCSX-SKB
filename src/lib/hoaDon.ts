@@ -64,6 +64,16 @@ export interface HoaDonGhiNhan {
    */
   ngayKetXuat?: string;
   /**
+   * CÁC CHUYẾN NẰM TRONG TỜ (anh Khoa 08/12/2026) — mã chứng từ của từng chuyến
+   * giao (`maChuyenHoaDon`), ghi lúc tải tệp TEMPLATE.
+   *
+   * Tờ chỉ gồm ĐÚNG những chuyến này. Chuyến nhập lùi ngày vào khoảng của một
+   * tờ đã phát hành KHÔNG tự rơi vào tờ đó nữa — nó nằm ở "Chưa xuất" để lập
+   * hóa đơn bổ sung. Thiếu trường này = tờ cũ, nhận theo (khoảng ngày × đơn vị).
+   * Xem `src/lib/hoaDonTheoChuyen.ts`.
+   */
+  chuyen?: string[];
+  /**
    * HÓA ĐƠN THAY THẾ (anh Khoa 21/11/2026, đúng quy định hóa đơn điện tử):
    * tờ này thay thế cho các tờ ghi ở đây. Xem `src/lib/hoaDonThayThe.ts`.
    */

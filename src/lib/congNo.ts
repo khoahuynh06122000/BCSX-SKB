@@ -149,6 +149,8 @@ export interface DongCongNo {
   maBp: string;
   /** Khoá các dòng xuất kho đã gộp vào đây — để tra ngược khi số lệch. */
   nguon: string[];
+  /** Id tờ `hoa_don` của dòng — khi bảng nối nhiều tờ (xem `hoaDonTheoChuyen.ts`). */
+  khoaHoaDon?: string;
 }
 
 /** Tiêu đề 18 cột, đúng chính tả file gốc (kể cả dấu cách thừa cuối tên cột). */

@@ -12,7 +12,6 @@
 import { anhCuaHoaDon, tenGocHoaDon } from "../../anh/anhHoaDon";
 import type { AnhChungTu } from "../../anh/moHinh";
 import type { Partner, Product, Transaction } from "../../types";
-import { nhanNgayGiao } from "../congNo";
 import { stableHash } from "../hash";
 import { khoaHoaDon, type HoaDonGhiNhan } from "../hoaDon";
 import {
@@ -87,7 +86,7 @@ const traCuu = (tx: Transaction[], hd: HoaDonGhiNhan[], loai: "" | "thayThe" | "
 };
 const toCua = (nen: Nen, maBp: string): ToHoaDon | undefined => {
   const ban = nen.daCoSo.find((h) => h.maBp === maBp);
-  return ban ? { ban, dong: nen.theoKhoa.get(`${nhanNgayGiao(TU, DEN)}|${maBp}`) || [] } : undefined;
+  return ban ? { ban, dong: nen.theoKhoa.get(ban.id) || [] } : undefined;
 };
 const donViCua = (nen: Nen) => (id: string): DonViDot | undefined => {
   const p = partners.find((x) => x.id === id);

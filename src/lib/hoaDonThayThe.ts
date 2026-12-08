@@ -383,7 +383,7 @@ export function lapThayThe(yc: YeuCauThayThe): KetQuaThayThe {
     phan.push(`${refCu.soHoaDon} → ${refGoc.soHoaDon} (${g.donVi})`);
   } else {
     // Hết hàng: khoá đợt × mã BP của tờ gốc không còn tờ nào.
-    ra.push({ ...nenGoc, soHoaDon: "", ngayHoaDon: "", ngayKetXuat: "", thayTheCho: [] });
+    ra.push({ ...nenGoc, soHoaDon: "", ngayHoaDon: "", ngayKetXuat: "", thayTheCho: [], chuyen: [] });
   }
 
   refDich.forEach(({ d, ref }) => {
@@ -396,6 +396,16 @@ export function lapThayThe(yc: YeuCauThayThe): KetQuaThayThe {
     }
     if (!refGoc) thayCho.push(refCu);
     if (!daCo) phan.push(`${refGoc ? "tờ mới" : `${refCu.soHoaDon} →`} ${ref.soHoaDon} (${d.donVi})`);
+    /*
+     * Tờ ghi theo chuyến (`hoaDonTheoChuyen.ts`): tờ của đơn vị nhận phải ghi
+     * thêm các chuyến dời sang, không thì phần dời sang nằm ở "Chưa xuất".
+     * Tờ cũ chưa có danh sách chuyến thì để nguyên — nó nhận theo khoảng ngày.
+     */
+    const doiSang = yc.chuyen
+      .filter((c) => c.dongMoi.length > 0 && yc.donViCua(c.partnerIdMoi)?.maBp === d.maBp)
+      .map((c) => c.ma);
+    const cuCo = d.to?.ban.chuyen;
+    const chuyen = d.to && !Array.isArray(cuCo) ? undefined : [...new Set([...(cuCo || []), ...doiSang])];
     ra.push({
       id: d.khoa,
       tuNgay: g.tuNgay,
@@ -406,6 +416,7 @@ export function lapThayThe(yc: YeuCauThayThe): KetQuaThayThe {
       ngayHoaDon: ref.ngayHoaDon,
       ngayKetXuat: d.to?.ban.ngayKetXuat || yc.luc,
       thayTheCho: thayCho,
+      ...(chuyen ? { chuyen } : {}),
     });
   });
 
