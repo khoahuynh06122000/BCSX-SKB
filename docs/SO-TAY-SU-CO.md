@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 17:00 02/12/2026 · 9 hướng dẫn · 12 bài học · 1 sự cố 30 ngày
+Cập nhật: 17:00 08/12/2026 · 9 hướng dẫn · 13 bài học · 2 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -67,6 +67,7 @@ Cập nhật: 17:00 02/12/2026 · 9 hướng dẫn · 12 bài học · 1 sự c�
 - **Xử lý:** Dựng lại đúng ca bằng Rules test API (scratchpad thu_luat_*.py), sửa luật, thử đủ bộ ca rồi đẩy.
 - **Chặn tái phát:** Mỗi lần thêm trường vào dữ liệu được luật kiểm `hasOnly`: sửa luật + đẩy luật TRƯỚC code.
 - **Nhận diện:** `permission-denied|insufficient permissions`
+- **♻️ Tái phát:** 1 lần
 
 ### Lượt đọc Firebase cao / sắp vượt hạn mức ngày
 
@@ -86,6 +87,16 @@ Cập nhật: 17:00 02/12/2026 · 9 hướng dẫn · 12 bài học · 1 sự c�
 - **Chặn tái phát:** Chỗ hiện ảnh mới phải dùng quaTrungChuyen.
 
 ## Bài học đã sửa
+
+### Phiếu xuất nhập lùi ngày bị tính vào hóa đơn đã phát hành
+
+- **Mức:** 🔴 KHẨN
+- **Triệu chứng:** Đơn đã giao nhưng không hiện ở "Chưa xuất hóa đơn"; app coi như đã nằm trong tờ cũ dù tờ thật không có.
+- **Nguyên nhân:** Hóa đơn gom theo khoảng ngày × đơn vị; phiếu lập sau lúc tải TEMPLATE mà ngày giao rơi vào khoảng của tờ đã xuất bị tính luôn vào tờ đó.
+- **Xử lý:** Tờ hoa_don ghi đúng danh sách chuyến lúc tải tệp (chuyen[]); dòng không thuộc tờ nào là chưa xuất; ghi bù chuyen[] cho tờ cũ, bỏ chuyến có phiếu lập sau lúc tải.
+- **Chặn tái phát:** Chứng từ đã phát hành phải lưu đúng tập dòng của nó, không suy lại từ khoảng ngày; mọi dòng xuất kho đã ghi phải hoặc thuộc một tờ, hoặc nằm ở Chưa xuất.
+- **Nhận diện:** `nhapSau|Nhập sau khi đã xuất`
+- **Sửa ở:** 285d063 2026-12-08
 
 ### Khung phủ màn hình bị thanh tiêu đề che trên điện thoại — không bấm được chọn ảnh
 
@@ -202,4 +213,5 @@ Cập nhật: 17:00 02/12/2026 · 9 hướng dẫn · 12 bài học · 1 sự c�
 
 | Mở lúc | Mức | Sự cố | Đóng |
 |---|---|---|---|
-| 2026-12-02 17:00 | S2 | 1 hóa đơn đã tải tệp TEMPLATE quá 3 ngày chưa điền số | đang mở |
+| 2026-12-08 17:00 | S2 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | đang mở |
+| 2026-12-02 17:00 | S2 | 1 hóa đơn đã tải tệp TEMPLATE quá 3 ngày chưa điền số | 2026-12-08 17:00 |
