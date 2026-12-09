@@ -14,6 +14,7 @@ import type { HoaDonGhiNhan } from "../lib/hoaDon";
 import {
   bangCuaToMoi,
   bangTuDong,
+  chuyenBoSungCuaTo,
   chuyenChuaXuat,
   dongTheoHoaDon,
   hoaDonHieuLuc,
@@ -95,6 +96,8 @@ interface ToDaXuat {
   soGoiY: string;
   soDaGhi: string;
   ngayDaGhi: string;
+  /** Chuyến nhập lùi ngày, ngày giao thuộc khoảng của một tờ đã xuất trước. */
+  boSung: { ngay: string; moTa: string; soHoaDonCu: string }[];
 }
 
 export default function DebtExport({
@@ -207,6 +210,9 @@ export default function DebtExport({
     return hoaDon
       .filter(hoaDonHieuLuc)
       .filter((h) => !String(h.soHoaDon || "").trim() || ngay10(h.denNgay) >= moc)
+      // Tờ không còn dòng hàng nào (tờ cũ tháng 9 kết xuất theo đợt khai rồi bỏ
+      // dở, hàng đã nằm ở tờ khác) — không có gì để điền số, khỏi hiện dòng trống.
+      .filter((h) => (theoId.get(h.id) || []).length > 0)
       .sort(
         (a, b) =>
           ngay10(a.tuNgay).localeCompare(ngay10(b.tuNgay)) ||
@@ -226,9 +232,10 @@ export default function DebtExport({
           soGoiY,
           soDaGhi: so,
           ngayDaGhi: ngay10(h.ngayHoaDon),
+          boSung: chuyenBoSungCuaTo(h, phanBo.theoHoaDon.get(h.id) || [], hoaDon, products),
         };
       });
-  }, [hoaDon, theoId, goiYDau, tienTo]);
+  }, [hoaDon, theoId, phanBo, products, goiYDau, tienTo]);
   const [hienCaDaDien, setHienCaDaDien] = useState(false);
   const toChoDien = dsTo.filter((d) => !d.soDaGhi);
   const toHienRa = hienCaDaDien ? dsTo : toChoDien;
@@ -848,7 +855,20 @@ export default function DebtExport({
               <BangChotHoaDon
                 khoi={toHienRa.map((d) => {
                   const o = oCuaDong(d);
-                  return { khoa: d.khoa, soHoaDon: o.soHoaDon, ngayHoaDon: o.ngayHoaDon, dong: d.dong };
+                  return {
+                    khoa: d.khoa,
+                    soHoaDon: o.soHoaDon,
+                    ngayHoaDon: o.ngayHoaDon,
+                    dong: d.dong,
+                    ghiChu: d.boSung.length ? (
+                      <span className="text-rose-600">
+                        Gồm đơn nhập sau:{" "}
+                        {d.boSung
+                          .map((b) => `${b.ngay.slice(8, 10)}/${b.ngay.slice(5, 7)} ${b.moTa} (sau ${b.soHoaDonCu})`)
+                          .join("; ")}
+                      </span>
+                    ) : undefined,
+                  };
                 })}
                 onSua={(khoa, truong, giaTri) => suaO(khoa, truong, giaTri)}
                 goiYSo={(khoa) => dsTo.find((x) => x.khoa === khoa)?.soGoiY || ""}

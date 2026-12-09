@@ -8,6 +8,7 @@ import type { Partner, Product, Transaction } from "../../types";
 import { stableHash } from "../hash";
 import { khoaHoaDon, type HoaDonGhiNhan } from "../hoaDon";
 import {
+  chuyenBoSungCuaTo,
   bangCuaToMoi,
   chuyenChuaXuat,
   dongTheoHoaDon,
@@ -177,6 +178,15 @@ eq("tra cuu #313 khong co 206 L Wings", tongSL(kq.hoaDon.find((h) => h.soHoaDon 
   const { theoId: sau } = dongTheoHoaDon({ transactions: txSau, products, partners, hoaDon: hdSau });
   eq("BNC con 206 (a1)", tongSL(sau.get("hd-bnc") || []), 206);
   eq("SPA = 48 lon + 164,8 L", tongSL(sau.get("hd-spa") || []), 212.8);
+}
+
+/* ---------- 10. Ghi chú đơn nhập sau trên tờ bổ sung ---------- */
+{
+  const bs = chuyenBoSungCuaTo(moi1[0], pb1.theoHoaDon.get(moi1[0].id) || [], hd1, products);
+  eq("to bo sung bao 1 chuyen nhap sau", bs.length, 1);
+  eq("ghi so to cu", bs[0]?.soHoaDonCu, "C26TKB#00000313");
+  eq("ngay chuyen nhap sau", bs[0]?.ngay, "2026-11-25");
+  eq("to #313 khong bi bao", chuyenBoSungCuaTo(hd1[0], pb1.theoHoaDon.get(hd1[0].id) || [], hd1, products).length, 0);
 }
 
 console.log(`\n${pass} DUNG / ${fail} SAI`);

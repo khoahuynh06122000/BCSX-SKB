@@ -307,6 +307,54 @@ export function chuyenChuaXuat(
     );
 }
 
+/**
+ * Chuyến của một tờ mà ngày giao rơi vào khoảng của một tờ KHÁC cùng đơn vị đã
+ * kết xuất TRƯỚC — tức đơn nhập lùi ngày, được gộp vào tờ này như hóa đơn bổ
+ * sung. Dùng để ghi chú dưới số hóa đơn, khỏi tưởng đơn đó bị bỏ sót.
+ */
+export function chuyenBoSungCuaTo(
+  h: HoaDonGhiNhan,
+  gd: Transaction[],
+  hoaDon: HoaDonGhiNhan[],
+  products: Product[],
+): { ngay: string; moTa: string; soHoaDonCu: string }[] {
+  const sanPham = new Map(products.map((p) => [p.id, p]));
+  const khac = hoaDon.filter(
+    (x) =>
+      hoaDonHieuLuc(x) &&
+      x.id !== h.id &&
+      khoaDonViHoaDon(x) === khoaDonViHoaDon(h) &&
+      String(x.ngayKetXuat || "") < String(h.ngayKetXuat || "9999"),
+  );
+  const theoMa = new Map<string, Transaction[]>();
+  gd.forEach((t) => {
+    const ma = maChuyenHoaDon(t);
+    theoMa.set(ma, [...(theoMa.get(ma) || []), t]);
+  });
+  const kq: { ngay: string; moTa: string; soHoaDonCu: string }[] = [];
+  theoMa.forEach((ds) => {
+    const ngay = ds.map((t) => ngay10(t.date)).filter(Boolean).sort()[0] || "";
+    const to = khac.find((x) => ngay >= ngay10(x.tuNgay) && ngay <= ngay10(x.denNgay));
+    if (!to) return;
+    const cong = new Map<string, number>();
+    ds.forEach((t) => {
+      const p = sanPham.get(t.productId);
+      const dvt = invoiceUnitOf(p?.category || t.category) === "LIT" ? "L" : "lon";
+      const ten = `${p?.name || t.productName || t.productId}|${dvt}`;
+      cong.set(ten, (cong.get(ten) || 0) + (Number(t.quantity) || 0));
+    });
+    const moTa = [...cong.entries()]
+      .filter(([, sl]) => Math.abs(sl) > 1e-9)
+      .map(([k, sl]) => {
+        const [ten, dvt] = k.split("|");
+        return `${Math.round(sl * 10) / 10} ${dvt} ${ten.replace(/^Bia\s+/i, "")}`;
+      })
+      .join(", ");
+    if (moTa) kq.push({ ngay, moTa, soHoaDonCu: String(to.soHoaDon || "").trim() || nhanNgayGiao(ngay10(to.tuNgay), ngay10(to.denNgay)) });
+  });
+  return kq.sort((a, b) => a.ngay.localeCompare(b.ngay));
+}
+
 /* ------------------------------------------------------------------ */
 /*  LẬP TỜ MỚI TỪ CÁC CHUYẾN ĐÃ CHỌN                                    */
 /* ------------------------------------------------------------------ */
