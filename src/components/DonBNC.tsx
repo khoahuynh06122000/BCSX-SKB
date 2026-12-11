@@ -35,6 +35,7 @@ import { docZip, giaiNen, suaXlsx } from "../lib/zipXlsx";
 import { cn, formatNumber } from "../lib/utils";
 
 import ONgay from "./ONgay";
+import DiemBanMaKho from "./DiemBanMaKho";
 import { isoSangVn } from "../lib/oNgay";
 
 /**
@@ -58,9 +59,19 @@ interface Props {
   partners: Partner[];
   /** Ảnh biên bản của chuyến chứa một dòng — lấy từ bảng ảnh chứng từ. */
   anhCua: (t: Transaction) => string[];
+  /** Admin / kế toán: thêm điểm bán, gắn mã kho Plant – SLoc. */
+  coQuyenDiemBan?: boolean;
+  onLuuDiemBan?: (p: Partner, moi: boolean) => Promise<void>;
 }
 
-export default function DonBNC({ transactions, products, partners, anhCua }: Props) {
+export default function DonBNC({
+  transactions,
+  products,
+  partners,
+  anhCua,
+  coQuyenDiemBan = false,
+  onLuuDiemBan,
+}: Props) {
   const [tuNgay, setTuNgay] = useState(() =>
     format(new Date(new Date().setDate(1)), "yyyy-MM-dd"),
   );
@@ -356,8 +367,9 @@ export default function DonBNC({ transactions, products, partners, anhCua }: Pro
         denNgay,
         boPhan: nhomCuaBoPhan(boPhan) === "NB" ? boPhan : "",
         tenBoPhan,
+        partners,
       }),
-    [transactions, products, tuNgay, denNgay, boPhan, tenBoPhan],
+    [transactions, products, tuNgay, denNgay, boPhan, tenBoPhan, partners],
   );
 
   const [dangTaiDc, setDangTaiDc] = useState(false);
@@ -1052,6 +1064,13 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
             </ul>
           </div>
         </div>
+      )}
+      {nhom === "NB" && (
+        <DiemBanMaKho
+          partners={partners}
+          coQuyen={coQuyenDiemBan && !!onLuuDiemBan}
+          onLuu={(p, moi) => (onLuuDiemBan ? onLuuDiemBan(p, moi) : Promise.resolve())}
+        />
       )}
     </div>
   );

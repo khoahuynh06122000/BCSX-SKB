@@ -28,7 +28,7 @@
  * quán khác, và sai đó không lộ ra ở bất kỳ tổng nào.
  */
 
-import type { Product, Transaction } from "../types";
+import type { Partner, Product, Transaction } from "../types";
 import { nhomCuaBoPhan } from "./nhomBNC";
 import { ngayCham } from "./oNgay";
 
@@ -96,6 +96,27 @@ export const KHO_DIEM_BAN: Record<string, KhoDiemBan> = {
  * Hiện đang rỗng: cả 18 điểm bán Nội bộ đều có mã kho.
  */
 export const CHUA_CO_MA_KHO: string[] = [];
+
+/**
+ * Mã kho admin / kế toán khai trên chính đơn vị (menu Đơn BNC → Điểm bán &
+ * mã kho). Khai rồi thì THẮNG bảng gốc ở trên — để sửa được mã kho bộ phận
+ * đổi mà không phải chờ sửa code. Thiếu một trong hai mã thì coi như chưa khai.
+ */
+export function khoTuDoiTac(p: Partner | undefined): KhoDiemBan | null {
+  const plant = String(p?.plant ?? "").trim();
+  const slog = String(p?.slog ?? "").trim();
+  if (!p || !plant || !slog) return null;
+  const viet =
+    String(p.vietDC ?? "").trim() ||
+    String(p.name ?? "").replace(/^BNC\s*·\s*/i, "").trim().toUpperCase();
+  return { plant, slog, viet };
+}
+
+/** Mã kho của một điểm bán: khai trên đơn vị trước, bảng gốc sau. */
+export function khoCuaDiem(id: string, partners?: Partner[]): KhoDiemBan | null {
+  const p = partners?.find((x) => x.id === id);
+  return khoTuDoiTac(p) ?? KHO_DIEM_BAN[id] ?? null;
+}
 
 /**
  * Những giá trị cố định của tệp, theo đúng phần giải thích ở Sheet3.
@@ -204,6 +225,8 @@ export interface DungFileDieuChuyenInput {
   boPhan?: string;
   /** Tên điểm bán theo mã, lấy từ danh mục đơn vị. */
   tenBoPhan?: Map<string, string>;
+  /** Danh mục đơn vị — để đọc mã kho admin / kế toán khai thêm. */
+  partners?: Partner[];
 }
 
 const ngayCua = (iso: string): string => String(iso ?? "").slice(0, 10);
@@ -303,7 +326,7 @@ export function dungFileDieuChuyen(
 
     const ten =
       input.tenBoPhan?.get(t.partnerId) || t.partnerName || t.partnerId;
-    const kho = KHO_DIEM_BAN[t.partnerId];
+    const kho = khoCuaDiem(t.partnerId, input.partners);
     if (!kho) {
       themThieu(thieuKho, ten, sl);
       return;

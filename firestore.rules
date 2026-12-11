@@ -1276,7 +1276,15 @@ service cloud.firestore {
     match /partners/{partnerId} {
       allow read: if isViewer();
       // Them va sua don vi nhan hang la viec cua nguoi xuat kho.
-      allow create, update: if ghiXuatKho();
+      // RIENG diem ban BNC (AD0103-*) va ma kho dieu chuyen (plant / slog /
+      // vietDC): chi admin + ke toan — gan sai ma kho la chuyen bia vao kho
+      // quan khac.
+      allow create: if isAccountant() ||
+        (ghiXuatKho() && !partnerId.matches('AD0103-.*') &&
+         !request.resource.data.keys().hasAny(['plant', 'slog', 'vietDC']));
+      allow update: if isAccountant() ||
+        (ghiXuatKho() &&
+         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['plant', 'slog', 'vietDC']));
       allow delete: if isOwner();
     }
 

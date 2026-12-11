@@ -2303,7 +2303,8 @@ export default function App() {
     try {
       const batch = writeBatch(db);
       INITIAL_PARTNERS.forEach((p) => {
-        batch.set(doc(db, "partners", p.id), p);
+        // merge: giữ mã kho điều chuyển (plant / slog) admin / kế toán đã khai.
+        batch.set(doc(db, "partners", p.id), p, { merge: true });
       });
       await batch.commit();
       setLoading(false);
@@ -2348,7 +2349,8 @@ export default function App() {
     setLoading(true);
     try {
       const batch = writeBatch(db);
-      INITIAL_PARTNERS.forEach((p) => batch.set(doc(db, "partners", p.id), p));
+      // merge: giữ mã kho điều chuyển (plant / slog) đã khai trên app.
+      INITIAL_PARTNERS.forEach((p) => batch.set(doc(db, "partners", p.id), p, { merge: true }));
       await batch.commit();
       showNotification(
         `Đã cập nhật ${INITIAL_PARTNERS.length} đơn vị vào hệ thống`,
@@ -3935,8 +3937,16 @@ export default function App() {
    */
   const donVi = useMemo(() => {
     const trongCode = new Set(INITIAL_PARTNERS.map((p) => p.id));
+    const fs = new Map(partners.map((p) => [p.id, p]));
     return [
-      ...INITIAL_PARTNERS,
+      // Đơn vị trong code giữ nguyên tên / loại, chỉ nhận thêm mã kho điều
+      // chuyển admin / kế toán khai trên app (Đơn BNC → Điểm bán & mã kho).
+      ...INITIAL_PARTNERS.map((p) => {
+        const f = fs.get(p.id);
+        return f && (f.plant || f.slog || f.vietDC)
+          ? { ...p, plant: f.plant, slog: f.slog, vietDC: f.vietDC }
+          : p;
+      }),
       ...partners.filter(
         (p) =>
           !trongCode.has(p.id) &&
@@ -11501,6 +11511,15 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                     products={products}
                     partners={donVi}
                     anhCua={anhCuaDong}
+                    coQuyenDiemBan={isOwner || vaiTroXem === "KE_TOAN"}
+                    onLuuDiemBan={async (p, moi) => {
+                      await setDoc(doc(db, "partners", p.id), p, { merge: true });
+                      alert(
+                        moi
+                          ? `Đã thêm điểm bán ${p.name} (Plant ${p.plant} – SLoc ${p.slog}).`
+                          : `Đã gắn mã kho cho ${p.name}: Plant ${p.plant} – SLoc ${p.slog}.`,
+                      );
+                    }}
                   />
                 </Card>
               </div>

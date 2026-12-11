@@ -105,6 +105,12 @@ export interface Partner {
   phone?: string;
   address?: string;
   type: 'SUPPLIER' | 'AGENT' | 'RESTAURANT' | 'INDIVIDUAL';
+  /** Điểm bán BNC: Receipt Plant nhận bia điều chuyển (admin / kế toán khai). */
+  plant?: string;
+  /** Điểm bán BNC: Receipt Storage Location. */
+  slog?: string;
+  /** Chữ viết trong tiêu đề chứng từ điều chuyển `ĐC Bia <viết> dd.MM`. */
+  vietDC?: string;
 }
 
 export interface Transaction {

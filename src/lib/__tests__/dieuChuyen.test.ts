@@ -24,6 +24,7 @@ import {
   COT,
   dungFileDieuChuyen,
   KHO_DIEM_BAN,
+  khoCuaDiem,
   khungDong,
   SO_COT_DC,
   tieuDeChungTu,
@@ -709,6 +710,23 @@ eq(
     }).ngoaiNoiBo.length,
     0,
   );
+}
+
+/* ---- Mã kho admin / kế toán khai trên app ---- */
+{
+  const khai = [
+    ...INITIAL_PARTNERS.filter((p) => p.id !== "AD0103-CV"),
+    { id: "AD0103-QUANMOI", sapCode: "AD0103", name: "BNC · Quán Mới", type: "AGENT" as const, plant: "1999", slog: "2999" },
+    { id: "AD0103-CV", sapCode: "AD0103", name: "BNC · Cầu Vàng", type: "AGENT" as const, plant: "1050", slog: "2099", vietDC: "CV" },
+  ];
+  eq("diem moi khai tren app co ma kho", khoCuaDiem("AD0103-QUANMOI", khai), { plant: "1999", slog: "2999", viet: "QUÁN MỚI" });
+  eq("ma khai thang bang goc", khoCuaDiem("AD0103-CV", khai)?.slog, "2099");
+  eq("khong khai thi dung bang goc", khoCuaDiem("AD0103-LHB", khai), KHO_DIEM_BAN["AD0103-LHB"]);
+  eq("thieu slog la chua khai", khoCuaDiem("AD0103-X", [{ id: "AD0103-X", name: "X", type: "AGENT", plant: "1" }]), null);
+  const f = dungFileDieuChuyen({ transactions, products: INITIAL_PRODUCTS, tuNgay: "", denNgay: "", partners: khai });
+  eq("quan moi khong con bi giu lai", f.thieuMaKho.length, 0);
+  eq("dong quan moi mang plant khai", f.dong.filter((d) => d.partnerId === "AD0103-QUANMOI").map((d) => d.plant + "-" + d.slog), ["1999-2999"]);
+  eq("tieu de dung chu viet suy tu ten", f.dong.find((d) => d.partnerId === "AD0103-QUANMOI")?.tieuDe.startsWith("ĐC Bia QUÁN MỚI"), true);
 }
 
 console.log(`\n${pass} DUNG / ${fail} SAI`);
