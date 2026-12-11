@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 17:00 09/12/2026 · 9 hướng dẫn · 14 bài học · 3 sự cố 30 ngày
+Cập nhật: 17:00 11/12/2026 · 9 hướng dẫn · 14 bài học · 3 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -223,6 +223,6 @@ Cập nhật: 17:00 09/12/2026 · 9 hướng dẫn · 14 bài học · 3 sự c�
 
 | Mở lúc | Mức | Sự cố | Đóng |
 |---|---|---|---|
-| 2026-12-09 17:00 | S1 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | đang mở |
+| 2026-12-09 17:00 | S1 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | 2026-12-11 17:00 |
 | 2026-12-08 17:00 | S2 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | 2026-12-09 17:00 |
 | 2026-12-02 17:00 | S2 | 1 hóa đơn đã tải tệp TEMPLATE quá 3 ngày chưa điền số | 2026-12-08 17:00 |
