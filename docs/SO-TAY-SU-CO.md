@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 17:00 11/12/2026 · 9 hướng dẫn · 14 bài học · 3 sự cố 30 ngày
+Cập nhật: 17:00 12/12/2026 · 9 hướng dẫn · 14 bài học · 4 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -77,6 +77,7 @@ Cập nhật: 17:00 11/12/2026 · 9 hướng dẫn · 14 bài học · 3 sự c�
 - **Xử lý:** Nhắc đóng bớt tab, bớt F5. Tìm onSnapshot cả bảng mới thêm. Vượt hẳn thì chờ đặt lại, bật thông báo bộ phận.
 - **Chặn tái phát:** Không thêm onSnapshot cả bảng mới; màn quản trị dùng getDocs lúc mở. Giữ persistentLocalCache.
 - **Nhận diện:** `han_muc|resource-exhausted|quota`
+- **♻️ Tái phát:** 1 lần
 
 ### Ảnh chứng từ không hiện trên một máy
 
@@ -223,6 +224,7 @@ Cập nhật: 17:00 11/12/2026 · 9 hướng dẫn · 14 bài học · 3 sự c�
 
 | Mở lúc | Mức | Sự cố | Đóng |
 |---|---|---|---|
+| 2026-12-12 17:00 | S2 | Lượt đọc Firebase sắp / đã vượt hạn mức ngày | đang mở |
 | 2026-12-09 17:00 | S1 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | 2026-12-11 17:00 |
 | 2026-12-08 17:00 | S2 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | 2026-12-09 17:00 |
 | 2026-12-02 17:00 | S2 | 1 hóa đơn đã tải tệp TEMPLATE quá 3 ngày chưa điền số | 2026-12-08 17:00 |
