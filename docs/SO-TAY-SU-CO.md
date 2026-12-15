@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 17:00 14/12/2026 · 9 hướng dẫn · 14 bài học · 4 sự cố 30 ngày
+Cập nhật: 17:00 15/12/2026 · 9 hướng dẫn · 14 bài học · 4 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -67,7 +67,7 @@ Cập nhật: 17:00 14/12/2026 · 9 hướng dẫn · 14 bài học · 4 sự c�
 - **Xử lý:** Dựng lại đúng ca bằng Rules test API (scratchpad thu_luat_*.py), sửa luật, thử đủ bộ ca rồi đẩy.
 - **Chặn tái phát:** Mỗi lần thêm trường vào dữ liệu được luật kiểm `hasOnly`: sửa luật + đẩy luật TRƯỚC code.
 - **Nhận diện:** `permission-denied|insufficient permissions`
-- **♻️ Tái phát:** 3 lần
+- **♻️ Tái phát:** 4 lần
 
 ### Lượt đọc Firebase cao / sắp vượt hạn mức ngày
 
@@ -224,7 +224,7 @@ Cập nhật: 17:00 14/12/2026 · 9 hướng dẫn · 14 bài học · 4 sự c�
 
 | Mở lúc | Mức | Sự cố | Đóng |
 |---|---|---|---|
-| 2026-12-14 17:00 | S2 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | đang mở |
+| 2026-12-15 17:00 | S1 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | đang mở |
+| 2026-12-14 17:00 | S2 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | 2026-12-15 17:00 |
 | 2026-12-12 17:00 | S2 | Lượt đọc Firebase sắp / đã vượt hạn mức ngày | 2026-12-13 17:00 |
-| 2026-12-09 17:00 | S1 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | 2026-12-11 17:00 |
 | 2026-12-02 17:00 | S2 | 1 hóa đơn đã tải tệp TEMPLATE quá 3 ngày chưa điền số | 2026-12-08 17:00 |
