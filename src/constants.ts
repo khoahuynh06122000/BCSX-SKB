@@ -25,6 +25,8 @@ export const INITIAL_PRODUCTS: Product[] = [
   { id: 'p5', name: 'Bia Wings Dark Lager 330ml', materialCode: '10168111', category: 'Lon', unit: 'Lon', price: 17083, conversionFactor: 1, capacityPerUnit: 330 },
   { id: 'p18', name: 'Bia Rosa Garden Light Lager', materialCode: '10218490', category: 'Lít', unit: 'Lít', price: 45000, conversionFactor: 1, capacityPerUnit: 1000 },
   { id: 'p14', name: 'BNC_ Bia Tail 20 lít/ bom', materialCode: '10224742', category: 'Lít', unit: 'Lít', price: 47000, conversionFactor: 1, capacityPerUnit: 1000 },
+  // Thêm 16/12/2026 theo anh Khoa: mã bia 101, đơn vị tính Lít (keg 20 L/bom).
+  { id: 'p19', name: 'Bia Light Marzen Lager 20lit/bom', materialCode: '101', category: 'Lít', unit: 'Lít', price: 45000, conversionFactor: 1, capacityPerUnit: 1000 },
 ];
 
 /**
