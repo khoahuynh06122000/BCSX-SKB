@@ -129,3 +129,26 @@ export function dongCuNgoaiTep<
     return !tep.thuocTep(t.id);
   });
 }
+
+/**
+ * TÁCH DÒNG LỆCH: dòng nào được phép xoá khi nạp lại tệp, dòng nào phải giữ.
+ *
+ * Dòng ĐÃ XÁC NHẬN GIAO (`completed`) hoặc ĐÃ CÓ ẢNH biên bản là chứng từ đã
+ * chốt với bên nhận — nạp lại tệp KHÔNG BAO GIỜ được xoá nó. Ngày 18/12/2026
+ * một lần nạp lại tệp đã xoá 13 phiếu 06–08/12 đã chụp ảnh xác nhận (ảnh còn,
+ * dòng hàng mất) chỉ vì tệp lần đó thiếu cột của các phiếu ấy. Tệp thiếu cột
+ * thì có thể là tệp chưa đủ, không phải bằng chứng đơn đã bỏ.
+ *
+ * Chỉ dòng còn đi đường, chưa ảnh mới được đề nghị xoá.
+ */
+export function tachDongLech<
+  T extends { id: string; status?: string },
+>(dongLech: T[], coAnh: (t: T) => boolean): { xoaDuoc: T[]; giuLai: T[] } {
+  const xoaDuoc: T[] = [];
+  const giuLai: T[] = [];
+  dongLech.forEach((t) => {
+    if (t.status === "completed" || coAnh(t)) giuLai.push(t);
+    else xoaDuoc.push(t);
+  });
+  return { xoaDuoc, giuLai };
+}

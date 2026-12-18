@@ -206,7 +206,7 @@ import {
 import { DANH_SACH_VAI_TRO, canChuKy, quyenCua, tenVaiTro, vaiTroDeChon } from "./lib/quyen";
 import { dauCuaLoai } from "./lib/tonKho";
 import type { TkhoNhapDraft } from "./lib/tkhoXuat";
-import { danhKhoaBbgn, type BbgnDraft, dongCuNgoaiTep } from "./lib/bbgn";
+import { danhKhoaBbgn, type BbgnDraft, dongCuNgoaiTep, tachDongLech } from "./lib/bbgn";
 import DebtExport from "./components/DebtExport";
 import TraCuuHoaDon from "./components/TraCuuHoaDon";
 import DanhBa from "./components/DanhBa";
@@ -2610,19 +2610,45 @@ export default function App() {
       thuocTep: (id) => [...tienToMoi].some((p) => id.startsWith(p)),
       donVi: new Set(drafts.map((d) => d.partnerId)),
     });
-    // Luật: người thường chỉ xoá được đơn còn đi đường.
-    // Chỉ admin xoá được dữ liệu.
-    const lechXoaDuoc = isOwner ? dongLech : [];
+    /*
+     * Dòng đã xác nhận giao / đã có ảnh KHÔNG BAO GIỜ bị nạp lại xoá
+     * (`tachDongLech`) — chỉ báo ra. Chỉ admin xoá được dòng còn lại.
+     */
+    const { xoaDuoc: lechChuaChot, giuLai: lechDaChot } = tachDongLech(
+      dongLech,
+      (t) => (anhTheoChungTu.get(maChungTuCuaDong(t))?.length || 0) > 0,
+    );
+    const lechXoaDuoc = isOwner ? lechChuaChot : [];
+    const moTaDon = (ds: Transaction[]) => {
+      const don = new Map<string, string>();
+      ds.forEach((t) =>
+        don.set(
+          `${String(t.date).slice(0, 10)}|${t.partnerId}`,
+          `${String(t.date).slice(8, 10)}/${String(t.date).slice(5, 7)} ${t.partnerName || t.partnerId}`,
+        ),
+      );
+      const ten = [...don.values()].sort();
+      return ten.slice(0, 12).join(", ") + (ten.length > 12 ? `, … (${ten.length} đơn)` : "");
+    };
+    if (lechDaChot.length) {
+      alert(
+        `Có ${lechDaChot.length} dòng ĐÃ XÁC NHẬN GIAO / ĐÃ CÓ ẢNH của lần nạp trước không có trong tệp này:\n` +
+          moTaDon(lechDaChot) +
+          "\n\nCác dòng này được GIỮ NGUYÊN (không xoá khi nạp lại). Nếu tệp này thiếu cột, " +
+          "hãy kiểm lại tệp. Đơn thật sự sai thì xoá riêng từng đơn ở Lịch sử / Đơn đi đường.",
+      );
+    }
     let xoaThem: Transaction[] = [];
     if (
-      dongLech.length &&
+      lechChuaChot.length &&
       window.confirm(
-        `Có ${dongLech.length} dòng của lần nạp trước (cùng kỳ, cùng đơn vị) KHÔNG CÒN ` +
-          "trong tệp này — thường do tệp đã sửa ngày, điểm bán hoặc đơn vị.\n\n" +
-          "Giữ lại thì hàng bị trừ kho HAI LẦN và công nợ cộng hai lần.\n\n" +
+        `Có ${lechChuaChot.length} dòng CÒN ĐI ĐƯỜNG của lần nạp trước (cùng kỳ, cùng đơn vị) KHÔNG CÒN ` +
+          "trong tệp này — thường do tệp đã sửa ngày, điểm bán hoặc đơn vị:\n" +
+          moTaDon(lechChuaChot) +
+          "\n\nGiữ lại thì hàng bị trừ kho HAI LẦN.\n\n" +
           `OK = xoá ${lechXoaDuoc.length} dòng đó rồi nạp\nCancel = giữ nguyên, chỉ nạp tệp` +
-          (lechXoaDuoc.length < dongLech.length
-            ? `\n\n${dongLech.length - lechXoaDuoc.length} dòng chỉ admin ` +
+          (lechXoaDuoc.length < lechChuaChot.length
+            ? `\n\n${lechChuaChot.length - lechXoaDuoc.length} dòng chỉ admin ` +
               "xoá được — sẽ còn lại, báo admin nạp lại tệp này."
             : ""),
       )

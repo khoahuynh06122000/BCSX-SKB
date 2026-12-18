@@ -11,7 +11,7 @@
  * cùng ngày không đè nhau.
  */
 
-import { danhKhoaBbgn, dongCuNgoaiTep } from "../bbgn";
+import { danhKhoaBbgn, dongCuNgoaiTep, tachDongLech } from "../bbgn";
 import { stableHash } from "../hash";
 
 let pass = 0;
@@ -121,6 +121,23 @@ const eq = (name: string, a: unknown, b: unknown) => {
     dongCuNgoaiTep(cu, { tienTo: "bbgn-", ngay: [], thuocTep: () => false }),
     [],
   );
+}
+
+/*
+ * NAP LAI TEP KHONG DUOC XOA DON DA XAC NHAN (18/12/2026: mat 13 phieu da co anh).
+ */
+{
+  console.log("\n· Tach dong lech: giu don da chot");
+  const lech = [
+    { id: "bbgn-a-l0", status: "completed" },
+    { id: "bbgn-b-l0", status: "in_transit" },
+    { id: "bbgn-c-l0", status: "in_transit" },
+  ];
+  const coAnh = (t: { id: string }) => t.id === "bbgn-c-l0";
+  const kq = tachDongLech(lech, coAnh);
+  eq("chi xoa dong di duong chua anh", kq.xoaDuoc.map((t) => t.id), ["bbgn-b-l0"]);
+  eq("giu dong da giao va dong co anh", kq.giuLai.map((t) => t.id), ["bbgn-a-l0", "bbgn-c-l0"]);
+  eq("rong", tachDongLech([], () => false), { xoaDuoc: [], giuLai: [] });
 }
 
 console.log(`\n=========== ${pass} DUNG / ${fail} SAI ===========\n`);
