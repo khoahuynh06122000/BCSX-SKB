@@ -95,3 +95,22 @@ export function boGiaoDichPhieuDaHuy<T extends GiaoDichCoNguon>(
   return transactions.filter((t) => !daHuy.has(nguonCuaGiaoDich(t)));
 }
 
+
+/**
+ * MÃ CHUYẾN CHO MỘT LẦN NẠP TỆP — tránh mã của phiếu ĐÃ HỦY.
+ *
+ * Mã chuyến nạp từ tệp suy từ nội dung (`multi-` + băm ngày|đơn vị|cột) để
+ * nạp lại không sinh chuyến thứ hai. Nhưng nếu phiếu của mã đó đã bị HỦY rồi
+ * nạp lại, chuyến mới mang ĐÚNG mã cũ: sổ số phiếu thấy mã đã có số (số đã
+ * hủy) nên không cấp số mới, còn mọi báo cáo bỏ dòng của phiếu hủy → đơn biến
+ * mất (NH 1901 ngày 06/12/2026). Mã đã hủy thì lấy mã kế tiếp `…|lai1`, `…|lai2`.
+ */
+export function maChuyenTranhHuy(
+  khoa: string,
+  daHuy: Set<string>,
+  bam: (s: string) => string,
+): string {
+  let ma = "multi-" + bam(khoa);
+  for (let k = 1; daHuy.has(ma) && k < 50; k++) ma = "multi-" + bam(`${khoa}|lai${k}`);
+  return ma;
+}

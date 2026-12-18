@@ -12,6 +12,7 @@
  */
 
 import {
+  maChuyenTranhHuy,
   boGiaoDichPhieuDaHuy,
   giaoDichConSotCuaPhieuDaHuy,
   nguonCuaGiaoDich,
@@ -177,6 +178,22 @@ eq("so rong", nguonPhieuDaHuy([]).size, 0);
 {
   const ds = [{ id: "a1", type: "IN", slipCode: "SLIP-11" }];
   eq("khong co phieu huy nao", boGiaoDichPhieuDaHuy(ds, new Set()).length, 1);
+}
+
+{
+  console.log("\n· Ma chuyen nap lai tranh ma phieu da huy");
+  const bam = (x: string) => x.replace(/\|/g, "_");
+  eq("chua huy giu ma goc", maChuyenTranhHuy("06|1901|3", new Set(), bam), "multi-06_1901_3");
+  eq(
+    "ma goc da huy -> ma moi",
+    maChuyenTranhHuy("06|1901|3", new Set(["multi-06_1901_3"]), bam),
+    "multi-06_1901_3_lai1",
+  );
+  eq(
+    "huy hai lan -> lai2",
+    maChuyenTranhHuy("06|1901|3", new Set(["multi-06_1901_3", "multi-06_1901_3_lai1"]), bam),
+    "multi-06_1901_3_lai2",
+  );
 }
 
 console.log(`\n${pass} DUNG / ${fail} SAI`);

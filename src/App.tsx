@@ -252,6 +252,7 @@ import {
 import {
   boGiaoDichPhieuDaHuy,
   giaoDichConSotCuaPhieuDaHuy,
+  maChuyenTranhHuy,
   nguonPhieuDaHuy,
 } from "./lib/phieuHuy";
 import { chuanTen, ghiChuHienThi } from "./lib/ghiChu";
@@ -2848,7 +2849,8 @@ export default function App() {
         // hai biên bản riêng, hai lần ký riêng — phải tải được ảnh riêng.
         const groupKey = `${d.dateKey}|${d.partnerId}|${d.cot ?? -1}`;
         if (!groupIds.has(groupKey)) {
-          groupIds.set(groupKey, "multi-" + stableHash(groupKey));
+          // Mã của phiếu đã hủy thì lấy mã mới, không thì đơn bị ẩn và không có số.
+          groupIds.set(groupKey, maChuyenTranhHuy(groupKey, nguonPhieuDaHuy(soPhieu), stableHash));
         }
         const referenceGroupId = groupIds.get(groupKey)!;
 
