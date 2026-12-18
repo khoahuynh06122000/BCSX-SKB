@@ -260,6 +260,21 @@ export function parseTkhoDate(cell: any): string | null {
 }
 
 /**
+ * Ô này có phải MÃ VẬT TƯ không.
+ *
+ * Mã SAP là dãy từ 6 chữ số trở lên. Nhưng mặt hàng mới chưa có mã SAP thì
+ * dùng MÃ TẠM ngắn (vd "101" cho Bia Light Marzen Lager) — chỉ đòi 6 chữ số
+ * thì dòng đó bị bỏ qua lặng lẽ, xuất kho không ghi. Nên mã ngắn vẫn nhận nếu
+ * ĐÚNG là mã của một mặt hàng trong danh mục (số dòng / số thứ tự lạc vào cột
+ * mã thì không khớp danh mục, vẫn bị bỏ).
+ */
+const laMaVatTu = (code: string, maDanhMuc: ReadonlySet<string>): boolean =>
+  /^\d{6,}$/.test(code) || (/^\d+$/.test(code) && maDanhMuc.has(code));
+
+const maCuaDanhMuc = (products: readonly Product[]): Set<string> =>
+  new Set(products.map((p) => S(p.materialCode)).filter(Boolean));
+
+/**
  * Đọc một sheet "T Kho" thành danh sách giao dịch xuất kho.
  *
  * `rows` là mảng hai chiều lấy từ `XLSX.utils.sheet_to_json(ws, { header: 1 })`.
@@ -281,6 +296,8 @@ export function parseTkhoXuat(
     haoHutLac: [],
     dateRange: null,
   };
+
+  const maDanhMuc = maCuaDanhMuc(products);
 
   // --- Dò hàng tiêu đề bằng ô "MÃ HÀNG" -------------------------------
   let hRow = -1;
@@ -322,7 +339,7 @@ export function parseTkhoXuat(
     // Cột mã: cột trái nhất mà các hàng dưới có mã vật tư.
     for (let c = 0; c < 6 && codeCol < 0; c++) {
       for (let r = hRow + 2; r < Math.min(rows.length, hRow + 20); r++) {
-        if (/^\d{6,}$/.test(S((rows[r] || [])[c]))) {
+        if (laMaVatTu(S((rows[r] || [])[c]), maDanhMuc)) {
           codeCol = c;
           break;
         }
@@ -457,7 +474,7 @@ export function parseTkhoXuat(
   for (let r = hRow + 2; r < rows.length; r++) {
     const row = rows[r] || [];
     const code = S(row[codeCol]);
-    if (!/^\d{6,}$/.test(code)) continue;
+    if (!laMaVatTu(code, maDanhMuc)) continue;
 
     const product = byCode.get(code);
     let tuBangCheo = 0;
@@ -660,6 +677,8 @@ export function parseTkhoNhap(
     if (p.materialCode) byCode.set(S(p.materialCode), p);
   });
 
+  const maDanhMuc = maCuaDanhMuc(products);
+
   const hai = (n: number) => String(n).padStart(2, "0");
   const ngayCuaCot = (c: number): string | null => {
     const n = Number(S(rNgay[c]));
@@ -676,7 +695,7 @@ export function parseTkhoNhap(
   for (let r = hRow + 2; r < rows.length; r++) {
     const row = rows[r] || [];
     const code = S(row[codeCol]);
-    if (!/^\d{6,}$/.test(code)) continue;
+    if (!laMaVatTu(code, maDanhMuc)) continue;
     const product = byCode.get(code);
     if (!product) continue;
 

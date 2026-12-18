@@ -573,5 +573,54 @@ eq("o trong", docCotHaoHut(""), { laHao: false, tenGoc: "" });
   eq("van bao hao hut lac", kq.haoHutLac.length, 1);
 }
 
+/*
+ * MA TAM NGAN (chua co ma SAP): "101" Bia Light Marzen Lager.
+ * Ban cu chi nhan ma tu 6 chu so -> dong nay bi bo qua lang le.
+ */
+{
+  console.log("\n20. Ma tam ngan cua mat hang moi");
+  const coMaTam: Product[] = [
+    ...products,
+    {
+      id: "p19",
+      name: "Bia Light Marzen Lager 20lit/bom",
+      materialCode: "101",
+      category: "Lít",
+      unit: "Lít",
+      price: 45000,
+      conversionFactor: 1,
+      capacityPerUnit: 1000,
+    },
+  ];
+  const rows: any[][] = [
+    ["MÃ HÀNG", "TÊN HÀNG", "Ngày", "10.12.26", "11.12.26"],
+    [null, null, "Điểm bán", "NH 1901", "NH 1901"],
+    ["10168107", "Bia hoi", "lít", 100, null],
+    [101, "Bia Light Marzen Lager 20lit/bom", "lít", 41.2, 20.6],
+    [102, "Ma ngan khong co trong danh muc", "lít", 5, null],
+  ];
+  const kq = parseTkhoXuat(rows, "Sheet1", coMaTam);
+  const marzen = kq.drafts.filter((d) => d.productId === "p19");
+  eq("ma 101 (o so) duoc doc", marzen.length, 2);
+  eq("dung so luong", marzen.map((d) => d.quantity), [41.2, 20.6]);
+  eq("ma ngan la khong thanh dong, khong bao ma la", kq.unknownCodes.length, 0);
+  eq("van doc dong ma SAP", kq.drafts.filter((d) => d.productId === "p1").length, 1);
+  eq(
+    "khong co mat hang ma tam thi khong doc",
+    parseTkhoXuat(rows, "Sheet1", products).drafts.length,
+    1,
+  );
+
+  const nhap: any[][] = [
+    ["XUẤT HÀNG THÁNG 12 /2026"],
+    [null, null, null, null, null, null, null, "Nhập Kho", null, null, null, "Xuất kho"],
+    ["STT", "MÃ HÀNG", "TÊN HÀNG", "Ngày", null, null, null, "1", "2", "3", null, "01.12.26", null, "Cộng"],
+    [null, null, null, "Điểm bán", "Tổng Nhập", "Tổng Xuất", "Tồn Đầu", null, null, null, null, "NH 1901", "MFV", null],
+    [1, "101", "Bia Light Marzen", null, 206, 0, 20.6, 206, null, null, null, null, null, null],
+  ];
+  const kn = parseTkhoNhap(nhap, "T Kho T12", coMaTam);
+  eq("phan nhap doc ma 101", kn.drafts.filter((d) => d.productId === "p19").length, 2);
+}
+
 console.log(`\n=========== ${pass} DUNG / ${fail} SAI ===========\n`);
 process.exit(fail > 0 ? 1 : 0);
