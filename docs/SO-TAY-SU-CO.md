@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 17:00 17/12/2026 · 9 hướng dẫn · 14 bài học · 4 sự cố 30 ngày
+Cập nhật: 17:00 18/12/2026 · 9 hướng dẫn · 18 bài học · 4 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -67,7 +67,7 @@ Cập nhật: 17:00 17/12/2026 · 9 hướng dẫn · 14 bài học · 4 sự c�
 - **Xử lý:** Dựng lại đúng ca bằng Rules test API (scratchpad thu_luat_*.py), sửa luật, thử đủ bộ ca rồi đẩy.
 - **Chặn tái phát:** Mỗi lần thêm trường vào dữ liệu được luật kiểm `hasOnly`: sửa luật + đẩy luật TRƯỚC code.
 - **Nhận diện:** `permission-denied|insufficient permissions`
-- **♻️ Tái phát:** 5 lần
+- **♻️ Tái phát:** 6 lần
 
 ### Lượt đọc Firebase cao / sắp vượt hạn mức ngày
 
@@ -77,7 +77,7 @@ Cập nhật: 17:00 17/12/2026 · 9 hướng dẫn · 14 bài học · 4 sự c�
 - **Xử lý:** Nhắc đóng bớt tab, bớt F5. Tìm onSnapshot cả bảng mới thêm. Vượt hẳn thì chờ đặt lại, bật thông báo bộ phận.
 - **Chặn tái phát:** Không thêm onSnapshot cả bảng mới; màn quản trị dùng getDocs lúc mở. Giữ persistentLocalCache.
 - **Nhận diện:** `han_muc|resource-exhausted|quota`
-- **♻️ Tái phát:** 2 lần
+- **♻️ Tái phát:** 3 lần
 
 ### Ảnh chứng từ không hiện trên một máy
 
@@ -88,6 +88,46 @@ Cập nhật: 17:00 17/12/2026 · 9 hướng dẫn · 14 bài học · 4 sự c�
 - **Chặn tái phát:** Chỗ hiện ảnh mới phải dùng quaTrungChuyen.
 
 ## Bài học đã sửa
+
+### Nạp Excel xuất kho không ghi mặt hàng mang mã tạm ngắn
+
+- **Mức:** 🔴 KHẨN
+- **Triệu chứng:** Nạp file Excel xuất kho thì dòng Bia Light Marzen Lager (mã 101) không lên, không báo lỗi gì
+- **Nguyên nhân:** Bộ đọc sheet T Kho chỉ coi ô là mã vật tư khi có từ 6 chữ số trở lên, mã tạm 101 bị bỏ qua lặng lẽ
+- **Xử lý:** Mã ngắn vẫn nhận nếu trùng đúng mã một mặt hàng trong danh mục (laMaVatTu), áp cho cả phần xuất, phần nhập và dò cột mã
+- **Chặn tái phát:** Không lọc mã vật tư theo độ dài cố định; đối chiếu với danh mục, dòng không khớp phải báo ra
+- **Nhận diện:** `tkhoXuat d{6,}`
+- **Sửa ở:** a6a5eb1 2026-12-18
+
+### Đơn nạp lại sau khi hủy phiếu bị ẩn, không có số phiếu
+
+- **Mức:** 🔴 KHẨN
+- **Triệu chứng:** Đơn NH 1901 ngày 06/12 đã nạp lại và xác nhận ảnh nhưng không hiện ở xuất kho, Chưa xuất hóa đơn, file
+- **Nguyên nhân:** Mã chuyến nạp từ tệp suy từ ngày, đơn vị, cột nên nạp lại ra đúng mã của phiếu đã hủy; sổ không cấp số mới và báo cáo bỏ dòng của phiếu hủy
+- **Xử lý:** maChuyenTranhHuy chọn mã mới khi mã gốc thuộc phiếu đã hủy
+- **Chặn tái phát:** Mã chứng từ suy từ nội dung phải tránh mã đã hủy; sau khi hủy phiếu, nạp lại phải ra chứng từ mới
+- **Nhận diện:** `PX-261206-01`
+- **Sửa ở:** 7bc599c 2026-12-18
+
+### Nạp lại BBGN làm mất dòng của chuyến thứ hai cùng ngày cùng điểm bán
+
+- **Mức:** 🔴 KHẨN
+- **Triệu chứng:** Lễ Hội Bia 07/12 và 10/12 thiếu dòng so với BBGN dù đã xác nhận ảnh
+- **Nguyên nhân:** Mã dòng đánh theo thứ tự xuất hiện trong tệp; tệp nạp lại chỉ có một chuyến thì chuyến đó đè lên dòng đã xác nhận của chuyến kia, dòng còn lại bị xoá không hỏi
+- **Xử lý:** ganKhoaBbgn đối chiếu dòng đã xác nhận cùng số lượng để giữ đúng mã, lấy mã trống khi khác số; bước dọn dòng thừa không xoá dòng đã xác nhận hoặc có ảnh
+- **Chặn tái phát:** Khoá suy từ nội dung có số thứ tự phải đối chiếu dữ liệu đã có trước khi ghi đè; dòng đã xác nhận không bao giờ bị nạp tệp ghi đè hay xoá
+- **Nhận diện:** `bbgn- -l1-0`
+- **Sửa ở:** 0a89363 2026-12-18
+
+### Nạp lại file BBGN xoá mất phiếu xuất đã xác nhận
+
+- **Mức:** 🔴 KHẨN
+- **Triệu chứng:** Phiếu xuất 06-08/12 đã chụp ảnh xác nhận không còn dòng hàng, không hiện ở Chưa xuất hóa đơn; sổ số phiếu vẫn ghi hiệu lực
+- **Nguyên nhân:** Bước dọn dòng cũ ngoài tệp khi nạp lại xét theo cả khoảng ngày và mọi đơn vị trong tệp, gồm cả dòng đã giao; tệp thiếu cột nên dòng đã chốt bị xoá sau khi bấm OK
+- **Xử lý:** tachDongLech giữ nguyên dòng completed hoặc có ảnh, chỉ báo ra; hộp hỏi xoá liệt kê ngày và đơn vị
+- **Chặn tái phát:** Không bao giờ để thao tác nạp tệp xoá chứng từ đã xác nhận; xoá đơn đã chốt chỉ qua thao tác xoá từng đơn có hỏi rõ
+- **Nhận diện:** `KHÔNG CÒN trong tệp này`
+- **Sửa ở:** daf4631 2026-12-18
 
 ### Thẻ Đã xuất hiện dòng không đơn vị, không tiền; không thấy đơn nhập sau trong tờ BNC
 
@@ -224,7 +264,7 @@ Cập nhật: 17:00 17/12/2026 · 9 hướng dẫn · 14 bài học · 4 sự c�
 
 | Mở lúc | Mức | Sự cố | Đóng |
 |---|---|---|---|
-| 2026-12-16 17:00 | S2 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | đang mở |
-| 2026-12-16 17:00 | S2 | Lượt đọc Firebase sắp / đã vượt hạn mức ngày | 2026-12-17 17:00 |
-| 2026-12-15 17:00 | S1 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | 2026-12-16 17:00 |
+| 2026-12-18 17:00 | S1 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | đang mở |
+| 2026-12-18 17:00 | S2 | Lượt đọc Firebase sắp / đã vượt hạn mức ngày | đang mở |
+| 2026-12-16 17:00 | S2 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | 2026-12-18 17:00 |
 | 2026-12-02 17:00 | S2 | 1 hóa đơn đã tải tệp TEMPLATE quá 3 ngày chưa điền số | 2026-12-08 17:00 |
