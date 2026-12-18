@@ -490,6 +490,8 @@ export default function App() {
       return { ...truoc, [kho]: loi };
     });
   const isOwner = vaiTroXem === "OWNER";
+  /** Xoá đơn đi đường (chưa giao xong): admin + kế toán (anh Khoa 18/12/2026). */
+  const duocXoaDonDiDuong = isOwner || vaiTroXem === "KE_TOAN";
   /** Da dang nhap Google nhung chu so huu chua duyet. */
   const isPending = !!user && userRole === "PENDING";
   const [currentUserProfile, setCurrentUserProfile] = useState<UserProfile | null>(
@@ -4276,14 +4278,28 @@ export default function App() {
      * mà ảnh nằm lại thì sinh đúng loại tệp lửng lơ không ai thấy; nên chặn
      * từ đầu, nói rõ phải nhờ ai.
      */
-    // XOÁ CHỈ ADMIN (21/10/2026): xoá dữ liệu là xoá luôn ảnh trên
-    // Cloudinary, và luật Firestore cũng chỉ cho admin xoá.
-    if (!isOwner) {
-      alert("Chỉ admin mới xoá được đơn. Nhờ anh Khoa xoá đơn này.");
+    // XOÁ: admin (21/10/2026) + KẾ TOÁN (18/12/2026), chỉ đơn CÒN ĐI ĐƯỜNG.
+    // Kế toán chỉ xoá được dòng đang đi đường KHÔNG có ảnh: xoá ảnh trên
+    // Cloudinary vẫn là việc của admin, và luật Firestore chỉ mở cho kế toán
+    // xoá dòng `in_transit`. Đơn đi đường vốn chưa có ảnh (ảnh chụp lúc xác
+    // nhận giao) nên gần như mọi đơn kế toán đều tự xoá được.
+    if (!duocXoaDonDiDuong) {
+      alert("Chỉ admin và kế toán mới xoá được đơn đi đường.");
       return;
     }
     const viecAnhDon = viecAnhCuaLuotXoa(canXoa);
     if (!viecAnhDon) return;
+    if (!isOwner) {
+      const daGiao = canXoa.filter((t) => t.status !== "in_transit");
+      if (daGiao.length > 0 || viecAnhDon.xoa.length > 0 || viecAnhDon.go.length > 0) {
+        alert(
+          "Đơn này có " +
+            (daGiao.length > 0 ? `${daGiao.length} dòng đã giao / hao hụt` : "ảnh biên bản") +
+            " đi kèm — kế toán chỉ xoá được đơn còn đi đường, chưa có ảnh. Nhờ admin xoá đơn này. Chưa xoá gì.",
+        );
+        return;
+      }
+    }
     const anhMatDon = viecAnhDon.xoa;
 
     if (
@@ -9759,7 +9775,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                 <CheckCircle className="w-4 h-4" />
                                 Xác nhận cả phiếu
                               </button>
-                              {isOwner && (
+                              {duocXoaDonDiDuong && (
                                 <button
                                   onClick={() =>
                                     handleDeleteInTransitGroup(group)
@@ -9954,9 +9970,9 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                       Xác nhận cả phiếu
                                     </button>
 
-                                    {/* Xoá đơn: chỉ admin (21/10/2026) —
-                                        xoá dữ liệu là xoá luôn ảnh. */}
-                                    {isOwner && (
+                                    {/* Xoá đơn: admin + kế toán (18/12/2026);
+                                        kế toán chỉ đơn chưa có ảnh. */}
+                                    {duocXoaDonDiDuong && (
                                       <button
                                         onClick={() =>
                                           handleDeleteInTransitGroup(group)

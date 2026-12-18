@@ -209,3 +209,7 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
   - Luật `partners`: tạo đơn vị `AD0103-*` hoặc ghi / đổi `plant`, `slog`, `vietDC` chỉ admin + kế toán; xuất kho vẫn thêm / sửa đơn vị thường. Thử 11/11 ca (Rules test API), **đã đẩy lên af5bc7f8**. Chưa bấm thử trên giao diện thật (khoá PIN).
 - **16/12/2026** Thêm mặt hàng **Bia Light Marzen Lager 20lit/bom** (id `p19`, mã `101` theo anh Khoa, ĐVT Lít, `src/constants.ts`). Giá ước tính 45.000 (giá hóa đơn vẫn theo bảng giá LIT chung). Mã `101` chưa phải mã vật tư SAP 8 số — có mã SAP thì thay để hóa đơn / file điều chuyển khớp.
 
+### 18/12/2026 (Claude Code)
+- **Kế toán xoá được đơn đi đường** (anh Khoa): nút thùng rác ở thẻ / bảng đơn đi đường hiện cho admin + kế toán (`duocXoaDonDiDuong` trong App). Kế toán chỉ xoá được đơn MỌI dòng còn `in_transit` và KHÔNG có ảnh / dòng hao hụt đi kèm — có thì báo nhờ admin (xoá ảnh Cloudinary vẫn chỉ admin). Thực tế 59 chuyến đang đi đường không chuyến nào có ảnh. Sau khi xoá vẫn hỏi hủy số phiếu mồ côi như cũ.
+  - Luật `transactions` delete thêm: `isAccountant() && status == 'in_transit'`; dòng đã giao vẫn chỉ admin. Thử 7/7 ca, **đã đẩy lên af5bc7f8 trước code**.
+

@@ -1090,7 +1090,13 @@ service cloud.firestore {
       // NHAP cua mot phieu CHUA KY - nhap sai so luong roi xoa lam lai. Phieu
       // chua ky (draft, printed, cho_ql_xuong, cho_kho_tong, tra_lai) thi hang
       // chua vao ton, xoa khong mat ton kho. Phieu da ky ('signed'): chi admin.
+      // KE TOAN (18/12/2026, Khoa chot): xoa duoc dong XUAT DANG DI DUONG
+      // (chua giao xong, chua vao cong no). Dong da giao van chi admin.
       allow delete: if isOwner()
+        || (
+          isAccountant()
+          && resource.data.get('status', '') == 'in_transit'
+        )
         || (
           ghiNhapKho()
           && resource.data.get('type', '') == 'IN'
