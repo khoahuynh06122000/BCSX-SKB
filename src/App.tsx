@@ -206,7 +206,7 @@ import {
 import { DANH_SACH_VAI_TRO, canChuKy, quyenCua, tenVaiTro, vaiTroDeChon } from "./lib/quyen";
 import { dauCuaLoai } from "./lib/tonKho";
 import type { TkhoNhapDraft } from "./lib/tkhoXuat";
-import { danhKhoaBbgn, type BbgnDraft, dongCuNgoaiTep, tachDongLech } from "./lib/bbgn";
+import { ganKhoaBbgn, type BbgnDraft, dongCuNgoaiTep, tachDongLech } from "./lib/bbgn";
 import DebtExport from "./components/DebtExport";
 import TraCuuHoaDon from "./components/TraCuuHoaDon";
 import DanhBa from "./components/DanhBa";
@@ -2724,7 +2724,9 @@ export default function App() {
       // Bộ khoá dựng sẵn cho cả lượt, bằng `danhKhoaBbgn()` trong lib để chạy
       // thử được — chính chỗ này từng làm mất 11% số liệu nên không để logic
       // nằm chìm trong màn hình nữa.
-      const khoaDong = danhKhoaBbgn(drafts, stableHash);
+      // Đối chiếu với dòng đã có (`ganKhoaBbgn`): hai chuyến cùng ngày cùng
+      // điểm bán không còn ghi đè nhau khi tệp nạp lại chỉ có một chuyến.
+      const khoaDong = ganKhoaBbgn(drafts, transactions, stableHash);
       let viTri = -1;
 
       // Các chuyến của từng (ngày × đơn vị), xếp theo thứ tự cột trong sheet.
@@ -2777,13 +2779,25 @@ export default function App() {
           seGhi.add(`${id}-hao-0`); // hao hụt sinh lúc xác nhận
         }
       });
-      const canXoa = [
-        ...transactions.filter(
+      /*
+       * Dòng cùng tiền tố mà lần này không ghi: chuyến bớt dòng, hao hụt bỏ.
+       * Dòng ĐÃ XÁC NHẬN / CÓ ẢNH thì KHÔNG xoá (`tachDongLech`) — tệp thiếu
+       * chuyến không phải bằng chứng chuyến đã bỏ (Lễ Hội Bia 07/12/2026).
+       */
+      const { xoaDuoc: thuaChuaChot, giuLai: thuaDaChot } = tachDongLech(
+        transactions.filter(
           (t) =>
             [...prefixes].some((p) => t.id?.startsWith(p)) && !seGhi.has(t.id),
         ),
-        ...xoaThem,
-      ];
+        (t) => (anhTheoChungTu.get(maChungTuCuaDong(t))?.length || 0) > 0,
+      );
+      if (thuaDaChot.length) {
+        alert(
+          `${thuaDaChot.length} dòng ĐÃ XÁC NHẬN của cùng ngày · điểm bán · mặt hàng không có trong tệp này ` +
+            "(thường là chuyến khác cùng ngày) — GIỮ NGUYÊN, không xoá.",
+        );
+      }
+      const canXoa = [...thuaChuaChot, ...xoaThem];
 
       /*
        * TRẢ LẠI TỒN TẠM phần của những dòng cũ sắp bị GHI ĐÈ hoặc XOÁ trong

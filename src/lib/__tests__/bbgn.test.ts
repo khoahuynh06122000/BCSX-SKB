@@ -11,7 +11,7 @@
  * cùng ngày không đè nhau.
  */
 
-import { danhKhoaBbgn, dongCuNgoaiTep, tachDongLech } from "../bbgn";
+import { danhKhoaBbgn, dongCuNgoaiTep, ganKhoaBbgn, tachDongLech } from "../bbgn";
 import { stableHash } from "../hash";
 
 let pass = 0;
@@ -138,6 +138,31 @@ const eq = (name: string, a: unknown, b: unknown) => {
   eq("chi xoa dong di duong chua anh", kq.xoaDuoc.map((t) => t.id), ["bbgn-b-l0"]);
   eq("giu dong da giao va dong co anh", kq.giuLai.map((t) => t.id), ["bbgn-a-l0", "bbgn-c-l0"]);
   eq("rong", tachDongLech([], () => false), { xoaDuoc: [], giuLai: [] });
+}
+
+{
+  console.log("\n· Gan ma dong: hai chuyen cung ngay khong ghi de nhau");
+  const bam = (x: string) => x.replace(/\|/g, "_");
+  const d = (q: number) => ({ dateKey: "07", partnerId: "LHB", productId: "lunar", outlet: "LHB", quantity: q });
+  const g = "bbgn-07_LHB_lunar_LHB";
+  const co = [
+    { id: `${g}-l0-0`, status: "completed", quantity: 41.2 },
+    { id: `${g}-l1-0`, status: "completed", quantity: 82.4 },
+  ];
+  eq("tep du 2 chuyen: giu dung ma", ganKhoaBbgn([d(41.2), d(82.4)], co, bam), [`${g}-l0`, `${g}-l1`]);
+  eq("tep chi con chuyen 2: nhan lai l1, khong de l0", ganKhoaBbgn([d(82.4)], co, bam), [`${g}-l1`]);
+  eq("so moi khac ca hai: lay ma trong l2", ganKhoaBbgn([d(61.8)], co, bam), [`${g}-l2`]);
+  eq(
+    "dong di duong: ghi de theo thu tu nhu cu",
+    ganKhoaBbgn([d(61.8)], [{ id: `${g}-l0-0`, status: "in_transit", quantity: 41.2 }], bam),
+    [`${g}-l0`],
+  );
+  eq("chua co gi: nhu danhKhoaBbgn", ganKhoaBbgn([d(1), d(2)], [], bam), danhKhoaBbgn([d(1), d(2)], bam));
+  eq(
+    "hai chuyen cung so luong",
+    ganKhoaBbgn([d(41.2), d(41.2)], [{ id: `${g}-l0-0`, status: "completed", quantity: 41.2 }, { id: `${g}-l1-0`, status: "completed", quantity: 41.2 }], bam),
+    [`${g}-l0`, `${g}-l1`],
+  );
 }
 
 console.log(`\n=========== ${pass} DUNG / ${fail} SAI ===========\n`);

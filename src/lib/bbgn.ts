@@ -152,3 +152,79 @@ export function tachDongLech<
   });
   return { xoaDuoc, giuLai };
 }
+
+/**
+ * GÁN MÃ DÒNG CHO LẦN NẠP — ĐỐI CHIẾU VỚI DÒNG ĐÃ CÓ, KHÔNG CHỈ ĐẾM THỨ TỰ.
+ *
+ * `danhKhoaBbgn` đánh `-l0`, `-l1` theo thứ tự xuất hiện trong tệp. Một điểm
+ * bán nhận HAI chuyến cùng ngày cùng mặt hàng (Lễ Hội Bia 07/12/2026: 41,2 rồi
+ * 82,4) mà lần nạp sau tệp chỉ còn chuyến thứ hai thì chuyến đó thành `-l0` và
+ * GHI ĐÈ dòng đã xác nhận của chuyến một; dòng `-l1` cũ bị xoá. Mất 41,2 L mà
+ * không ai thấy.
+ *
+ * Nay: dòng ĐÃ XÁC NHẬN cùng (ngày · đơn vị · mặt hàng · điểm bán) và CÙNG SỐ
+ * LƯỢNG được nhận lại đúng mã của nó; dòng tệp còn lại lấy mã thứ tự mặc định
+ * nếu mã đó trống hoặc chưa xác nhận, không thì lấy mã thứ tự còn trống.
+ * Không bao giờ ghi đè một dòng đã xác nhận khác số.
+ *
+ * Trả về khoá (chưa có đuôi `-0`) cho từng dòng tệp, cùng thứ tự `drafts`.
+ */
+export function ganKhoaBbgn(
+  drafts: {
+    dateKey: string;
+    partnerId: string;
+    productId: string;
+    outlet?: string;
+    quantity: number;
+  }[],
+  dongCo: { id: string; status?: string; quantity?: number; originalQuantity?: number }[],
+  bam: (s: string) => string,
+): string[] {
+  const macDinh = danhKhoaBbgn(drafts, bam);
+  const goc = macDinh.map((k) => k.replace(/-l\d+$/, ""));
+  const coTheo = new Map<string, Map<string, (typeof dongCo)[number]>>();
+  dongCo.forEach((t) => {
+    const m = /^(bbgn-.+)-l\d+-0$/.exec(String(t.id || ""));
+    if (!m) return;
+    const g = coTheo.get(m[1]) || new Map();
+    g.set(String(t.id).slice(0, -2), t);
+    coTheo.set(m[1], g);
+  });
+  const daDung = new Set<string>();
+  const kq: (string | null)[] = drafts.map(() => null);
+  const soCua = (t: (typeof dongCo)[number]) => Number(t.originalQuantity ?? t.quantity);
+  // Lượt 1: dòng đã xác nhận cùng số lượng giữ đúng mã của nó.
+  drafts.forEach((d, i) => {
+    const co = coTheo.get(goc[i]);
+    if (!co) return;
+    const uuTien = co.get(macDinh[i]);
+    const ung = [uuTien, ...co.values()].find(
+      (t, j) =>
+        t &&
+        (j === 0 || t !== uuTien) &&
+        t.status === "completed" &&
+        soCua(t) === Number(d.quantity) &&
+        !daDung.has(String(t.id).slice(0, -2)),
+    );
+    if (ung) {
+      const k = String(ung.id).slice(0, -2);
+      kq[i] = k;
+      daDung.add(k);
+    }
+  });
+  // Lượt 2: còn lại — mã mặc định nếu trống / chưa xác nhận, không thì mã trống.
+  drafts.forEach((_d, i) => {
+    if (kq[i]) return;
+    const co = coTheo.get(goc[i]) || new Map();
+    const trong = (k: string) => !daDung.has(k) && co.get(k)?.status !== "completed";
+    let k = macDinh[i];
+    if (!trong(k)) {
+      let n = 0;
+      while (daDung.has(`${goc[i]}-l${n}`) || co.has(`${goc[i]}-l${n}`)) n++;
+      k = `${goc[i]}-l${n}`;
+    }
+    kq[i] = k;
+    daDung.add(k);
+  });
+  return kq as string[];
+}
