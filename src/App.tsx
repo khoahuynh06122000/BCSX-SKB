@@ -1065,21 +1065,30 @@ export default function App() {
       },
     );
 
-    const unsubSoPhieu = onSnapshot(
-      collection(db, KHO_SO_PHIEU),
-      (snapshot) => {
-        setSoPhieu(
-          snapshot.docs.map((d) => ({ ...d.data(), id: d.id }) as GhiSoPhieu),
-        );
-        ghiNhanLoiDoc(KHO_SO_PHIEU, null);
-      },
-      (error) => {
-        ghiNhanLoiDoc(
-          KHO_SO_PHIEU,
-          handleFirestoreError(error, OperationType.GET, KHO_SO_PHIEU),
-        );
-      },
-    );
+    /*
+     * SỔ SỐ PHIẾU — luật chỉ cho `xemKho()` đọc (DNC không đọc). Trước
+     * 22/12/2026 mọi vai trò đều nghe, nên DNC mở app là bị từ chối và
+     * `ghiLoi` ghi "get so_phieu: Missing or insufficient permissions" (sự cố
+     * S2). DNC không nghe thì sổ rỗng — y như trước, vì trước đó lần đọc
+     * cũng hỏng nên `soPhieu` vẫn rỗng.
+     */
+    const unsubSoPhieu = quyenCua(userRole).xemKho
+      ? onSnapshot(
+          collection(db, KHO_SO_PHIEU),
+          (snapshot) => {
+            setSoPhieu(
+              snapshot.docs.map((d) => ({ ...d.data(), id: d.id }) as GhiSoPhieu),
+            );
+            ghiNhanLoiDoc(KHO_SO_PHIEU, null);
+          },
+          (error) => {
+            ghiNhanLoiDoc(
+              KHO_SO_PHIEU,
+              handleFirestoreError(error, OperationType.GET, KHO_SO_PHIEU),
+            );
+          },
+        )
+      : () => {};
 
     // Sync User Configs (Only for OWNER)
     let unsubUsers = () => {};
