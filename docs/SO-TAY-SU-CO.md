@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 17:00 21/12/2026 · 9 hướng dẫn · 18 bài học · 4 sự cố 30 ngày
+Cập nhật: 17:00 22/12/2026 · 9 hướng dẫn · 18 bài học · 4 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -264,7 +264,7 @@ Cập nhật: 17:00 21/12/2026 · 9 hướng dẫn · 18 bài học · 4 sự c�
 
 | Mở lúc | Mức | Sự cố | Đóng |
 |---|---|---|---|
-| 2026-12-21 17:00 | S2 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | đang mở |
-| 2026-12-21 17:00 | S2 | Lượt đọc Firebase sắp / đã vượt hạn mức ngày | đang mở |
+| 2026-12-21 17:00 | S2 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | 2026-12-22 17:00 |
+| 2026-12-21 17:00 | S2 | Lượt đọc Firebase sắp / đã vượt hạn mức ngày | 2026-12-22 17:00 |
 | 2026-12-19 17:00 | S2 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | 2026-12-21 17:00 |
 | 2026-12-02 17:00 | S2 | 1 hóa đơn đã tải tệp TEMPLATE quá 3 ngày chưa điền số | 2026-12-08 17:00 |
