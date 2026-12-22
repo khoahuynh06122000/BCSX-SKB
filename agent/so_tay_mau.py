@@ -53,7 +53,7 @@ HUONG_DAN = [
          khoaNhanDien='danhba'),
     dict(id='mau-hd-bot', muc='S2', tieuDe='Bot cảnh báo BCSX không chạy / không nhắn',
          trieuChung='Không thấy tin 17h; tab Sự cố không cập nhật.',
-         kiemTra='Task Scheduler "BCSX - Canh bao 17h"; agent/nhat_ky_canh_bao.txt; biến TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID của người dùng Windows.',
+         kiemTra='Task Scheduler "BCSX - Canh bao 17h"; agent/nhat_ky_canh_bao.txt (bot chỉ ghi nhật ký, không nhắn Telegram).',
          xuLy='Chạy tay: python agent/canh_bao.py --thu (không nhắn, không ghi). Hết phiên Firebase → firebase login --reauth.',
          chanTaiPhat='Máy admin tắt lúc 17h thì lượt đó bỏ qua — biết trước, không phải lỗi.'),
 ]

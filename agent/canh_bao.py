@@ -3,8 +3,8 @@
 BOT CẢNH BÁO SỰ CỐ — app BCSX-SKB (anh Khoa 27/11/2026, học theo bot `agent/canh-bao.mjs` của app Kiểm kê).
 
 Chạy trên MÁY ADMIN (Task Scheduler 17h hằng ngày — anh Khoa chọn 27/11/2026; chạy tay thêm lúc nào cũng được), đọc / ghi Firestore bằng PHIÊN FIREBASE CLI của máy
-(như agent danh bạ — không có khoá nào nằm trên GitHub / Vercel). Nhắn Telegram qua bot cảnh báo dùng chung
-với app Kiểm kê: biến môi trường người dùng TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (không có thì chỉ ghi nhật ký).
+(như agent danh bạ — không có khoá nào nằm trên GitHub / Vercel). Tin cảnh báo chỉ ghi nhật ký
+agent/nhat_ky_canh_bao.txt (anh Khoa 21/12/2026 bỏ Telegram).
 
 Mỗi lượt:
   1. Kiểm: web mở được + đúng bản mới nhất · Firestore trả lời (thử lại sau 45 giây) · lỗi người dùng từ lượt
@@ -16,7 +16,7 @@ Mỗi lượt:
   4. Học từ git: commit có dòng `Sua-loi:` → bài học `git-<sha7>` trong `so_tay`; xuất docs/SO-TAY-SU-CO.md,
      commit + đẩy đúng tệp đó khi nội dung đổi.
 
-Chạy tay:  python agent/canh_bao.py --thu      (chỉ in ra, không nhắn, không ghi, không commit)
+Chạy tay:  python agent/canh_bao.py --thu      (chỉ in ra, không ghi, không commit)
 """
 import datetime as dt
 import hashlib
@@ -361,23 +361,12 @@ def kiem_du_lieu(dau_hieu, moc, so_tay, tom):
                                  traO='agent-mysun/nhat_ky (máy admin)'))
 
 
-# ------------------------------------------------------------------ Telegram
-def gui_telegram(html):
-    tk, chat = os.environ.get('TELEGRAM_BOT_TOKEN', ''), os.environ.get('TELEGRAM_CHAT_ID', '')
-    if THU:
-        print('--- [thử] tin Telegram ---\n' + html + '\n---')
-        return True
-    if not tk or not chat:
-        ghi_nhat_ky('Chưa có TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID — chỉ ghi nhật ký.')
-        return False
-    try:
-        body = urllib.parse.urlencode({'chat_id': chat, 'text': html, 'parse_mode': 'HTML',
-                                       'disable_web_page_preview': 'true'}).encode()
-        urllib.request.urlopen(f'https://api.telegram.org/bot{tk}/sendMessage', body, timeout=30)
-        return True
-    except Exception as e:
-        ghi_nhat_ky(f'Gửi Telegram hỏng: {str(e)[:120]}')
-        return False
+# ------------------------------------------------------------------ Ghi tin
+# anh Khoa 21/12/2026: bỏ Telegram — tin chỉ ghi nhật ký (sự cố vẫn lên tab Sự cố hệ thống của app qua bảng su_co).
+def ghi_tin(html):
+    chu = re.sub(r'<[^>]+>', '', html).replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&')
+    ghi_nhat_ky('TIN: ' + chu.replace('\n', ' | '))
+    return True
 
 
 def thoat(s):
@@ -515,7 +504,7 @@ def chay():
         TOKEN = lay_token()
     except Exception as e:
         ghi_nhat_ky(f'Không lấy được phiên Firebase CLI — chạy `firebase login --reauth`. ({str(e)[:100]})')
-        gui_telegram('<b>[BCSX] 🟠 Bot cảnh báo không đọc được Firestore</b>\nPhiên Firebase CLI trên máy admin hết hạn — chạy '
+        ghi_tin('<b>[BCSX] 🟠 Bot cảnh báo không đọc được Firestore</b>\nPhiên Firebase CLI trên máy admin hết hạn — chạy '
                      '<code>firebase login --reauth</code>.')
         return
 
@@ -531,7 +520,7 @@ def chay():
             moc_doc = doc_mot('su_co', '_moc') or {}
         except Exception as e:
             ghi_nhat_ky(f'Firestore không trả lời: {str(e)[:120]}')
-            gui_telegram(tin_su_co(dict(id='firestore', muc='S1', tieuDe='Firestore không trả lời',
+            ghi_tin(tin_su_co(dict(id='firestore', muc='S1', tieuDe='Firestore không trả lời',
                                         dauHieu=str(e)[:200], canLam='Xem Firebase console / status.firebase.google.com.',
                                         traO='console.firebase.google.com')))
             return
@@ -569,17 +558,17 @@ def chay():
             tang = THU_TU[d['muc']] > THU_TU.get(cu.get('muc'), 0)
             viec.append(('su_co', d['id'], luu | ({} if tang else {'muc': cu.get('muc')}), True))
             if tang and not cu.get('daXuLy'):
-                da_bao += gui_telegram(tin_su_co(d, tang=True))
+                da_bao += ghi_tin(tin_su_co(d, tang=True))
         else:
             viec.append(('su_co', d['id'], luu | {'moLuc': luc, 'daXuLy': False, 'dongLuc': ''}, False))
-            da_bao += gui_telegram(tin_su_co(d))
+            da_bao += ghi_tin(tin_su_co(d))
             if b:
                 viec.append(('so_tay', b['_id'], {'taiPhatLan': int(b.get('taiPhatLan') or 0) + 1}, True))
     dong = [x for x in su_co if not x.get('dongLuc') and x['_id'] not in thay]
     for x in dong:
         viec.append(('su_co', x['_id'], {'dongLuc': luc, 'capNhatLuc': luc}, True))
         if not x.get('daXuLy'):
-            da_bao += gui_telegram(tin_on_lai(x))
+            da_bao += ghi_tin(tin_on_lai(x))
 
     # Tóm tắt: lượt chạy ĐẦU TIÊN mỗi ngày (anh Khoa 27/11/2026 chỉ đặt lịch 17h)
     hom_nay = bay_gio().strftime('%Y-%m-%d')
@@ -596,7 +585,7 @@ def chay():
         L += [f"• Lượt đọc Firebase hôm qua {hq:,} / {HAN_MUC_DOC:,}".replace(',', '.'),
               f"• Hóa đơn chờ điền số: {tom.get('hd_cho', 0)}",
               f"• Bản đang chạy: {sha or '?'}"]
-        if gui_telegram('\n'.join(L)):  # chưa gửi được (thiếu token) thì lượt sau gửi lại
+        if ghi_tin('\n'.join(L)):  # đánh dấu đã tóm tắt hôm nay
             moc_doc['tomTatNgay'] = hom_nay
 
     viec.append(('su_co', '_moc', {'lanChay': luc, 'tomTatNgay': moc_doc.get('tomTatNgay', '')}, True))
@@ -610,7 +599,7 @@ def chay():
     except Exception as e:
         ghi_nhat_ky(f'Xuất sổ tay hỏng: {str(e)[:120]}')
 
-    ghi_nhat_ky(f"Xong: {len(dau_hieu)} dấu hiệu, {len(dong)} sự cố đóng, {da_bao} tin đã gửi.")
+    ghi_nhat_ky(f"Xong: {len(dau_hieu)} dấu hiệu, {len(dong)} sự cố đóng, {da_bao} tin đã ghi.")
 
 
 if __name__ == '__main__':
@@ -618,5 +607,5 @@ if __name__ == '__main__':
         chay()
     except Exception as e:  # bot không được chết im lặng
         ghi_nhat_ky(f'Bot hỏng: {type(e).__name__}: {str(e)[:200]}')
-        gui_telegram(f'<b>[BCSX] 🟠 Bot cảnh báo hỏng</b>\n{thoat(type(e).__name__)}: {thoat(str(e)[:200])}')
+        ghi_tin(f'<b>[BCSX] 🟠 Bot cảnh báo hỏng</b>\n{thoat(type(e).__name__)}: {thoat(str(e)[:200])}')
         sys.exit(1)
