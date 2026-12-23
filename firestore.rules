@@ -1219,7 +1219,9 @@ service cloud.firestore {
         || (laDNC() && resource.data.get('loai', '') == 'XUAT');
       allow create: if isSignedIn()
         && request.resource.data.get('uid', '') == request.auth.uid
-        && request.resource.data.get('url', '').matches('^https://res[.]cloudinary[.]com/[^/]+/image/upload/.+')
+        // Chi kho anh cua app (zjtjeyqd — khop KHO_ANH o src/anh/duongDan.ts
+        // va vercel.json). Kho Cloudinary la khong nhan.
+        && request.resource.data.get('url', '').matches('^https://res[.]cloudinary[.]com/zjtjeyqd/image/upload/.+')
         && request.resource.data.get('chungTu', []) is list
         && request.resource.data.get('chungTu', []).size() > 0
         && (
@@ -1383,9 +1385,18 @@ service cloud.firestore {
      */
     match /so_phieu/{soPhieu} {
       allow read: if xemKho();
-      allow create: if ghiNhapKho() || ghiXuatKho();
+      // createdByUid (tu 23/12/2026): neu gui thi PHAI la uid cua chinh nguoi
+      // ghi. Chua bat buoc co — tab dang mo ban JS cu van cap so duoc; phieu
+      // thieu truong nay chi admin / ke toan huy duoc (khong mo them quyen).
+      allow create: if (ghiNhapKho() || ghiXuatKho())
+        && request.resource.data.get('createdByUid', request.auth.uid) == request.auth.uid;
       // Chi duoc danh dau da huy. Moi truong khac phai giu nguyen.
+      // HUY: admin + ke toan huy moi phieu; nguoi khac chi huy phieu CHINH MINH
+      // lap (so theo uid, khong theo ten hien thi createdBy).
       allow update: if (ghiNhapKho() || ghiXuatKho())
+        && (isAccountant()
+            || resource.data.get('createdByUid', '') == request.auth.uid)
+        && request.resource.data.get('createdByUid', '') == resource.data.get('createdByUid', '')
         && request.resource.data.soPhieu == resource.data.soPhieu
         && request.resource.data.loai == resource.data.loai
         && request.resource.data.documentDate == resource.data.documentDate

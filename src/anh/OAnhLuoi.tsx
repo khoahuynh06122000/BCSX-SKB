@@ -5,7 +5,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ImageOff } from "lucide-react";
-import { anhThuNho, chuanHoaUrlAnh, quaTrungChuyen } from "./duongDan";
+import {
+  chuanHoaUrlAnh,
+  duongThangBiChan,
+  ghiNhanThangBiChan,
+  laQuaTrungChuyen,
+  quaTrungChuyen,
+  thuTuNguonAnh,
+} from "./duongDan";
 import { traLuot, xinLuot } from "./hangDoi";
 import { nhomCuaMa } from "./soat";
 
@@ -13,16 +20,20 @@ import { nhomCuaMa } from "./soat";
  * MỘT Ô ẢNH THU NHỎ, CÓ XẾP HÀNG, TRÌ HOÃN THỬ LẠI VÀ CHẨN ĐOÁN LỖI THẬT.
  *
  *   1. Xin lượt ở hàng đợi 4 luồng (`hangDoi.ts`) rồi mới gắn `src`.
- *   2. Tải bản thu nhỏ `w_{rong}` (nếu là Cloudinary) QUA TRUNG CHUYỂN của app
- *      (`/api/anh/xem/…` — mạng văn phòng chặn `res.cloudinary.com`). Lỗi thì
- *      nghỉ 320ms rồi lùi sang ẢNH GỐC, vẫn qua trung chuyển.
- *   3. Vẫn lỗi thì sau 900ms thử ảnh gốc ĐI THẲNG Cloudinary — phòng khi chính
- *      đường trung chuyển trục trặc.
+ *   2. Thử lần lượt các đường của `thuTuNguonAnh` (23/12/2026): THẲNG
+ *      Cloudinary trước, hỏng mới lùi sang trung chuyển `/api/anh/xem/…` — máy
+ *      không bị chặn thì 0 lượt gọi Vercel. Đường thẳng không lên trong
+ *      `HET_GIO_THANG` (tường lửa thả gói, không báo lỗi) cũng coi là hỏng.
+ *      Thẳng hỏng mà qua app tải được → `ghiNhanThangBiChan()`: từ đó cả phiên
+ *      đi trung chuyển trước (máy văn phòng). Giữa hai lần thử nghỉ 320ms.
+ *   3. Ảnh không thuộc kho app (`blob:`, kho khác) chỉ có một đường.
  *   4. Thua hẳn mới hỏi HEAD 1 nhịp để báo rõ lý do: mất tệp 404, hết hạn mức
  *      Cloudinary (403/420), quá tải tạm (429), hay lỗi mạng — kèm nút Thử lại.
  */
 
 const HET_GIO = 15000;
+/** Đường thẳng Cloudinary quá lâu không lên → coi như bị chặn, sang đường kế. */
+const HET_GIO_THANG = 8000;
 
 interface Props {
   url: string;
@@ -34,13 +45,8 @@ interface Props {
   onHong?: () => void;
 }
 
-type BuocTai = "nho" | "goc" | "goc2" | "hong";
-
-function buocDau(urlNorm: string, rong: number): BuocTai {
-  if (!urlNorm) return "hong";
-  if (rong <= 0) return "goc";
-  return anhThuNho(urlNorm, rong) !== urlNorm ? "nho" : "goc";
-}
+/** Chỉ số đường đang thử trong `thuTuNguonAnh`; -1 = đã thua mọi đường. */
+const HONG = -1;
 
 function moTaLoiHttp(status: number): string {
   switch (nhomCuaMa(status)) {
@@ -59,24 +65,35 @@ function moTaLoiHttp(status: number): string {
 
 export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong }: Props) {
   const urlNorm = useMemo(() => chuanHoaUrlAnh(url), [url]);
-  const urlThuNho = useMemo(
-    () => (rong > 0 ? anhThuNho(urlNorm, rong) : urlNorm),
-    [urlNorm, rong],
-  );
-  const coBanThuNho = Boolean(urlNorm) && urlThuNho !== urlNorm;
   const quaApp = useMemo(() => quaTrungChuyen(urlNorm), [urlNorm]);
-  const thuNhoQuaApp = useMemo(() => quaTrungChuyen(urlThuNho), [urlThuNho]);
+  const [lan, setLan] = useState(0);
+  // Đọc "đã thấy chặn" lúc dựng danh sách: ô mở sau khi phiên đã thấy chặn
+  // đi trung chuyển trước. Bấm Thử lại (`lan` đổi) thì dựng lại.
+  const dsNguon = useMemo(
+    () => thuTuNguonAnh(urlNorm, rong, duongThangBiChan()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [urlNorm, rong, lan],
+  );
 
   const [nguon, setNguon] = useState("");
-  const [buoc, setBuoc] = useState<BuocTai>(() => buocDau(urlNorm, rong));
+  const [buoc, setBuoc] = useState<number>(() => (urlNorm ? 0 : HONG));
   const [lyDoLoi, setLyDoLoi] = useState<string>(
     urlNorm ? "" : "Thiếu đường dẫn ảnh",
   );
-  const [lan, setLan] = useState(0);
 
+  // Lượt thử này đã có đường THẲNG nào hỏng chưa (để ghi nhận máy bị chặn).
+  const thangDaHong = useRef(false);
   const giu = useRef(false);
   const dongHoQueueRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hetGioThangRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const huyHetGioThang = () => {
+    if (hetGioThangRef.current) {
+      clearTimeout(hetGioThangRef.current);
+      hetGioThangRef.current = undefined;
+    }
+  };
 
   const huyDongHoQueue = () => {
     if (dongHoQueueRef.current) {
@@ -92,10 +109,32 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
     traLuot();
   };
 
+  /** Đường đang thử hỏng (lỗi hoặc quá giờ) → sang đường kế; hết đường thì thua. */
+  const sangDuongKe = (tu: number) => {
+    huyHetGioThang();
+    tra();
+    const u = dsNguon[tu];
+    if (u && !laQuaTrungChuyen(u)) thangDaHong.current = true;
+    if (tu + 1 < dsNguon.length) {
+      setBuoc(tu + 1);
+    } else {
+      setBuoc(HONG);
+      onHong?.();
+    }
+  };
+
+  const thuLai = () => {
+    setLyDoLoi("");
+    thangDaHong.current = false;
+    setBuoc(urlNorm ? 0 : HONG);
+    setLan((n) => n + 1);
+  };
+
   // Khi đường dẫn ảnh thay đổi thì đặt lại trạng thái thử từ đầu.
   useEffect(() => {
     setNguon("");
-    setBuoc(buocDau(urlNorm, rong));
+    thangDaHong.current = false;
+    setBuoc(urlNorm ? 0 : HONG);
     setLyDoLoi(urlNorm ? "" : "Thiếu đường dẫn ảnh");
   }, [urlNorm, rong]);
 
@@ -108,7 +147,7 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
       return;
     }
 
-    if (buoc === "hong") {
+    if (buoc === HONG) {
       // Hỏi nhẹ HEAD đúng 1 lần khi đã bó tay để nói rõ nguyên nhân mất ảnh.
       if (!/^https?:\/\//i.test(urlNorm)) {
         setLyDoLoi("Đường dẫn ảnh không hợp lệ");
@@ -126,7 +165,12 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
       };
     }
 
-    const doTre = buoc === "goc" && coBanThuNho ? 320 : buoc === "goc2" ? 900 : 0;
+    const u = dsNguon[buoc];
+    if (!u) {
+      setBuoc(HONG);
+      return;
+    }
+    const doTre = buoc > 0 ? 320 : 0;
 
     const batDau = () => {
       xinLuot().then(() => {
@@ -137,7 +181,15 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
         giu.current = true;
         huyDongHoQueue();
         dongHoQueueRef.current = setTimeout(tra, HET_GIO);
-        setNguon(buoc === "nho" ? thuNhoQuaApp : buoc === "goc" ? quaApp : urlNorm);
+        // Đường thẳng: tường lửa có thể thả gói im lặng (không onError) —
+        // quá giờ thì tự sang đường kế.
+        if (!laQuaTrungChuyen(u) && /^https?:\/\//i.test(u)) {
+          huyHetGioThang();
+          hetGioThangRef.current = setTimeout(() => {
+            if (!huy) sangDuongKe(buoc);
+          }, HET_GIO_THANG);
+        }
+        setNguon(u);
       });
     };
 
@@ -155,12 +207,13 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
         clearTimeout(retryTimerRef.current);
         retryTimerRef.current = undefined;
       }
+      huyHetGioThang();
       tra();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlNorm, urlThuNho, quaApp, thuNhoQuaApp, coBanThuNho, buoc, lan]);
+  }, [urlNorm, quaApp, dsNguon, buoc, lan]);
 
-  if (buoc === "hong") {
+  if (buoc === HONG) {
     return (
       <div className={`${className} flex flex-col items-center justify-center gap-1.5 px-2.5 text-center bg-slate-100`}>
         <ImageOff className="w-5 h-5 text-rose-400 shrink-0" />
@@ -173,17 +226,13 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            setLyDoLoi("");
-            setBuoc(buocDau(urlNorm, rong));
-            setLan((n) => n + 1);
+            thuLai();
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
               e.stopPropagation();
-              setLyDoLoi("");
-              setBuoc(buocDau(urlNorm, rong));
-              setLan((n) => n + 1);
+              thuLai();
             }
           }}
           className="mt-0.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-black text-slate-600 hover:bg-slate-50 cursor-pointer"
@@ -208,18 +257,13 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
       src={nguon}
       alt={alt}
       decoding="async"
-      onLoad={tra}
-      onError={() => {
+      onLoad={() => {
+        huyHetGioThang();
         tra();
-        if (buoc === "nho" && coBanThuNho) {
-          setBuoc("goc");
-        } else if (buoc === "goc") {
-          setBuoc("goc2");
-        } else {
-          setBuoc("hong");
-          onHong?.();
-        }
+        // Cùng một tấm: thẳng hỏng, qua app lên → máy này bị chặn Cloudinary.
+        if (thangDaHong.current && laQuaTrungChuyen(nguon)) ghiNhanThangBiChan();
       }}
+      onError={() => sangDuongKe(buoc)}
       className={className}
     />
   );

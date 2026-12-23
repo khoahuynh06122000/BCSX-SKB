@@ -4,12 +4,13 @@
  */
 
 /**
- * TẢI MỘT BỘ ẢNH VỀ MÁY — đi qua trung chuyển của app (máy văn phòng chặn
- * Cloudinary), hỏng thì thử thẳng Cloudinary. Một tấm lưu thẳng; nhiều tấm gói
- * ZIP xếp nguyên (`taoZip`).
+ * TẢI MỘT BỘ ẢNH VỀ MÁY — theo `thuTuNguonAnh` (23/12/2026): thẳng Cloudinary
+ * trước, hỏng mới qua trung chuyển của app; thẳng hỏng mà trung chuyển được thì
+ * `ghiNhanThangBiChan()` để các tấm sau (và ô ảnh) đi trung chuyển trước. Một
+ * tấm lưu thẳng; nhiều tấm gói ZIP xếp nguyên (`taoZip`).
  */
 
-import { quaTrungChuyen } from "./duongDan";
+import { ghiNhanThangBiChan, laQuaTrungChuyen, thuTuNguonAnh } from "./duongDan";
 import { taoZip } from "./taiVe";
 
 export interface KetQuaTaiBo {
@@ -20,13 +21,30 @@ export interface KetQuaTaiBo {
 
 const GIOI_HAN_BYTE = 800 * 1024 * 1024;
 
+/** Đường thẳng Cloudinary không trả lời trong ngần này → coi như bị chặn. */
+const HET_GIO_THANG = 15000;
+
 async function layByte(url: string): Promise<Uint8Array> {
-  for (const u of [quaTrungChuyen(url), url]) {
+  let thangHong = false;
+  for (const u of thuTuNguonAnh(url)) {
+    const quaApp = laQuaTrungChuyen(u);
+    const ngat = new AbortController();
+    // Tường lửa có thể thả gói im lặng: chỉ hẹn giờ cho đường thẳng.
+    const hen = quaApp ? undefined : setTimeout(() => ngat.abort(), HET_GIO_THANG);
     try {
-      const r = await fetch(u);
-      if (r.ok) return new Uint8Array(await r.arrayBuffer());
+      const r = await fetch(u, { signal: ngat.signal });
+      // Máy chủ đã trả lời → không bị chặn; mạng chậm thì cứ để tải hết thân.
+      if (hen) clearTimeout(hen);
+      if (r.ok) {
+        const du = new Uint8Array(await r.arrayBuffer());
+        if (quaApp && thangHong) ghiNhanThangBiChan();
+        return du;
+      }
+      if (!quaApp) thangHong = true;
     } catch {
-      /* thử đường kế */
+      if (!quaApp) thangHong = true;
+    } finally {
+      if (hen) clearTimeout(hen);
     }
   }
   throw new Error("khong tai duoc");

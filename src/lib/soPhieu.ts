@@ -270,7 +270,14 @@ export interface GhiSoPhieu {
   /** Số phiếu gốc mà nó hủy (chỉ có ở phiếu hủy). */
   huyCho?: string;
   lyDoHuy?: string;
+  /** Tên hiển thị người lập — chỉ để đọc, luật KHÔNG dựa vào trường này. */
   createdBy: string;
+  /**
+   * Mã tài khoản (uid) người lập (từ 23/12/2026). Luật Firestore so trường này
+   * với người đang đăng nhập: người lập tự hủy được phiếu của mình; admin, kế
+   * toán hủy được mọi phiếu. Phiếu cũ không có trường này chỉ admin, kế toán hủy.
+   */
+  createdByUid?: string;
 }
 
 /**
@@ -315,7 +322,13 @@ export function loaiHuyCua(loai: LoaiPhieu): LoaiPhieu | null {
  */
 export function dungPhieuHuy(
   goc: GhiSoPhieu,
-  opt: { documentDate: string; enteredOn: string; createdBy: string; lyDo?: string },
+  opt: {
+    documentDate: string;
+    enteredOn: string;
+    createdBy: string;
+    createdByUid?: string;
+    lyDo?: string;
+  },
 ): GhiSoPhieu | null {
   const so = soPhieuHuy(goc.soPhieu);
   const loai = loaiHuyCua(goc.loai);
@@ -334,5 +347,6 @@ export function dungPhieuHuy(
     huyCho: goc.soPhieu,
     lyDoHuy: opt.lyDo,
     createdBy: opt.createdBy,
+    ...(opt.createdByUid ? { createdByUid: opt.createdByUid } : {}),
   };
 }

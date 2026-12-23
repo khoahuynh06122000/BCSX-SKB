@@ -30,6 +30,7 @@
 
 import type { Firestore } from "firebase/firestore";
 import { doc } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
 // Đọc ghi qua bản đã bọc bộ đo lượt gọi — xem src/lib/firestoreDem.ts.
 import { runTransaction } from "./firestoreDem";
 import { nextSlipCode } from "./slip";
@@ -133,6 +134,21 @@ export async function giuMaPhieuNhap(
  */
 const SO_LAN_DO = 10;
 
+/**
+ * Mã tài khoản (uid) đang đăng nhập trên CÙNG app Firebase với `db`.
+ *
+ * Luật `so_phieu` dựa vào trường `createdByUid` để cho người lập tự hủy phiếu
+ * của mình (tên hiển thị `createdBy` trùng / đổi được nên không dùng được).
+ * Lấy ở đây chứ không bắt nơi gọi truyền vào, để không chỗ cấp số nào quên.
+ */
+function uidDangNhap(db: Firestore): string {
+  try {
+    return getAuth(db.app).currentUser?.uid || "";
+  } catch {
+    return "";
+  }
+}
+
 export interface YeuCauCapSo {
   loai: Exclude<LoaiPhieu, "HUY_NHAP" | "HUY_XUAT">;
   /** Ngày trên biên bản, `yyyy-MM-dd`. Quyết định luôn dãy ngày của số phiếu. */
@@ -188,6 +204,7 @@ export async function capSoPhieu(
     yc.loai === "XUAT" && String(yc.nguon ?? "").trim()
       ? doc(db, KHO_BO_DEM, khoaNguonXuat(yc.nguon))
       : null;
+  const uid = uidDangNhap(db);
 
   return runTransaction(db, async (tx) => {
     /*
@@ -255,6 +272,7 @@ export async function capSoPhieu(
       soLuong: Number(yc.soLuong) || 0,
       trangThai: "hieu_luc",
       createdBy: yc.createdBy,
+      ...(uid ? { createdByUid: uid } : {}),
     };
 
     tx.set(doc(db, KHO_SO_PHIEU, so), ghi);
@@ -321,6 +339,7 @@ export async function huyPhieu(
       documentDate: opt.documentDate,
       enteredOn: new Date().toISOString(),
       createdBy: opt.createdBy,
+      createdByUid: uidDangNhap(db),
       lyDo: opt.lyDo,
     });
     if (!ghi) throw new Error(`Không dựng được phiếu hủy cho ${soGoc}.`);

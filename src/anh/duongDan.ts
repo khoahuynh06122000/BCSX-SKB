@@ -58,3 +58,67 @@ export function quaTrungChuyen(url: string): string {
   const sau = u.slice(tienTo.length);
   return sau ? GOC_TRUNG_CHUYEN + sau : u;
 }
+
+/** Đường này có đi qua trung chuyển của app (tốn lượt gọi + băng thông Vercel) không. */
+export function laQuaTrungChuyen(url: string): boolean {
+  return String(url ?? "").startsWith(GOC_TRUNG_CHUYEN);
+}
+
+/*
+ * ĐI THẲNG CLOUDINARY TRƯỚC, TRUNG CHUYỂN CHỈ LÀ ĐƯỜNG DỰ PHÒNG (23/12/2026).
+ *
+ * Trước đây mọi ảnh đi qua `/api/anh/xem` — mỗi tấm là một lượt gọi + băng
+ * thông Vercel; gói miễn phí từng bị khoá (402, 29/11). Nay máy nào tải thẳng
+ * được thì không chạm Vercel. Máy bị tường lửa chặn `res.cloudinary.com`
+ * (máy kế toán văn phòng) hỏng tấm đầu ở đường thẳng, lùi sang trung chuyển —
+ * và từ lúc trung chuyển chạy được mà đường thẳng không, cả phiên đó đi trung
+ * chuyển trước luôn, không bắt mỗi tấm thử thẳng rồi chờ hỏng.
+ *
+ * Chỉ nhớ trong bộ nhớ trang (tải lại trang là thử thẳng lại): máy xách tay đổi
+ * mạng văn phòng ↔ 4G thì tự đúng lại.
+ */
+let thangBiChan = false;
+
+/** Phiên này đã thấy đường thẳng Cloudinary bị chặn chưa. */
+export function duongThangBiChan(): boolean {
+  return thangBiChan;
+}
+
+/**
+ * Ghi nhận: đường thẳng hỏng nhưng trung chuyển tải được → máy này bị chặn.
+ * Chỉ gọi khi CẢ HAI điều kiện đúng với cùng một tấm, để một tấm mất tệp (404
+ * ở cả hai đường) không đẩy cả phiên sang trung chuyển.
+ */
+export function ghiNhanThangBiChan(): void {
+  thangBiChan = true;
+}
+
+/** Cho test: đưa về trạng thái đầu phiên. */
+export function datLaiDuongTai(): void {
+  thangBiChan = false;
+}
+
+/**
+ * Thứ tự các đường thử cho MỘT tấm ảnh (đã bỏ trùng).
+ *
+ * `rong > 0` và là ảnh Cloudinary thì bản thu nhỏ đứng trước ảnh gốc. Ảnh
+ * không thuộc kho app (`blob:`, `data:`, kho khác) chỉ có đúng một đường.
+ *
+ *   chưa thấy chặn:  nhỏ-thẳng → nhỏ-qua-app → gốc-thẳng → gốc-qua-app
+ *   đã thấy chặn:    nhỏ-qua-app → gốc-qua-app → nhỏ-thẳng → gốc-thẳng
+ */
+export function thuTuNguonAnh(
+  url: string,
+  rong = 0,
+  biChan = thangBiChan,
+): string[] {
+  const goc = chuanHoaUrlAnh(url);
+  if (!goc) return [];
+  const nho = rong > 0 ? anhThuNho(goc, rong) : goc;
+  const thang = nho === goc ? [goc] : [nho, goc];
+  const quaApp = thang.map(quaTrungChuyen);
+  const thu = biChan
+    ? [...quaApp, ...thang]
+    : thang.flatMap((u, i) => [u, quaApp[i]]);
+  return thu.filter((u, i) => u && thu.indexOf(u) === i);
+}
