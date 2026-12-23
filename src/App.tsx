@@ -1052,7 +1052,11 @@ export default function App() {
             );
           },
         )
-      : () => {};
+      : (() => {
+          // Mất quyền (đổi vai trò / Xem như) → xoá dữ liệu đã nghe trước đó khỏi RAM.
+          setHoaDon([]);
+          return () => {};
+        })();
 
     /*
      * ẢNH CHỨNG TỪ. DNC chỉ xem chiều xuất, luật cũng chỉ cho họ đọc ảnh xuất
@@ -1216,6 +1220,11 @@ export default function App() {
           );
         },
       );
+      } else {
+        // Không còn quyền xem xưởng → xoá dữ liệu đã nghe trước đó khỏi RAM.
+        setKeHoach([]);
+        setDanhGia([]);
+        setKiemKeBon([]);
       }
       unsubKiemKeKeg = onSnapshot(
         collection(db, "kiem_ke_keg"),
@@ -10884,6 +10893,9 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                             Máy này · lượt đọc theo bảng
                           </p>
                           <div className="divide-y divide-slate-100">
+                            {xepBang(BO_DEM.docTheoBang).length === 0 && (
+                              <p className="px-3 py-1.5 text-[13px] font-bold text-slate-400">Chưa có lượt đọc</p>
+                            )}
                             {xepBang(BO_DEM.docTheoBang)
                               .slice(0, 10)
                               .map((b) => (

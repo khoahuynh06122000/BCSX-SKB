@@ -186,7 +186,12 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
         if (!laQuaTrungChuyen(u) && /^https?:\/\//i.test(u)) {
           huyHetGioThang();
           hetGioThangRef.current = setTimeout(() => {
-            if (!huy) sangDuongKe(buoc);
+            if (!huy) {
+              // Gỡ <img> đường cũ trước khi sang đường kế, kẻo onError/onLoad
+              // muộn của nó đẩy bước nhảy cóc qua đường kế.
+              setNguon("");
+              sangDuongKe(buoc);
+            }
           }, HET_GIO_THANG);
         }
         setNguon(u);
