@@ -250,6 +250,7 @@ import {
 import ONgay from "./components/ONgay";
 import { DaiSucKhoe } from "./components/DaiSucKhoe";
 import { ThanhBen, ThanhDuoi, ThanhTren } from "./components/KhungApp";
+import { NguonTinhTrang } from "./components/BangDuLieu";
 import ViecCuaToi, { type TinhTrangTai } from "./components/ViecCuaToi";
 import { OSo, ThanhThe } from "./components/GiaoDien";
 import ChonMatHang from "./components/ChonMatHang";
@@ -8392,6 +8393,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
       {/* Main Content */}
       <NguonChuKyMau.Provider value={chuKyMauTheoId}>
+      <NguonTinhTrang.Provider value={tinhTrangTai}>
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
         <ThanhTren
           tieuDe={navItems.find((m) => m.id === activeTab)?.label || "Bia Bà Nà"}
@@ -11515,6 +11517,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
           onMenu={() => setSidebarOpen(true)}
         />
       </main>
+      </NguonTinhTrang.Provider>
       </NguonChuKyMau.Provider>
 
       {bieuMauCode && (

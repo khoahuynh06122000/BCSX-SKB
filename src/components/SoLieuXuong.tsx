@@ -20,13 +20,14 @@ import { DANH_SACH_BON_BIA, kiemKeBonCuaThang, laKiemKeDotXuat, soKegCuaDong } f
 import { isoSangVn } from "../lib/oNgay";
 import {
   dongGiaoBia,
+  nguoiDuyet,
   trangThaiKiemKe,
   TT_KIEM_KE,
   TT_PHIEU,
   type DongGiaoBia,
   type PhieuGiao,
 } from "../lib/soLieuXuong";
-import { bangXuat, tongCot, type Cot, type NguonLoc } from "../lib/bangDuLieu";
+import { bangXuat, locThang, tongCot, type Cot, type NguonLoc } from "../lib/bangDuLieu";
 import { cn, formatNumber } from "../lib/utils";
 import BangDuLieu, { NhanTrangThai, type CotHien, type KieuGom, type Tong } from "./BangDuLieu";
 import { KhoiKyBienBan } from "./ChuKy";
@@ -35,8 +36,6 @@ import { nut, useHoiLyDo } from "./GiaoDien";
 const lit = (n: number) => `${formatNumber(Math.round(n * 10) / 10)} L`;
 const soPhieu = (ds: DongGiaoBia[]) => new Set(ds.map((r) => r.code)).size;
 const thangVn = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const cuoiThang = (thang: string) =>
-  `${thang}-${String(new Date(Date.UTC(Number(thang.slice(0, 4)), Number(thang.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0")}`;
 
 /** Hàng ảnh nhỏ, bấm là mở ảnh gốc. */
 function HangAnh({ anh, nhan }: { anh: AnhChungTu[]; nhan: string }) {
@@ -48,6 +47,23 @@ function HangAnh({ anh, nhan }: { anh: AnhChungTu[]; nhan: string }) {
           <OAnhLuoi url={a.url} alt={`${nhan}, ảnh ${i + 1}`} rong={400} className="w-full h-full object-cover" />
         </LienKetAnhGoc>
       ))}
+    </div>
+  );
+}
+
+/** Ai nhập, ai duyệt hoặc trả lại, lúc nào. Bản duyệt trước khi có chữ ký điện tử chỉ còn dòng này. */
+function AiLamGi({ goc }: { goc: DanhGiaSanXuat | KiemKeBon | KiemKeKegLit }) {
+  const luc = (ai: string | undefined, viec: string, khi?: string) => [`${ai || "Không rõ người"} ${viec}`, gioKy(khi || "")].filter(Boolean).join(", ");
+  return (
+    <div className="space-y-1 text-sm text-slate-600">
+      <p>{luc(goc.createdBy, "nhập", goc.createdAt)}</p>
+      {goc.approvalStatus === "approved" && <p className="font-semibold text-emerald-700">{luc(goc.approvedBy, "duyệt", goc.approvedAt)}</p>}
+      {goc.approvalStatus === "returned" && (
+        <p className="font-semibold text-rose-700 dark:text-rose-400">
+          {luc(goc.approvedBy, "trả lại", goc.approvedAt)}
+          {goc.rejectedReason && `: ${goc.rejectedReason}`}
+        </p>
+      )}
     </div>
   );
 }
@@ -112,6 +128,8 @@ const SOAT_GIAO = [
   { id: "lo", nhan: "Thiếu mã lô", dung: (r: DongGiaoBia) => !r.lo },
 ];
 
+const TREO_GIAO = { nhan: "chưa vào kho", dung: (r: DongGiaoBia) => r.trangThai !== TT_PHIEU.vaoKho };
+
 const GOM_GIAO: KieuGom<DongGiaoBia> = {
   thanh: "lit",
   cach: [
@@ -120,7 +138,8 @@ const GOM_GIAO: KieuGom<DongGiaoBia> = {
       nhan: "Phiếu",
       lay: (r) => r.code,
       giam: true,
-      khoan: (k, tc) => ({ ...tc, tim: k }),
+      // Giữ từ khoá đang tìm: nhóm chỉ gồm các dòng khớp từ khoá đó.
+      khoan: (k, tc) => ({ ...tc, tim: [tc.tim, k].filter(Boolean).join(" ") }),
     },
     { id: "bia", nhan: "Loại bia", lay: (r) => r.tenBia, khoan: (k, tc) => ({ ...tc, chon: { ...tc.chon, bia: [k] } }) },
     { id: "ngay", nhan: "Ngày", lay: (r) => r.ngay, hien: isoSangVn, giam: true, khoan: (k, tc) => ({ ...tc, tu: k, den: k }) },
@@ -130,7 +149,7 @@ const GOM_GIAO: KieuGom<DongGiaoBia> = {
       lay: (r) => r.ngay.slice(0, 7),
       hien: thangVn,
       giam: true,
-      khoan: (k, tc) => ({ ...tc, tu: `${k}-01`, den: cuoiThang(k) }),
+      khoan: (k, tc) => locThang(tc, k),
     },
   ],
   cot: [
@@ -179,6 +198,7 @@ export function SoLieuGiaoBia({
 
   const chiTiet = (r: DongGiaoBia) => {
     const s = r.phieu.slip;
+    const dongPhieu = ds.filter((x) => x.code === r.code);
     const duocXuLy = !daVaoTon.has(r.code) && s?.status !== "cho_kho_tong";
     const ky = [
       { nhan: "Người lập", sig: s?.creatorSig },
@@ -191,8 +211,21 @@ export function SoLieuGiaoBia({
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="min-w-0">
             <p className="text-sm font-bold text-slate-900">
-              Cả phiếu {r.code}: {lit(ds.filter((x) => x.code === r.code).reduce((t, x) => t + x.lit, 0))}
+              Cả phiếu {r.code}: {lit(tongCot(dongPhieu, (x) => x.lit))}
             </p>
+            <ul className="mt-2 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white text-sm">
+              {dongPhieu.map((x) => (
+                <li key={x.id} className="flex items-baseline justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="font-semibold text-slate-900">{x.tenBia}</span>
+                    <span className="block text-[13px] text-slate-500">{x.lo ? `Lô ${x.lo}` : "Chưa có mã lô"}</span>
+                  </span>
+                  <span className="shrink-0 font-bold tabular-nums text-slate-900">
+                    {formatNumber(x.soLuong)} {x.dvt}
+                  </span>
+                </li>
+              ))}
+            </ul>
             <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
               {ky.map((k) => (
                 <div key={k.nhan} className="contents">
@@ -260,6 +293,7 @@ export function SoLieuGiaoBia({
           ds: TONG_PHIEU,
           so: (d) => ({ chinh: lit(tongCot(d, (r) => r.lit)), phu: `${formatNumber(soPhieu(d))} phiếu` }),
         }}
+        treo={TREO_GIAO}
         soat={SOAT_GIAO}
         gom={GOM_GIAO}
         chiTiet={chiTiet}
@@ -300,6 +334,8 @@ interface DongDanhGia {
   trangThai: string;
 }
 
+const mauDuyet = (tt: string): Tong => TONG_DUYET.find((x) => x.gt === tt)?.tong || "nhat";
+const lechKeHoach = (r: DongDanhGia) => Math.round((r.goc.actualBrewedQty - r.goc.plannedQty) * 100) / 100;
 const datPhanTram = (kh: number, thuc: number) => (kh > 0 ? Math.round((thuc / kh) * 1000) / 10 : null);
 
 const COT_DANH_GIA: CotHien<DongDanhGia>[] = [
@@ -314,9 +350,9 @@ const COT_DANH_GIA: CotHien<DongDanhGia>[] = [
     id: "lech",
     nhan: "Lệch",
     kieu: "so",
-    lay: (r) => Math.round((r.goc.actualBrewedQty - r.goc.plannedQty) * 100) / 100,
+    lay: lechKeHoach,
     hien: (r) => {
-      const l = Math.round((r.goc.actualBrewedQty - r.goc.plannedQty) * 100) / 100;
+      const l = lechKeHoach(r);
       return <span className={cn(l < 0 && "font-semibold text-rose-700 dark:text-rose-400")}>{l > 0 ? "+" : ""}{formatNumber(l)}</span>;
     },
     rong: 11,
@@ -328,11 +364,11 @@ const COT_DANH_GIA: CotHien<DongDanhGia>[] = [
     id: "tt",
     nhan: "Trạng thái",
     lay: (r) => r.trangThai,
-    hien: (r) => <NhanTrangThai chu={r.trangThai} tong={TONG_DUYET.find((x) => x.gt === r.trangThai)!.tong} />,
+    hien: (r) => <NhanTrangThai chu={r.trangThai} tong={mauDuyet(r.trangThai)} />,
     rong: 14,
   },
   { id: "nguoi", nhan: "Người ghi", lay: (r) => r.goc.createdBy, rong: 22, chiXuat: true },
-  { id: "duyet", nhan: "Người duyệt", lay: (r) => r.goc.approvedBy, rong: 22, chiXuat: true },
+  { id: "duyet", nhan: "Người duyệt", lay: (r) => nguoiDuyet(r.goc), rong: 22, chiXuat: true },
   { id: "note", nhan: "Ghi chú", lay: (r) => r.goc.note, rong: 34, chiXuat: true },
 ];
 
@@ -364,7 +400,7 @@ const GOM_DANH_GIA: KieuGom<DongDanhGia> = {
     {
       id: "dat",
       nhan: "Đạt %",
-      tinh: (ds) => datPhanTram(tongCot(ds, (r) => r.litKH), tongCot(ds, (r) => r.litThuc)) ?? 0,
+      tinh: (ds) => datPhanTram(tongCot(ds, (r) => r.litKH), tongCot(ds, (r) => r.litThuc)),
       cong: false,
     },
   ],
@@ -461,12 +497,8 @@ export function SoLieuDanhGia({
         gom={GOM_DANH_GIA}
         chiTiet={({ goc }) => (
           <div className="space-y-3 text-sm">
-            <p className="text-slate-600">
-              {goc.createdBy} ghi.{goc.approvedBy ? ` ${goc.approvedBy} duyệt.` : ""} {goc.note && `Ghi chú: ${goc.note}`}
-            </p>
-            {goc.approvalStatus === "returned" && goc.rejectedReason && (
-              <p className="font-semibold text-rose-700 dark:text-rose-400">Trả lại: {goc.rejectedReason}</p>
-            )}
+            <AiLamGi goc={goc} />
+            {goc.note && <p className="text-slate-600">Ghi chú: {goc.note}</p>}
             <NutDuyet
               trangThai={goc.approvalStatus}
               nhanDuyet="Duyệt"
@@ -488,7 +520,7 @@ export function SoLieuDanhGia({
               <span>
                 {isoSangVn(r.goc.date)}, kế hoạch {formatNumber(r.goc.plannedQty)}
               </span>
-              <NhanTrangThai chu={r.trangThai} tong={TONG_DUYET.find((x) => x.gt === r.trangThai)!.tong} />
+              <NhanTrangThai chu={r.trangThai} tong={mauDuyet(r.trangThai)} />
             </span>
           ),
         })}
@@ -530,7 +562,7 @@ const COT_BON: CotHien<DongBon>[] = [
   { id: "day", nhan: "Đầy %", kieu: "so", lay: phanTramDay, rong: 9 },
   { id: "tt", nhan: "Trạng thái", lay: (r) => r.trangThai, hien: (r) => <NhanTrangThai chu={r.trangThai} tong={mauKiemKe(r.trangThai)} />, rong: 22 },
   { id: "nguoi", nhan: "Người kiểm", lay: (r) => r.goc.createdBy, rong: 22, chiXuat: true },
-  { id: "duyet", nhan: "Người ký duyệt", lay: (r) => r.goc.approvedBy, rong: 22, chiXuat: true },
+  { id: "duyet", nhan: "Người ký duyệt", lay: (r) => nguoiDuyet(r.goc), rong: 22, chiXuat: true },
 ];
 
 const NGUON_BON: NguonLoc<DongBon> = {
@@ -558,7 +590,7 @@ const GOM_BON: KieuGom<DongBon> = {
       lay: (r) => r.goc.month,
       hien: thangVn,
       giam: true,
-      khoan: (k, tc) => ({ ...tc, tu: `${k}-01`, den: cuoiThang(k) }),
+      khoan: (k, tc) => locThang(tc, k),
     },
   ],
   cot: [
@@ -624,8 +656,11 @@ export function SoLieuKiemKeBon({
           nhom: "tt",
           ds: TONG_KIEM_KE,
           so: (d) => {
+            // Một bồn có thể kiểm lại nhiều lần trong tháng: chỉ cộng bản đã chốt.
             const thang = new Set(d.map((r) => r.goc.month)).size;
-            return { chinh: `${formatNumber(d.length)} bản`, phu: thang === 1 ? lit(tongCot(d, (r) => r.goc.liters)) : `${thang} tháng` };
+            const chot = litChot(d);
+            const bon = `${new Set(d.map((r) => r.goc.tankId)).size} bồn`;
+            return { chinh: `${formatNumber(d.length)} bản`, phu: thang > 1 ? `${thang} tháng` : chot ? `đã chốt ${lit(chot)}` : bon };
           },
         }}
         soat={SOAT_BON}
@@ -633,9 +668,7 @@ export function SoLieuKiemKeBon({
         chiTiet={({ goc }) => (
           <div className="space-y-4">
             <HangAnh anh={anhTheoChungTu.get(goc.id) || []} nhan={`Bồn ${goc.tankId} tháng ${thangVn(goc.month)}`} />
-            {goc.approvalStatus === "returned" && goc.rejectedReason && (
-              <p className="text-sm font-semibold text-rose-700 dark:text-rose-400">Trả lại: {goc.rejectedReason}</p>
-            )}
+            <AiLamGi goc={goc} />
             <KhoiKyBienBan
               noiDung={noiDungKiemKeBon(goc)}
               cot={[
@@ -686,6 +719,7 @@ interface DongKeg {
 
 const lechTon = (it: KiemKeKegItem) =>
   typeof it.bookQuantity === "number" ? Math.round((it.quantity - it.bookQuantity) * 100) / 100 : null;
+const coTon = (r: KiemKeKegLit) => r.items.some((i) => typeof i.bookQuantity === "number");
 const coSo = (it: KiemKeKegItem) => it.quantity > 0 || typeof it.bookQuantity === "number";
 
 /** "21 keg (20 đầy, 1 vơi 10,9 L)" hoặc "5 thùng, 3 lon lẻ". */
@@ -707,9 +741,9 @@ const COT_KEG: CotHien<DongKeg>[] = [
     id: "lech",
     nhan: "Lệch tồn app",
     kieu: "so",
-    lay: (r) => (r.goc.items.some((i) => typeof i.bookQuantity === "number") ? r.lech : null),
+    lay: (r) => (coTon(r.goc) ? r.lech : null),
     hien: (r) =>
-      !r.goc.items.some((i) => typeof i.bookQuantity === "number") ? (
+      !coTon(r.goc) ? (
         <span className="text-slate-300">–</span>
       ) : r.lech ? (
         <span className="font-semibold text-rose-700 dark:text-rose-400">{r.lech} mã</span>
@@ -737,20 +771,34 @@ const SOAT_KEG = [
   { id: "anh", nhan: "Thiếu ảnh", dung: (r: DongKeg) => !r.soAnh },
 ];
 
+interface DongKegXuat {
+  r: DongKeg;
+  /** Trống: bản kiểm không đếm được mặt hàng nào vẫn phải có mặt trong tệp. */
+  it?: KiemKeKegItem;
+  /** Số keg của CẢ bản chỉ ghi ở dòng đầu, để cộng cột trong Excel không bị nhân lên. */
+  dau: boolean;
+}
+const dongKegXuat = (ds: DongKeg[]): DongKegXuat[] =>
+  ds.flatMap((r) => {
+    const its: (KiemKeKegItem | undefined)[] = r.goc.items.filter(coSo);
+    return (its.length ? its : [undefined]).map((it, i) => ({ r, it, dau: i === 0 }));
+  });
+
 /** Tệp Excel kiểm kê: mỗi mặt hàng một dòng, để đối chiếu được ngay. */
-const COT_KEG_XUAT: Cot<{ r: DongKeg; it: KiemKeKegItem }>[] = [
+const COT_KEG_XUAT: Cot<DongKegXuat>[] = [
   { id: "ngay", nhan: "Ngày kiểm", kieu: "ngay", lay: (x) => x.r.goc.date, rong: 12 },
   { id: "ky", nhan: "Ca / kỳ", lay: (x) => x.r.goc.shiftOrPeriod, rong: 30 },
-  { id: "bia", nhan: "Loại bia", lay: (x) => x.it.productName, rong: 38 },
-  { id: "dvt", nhan: "ĐVT", lay: (x) => x.it.unit, rong: 7 },
-  { id: "dem", nhan: "Đếm thực tế", kieu: "so", lay: (x) => x.it.quantity, rong: 13 },
-  { id: "cach", nhan: "Cách đếm", lay: (x) => cachDem(x.it), rong: 34 },
-  { id: "ton", nhan: "Tồn app", kieu: "so", lay: (x) => x.it.bookQuantity, rong: 12 },
-  { id: "lech", nhan: "Lệch", kieu: "so", lay: (x) => lechTon(x.it), rong: 11 },
-  { id: "lit", nhan: "Lít", kieu: "so", lay: (x) => x.it.liters, rong: 12 },
+  { id: "bia", nhan: "Loại bia", lay: (x) => x.it?.productName ?? "Không đếm được mặt hàng nào", rong: 38 },
+  { id: "dvt", nhan: "ĐVT", lay: (x) => x.it?.unit, rong: 7 },
+  { id: "dem", nhan: "Đếm thực tế", kieu: "so", lay: (x) => x.it?.quantity, rong: 13 },
+  { id: "cach", nhan: "Cách đếm", lay: (x) => x.it && cachDem(x.it), rong: 34 },
+  { id: "ton", nhan: "Tồn app", kieu: "so", lay: (x) => x.it?.bookQuantity, rong: 12 },
+  { id: "lech", nhan: "Lệch", kieu: "so", lay: (x) => x.it && lechTon(x.it), rong: 11 },
+  { id: "lit", nhan: "Lít", kieu: "so", lay: (x) => x.it?.liters, rong: 12 },
+  { id: "keg", nhan: "Keg đếm cả bản", kieu: "so", lay: (x) => (x.dau ? x.r.keg : null), rong: 16 },
   { id: "tt", nhan: "Trạng thái", lay: (x) => x.r.trangThai, rong: 22 },
   { id: "nguoi", nhan: "Người kiểm", lay: (x) => x.r.goc.createdBy, rong: 22 },
-  { id: "duyet", nhan: "Người ký duyệt", lay: (x) => x.r.goc.approvedBy, rong: 22 },
+  { id: "duyet", nhan: "Người ký duyệt", lay: (x) => nguoiDuyet(x.r.goc), rong: 22 },
   { id: "note", nhan: "Ghi chú", lay: (x) => x.r.goc.note, rong: 30 },
 ];
 
@@ -796,12 +844,12 @@ export function SoLieuKiemKeKeg({
 
   // Xưởng không đối chiếu tồn app: cột lệch luôn trống thì bỏ hẳn.
   const cot = useMemo(
-    () => (records.some((r) => r.items.some((i) => typeof i.bookQuantity === "number")) ? COT_KEG : COT_KEG.filter((c) => c.id !== "lech")),
+    () => (records.some(coTon) ? COT_KEG : COT_KEG.filter((c) => c.id !== "lech")),
     [records],
   );
 
   const chiTiet = ({ goc }: DongKeg) => {
-    const coTon = goc.items.some((i) => typeof i.bookQuantity === "number");
+    const hienTon = coTon(goc);
     const o = "px-3 py-2 border-b border-slate-200";
     return (
       <div className="space-y-4">
@@ -812,8 +860,8 @@ export function SoLieuKiemKeKeg({
                 <tr>
                   <th className={cn(o, "text-left")}>Loại bia</th>
                   <th className={cn(o, "text-right")}>Đếm</th>
-                  {coTon && <th className={cn(o, "text-right")}>Tồn app</th>}
-                  {coTon && <th className={cn(o, "text-right")}>Lệch</th>}
+                  {hienTon && <th className={cn(o, "text-right")}>Tồn app</th>}
+                  {hienTon && <th className={cn(o, "text-right")}>Lệch</th>}
                   <th className={cn(o, "text-right")}>Lít</th>
                 </tr>
               </thead>
@@ -829,8 +877,8 @@ export function SoLieuKiemKeKeg({
                       <td className={cn(o, "text-right whitespace-nowrap font-bold text-slate-900")}>
                         {formatNumber(it.quantity)} {it.unit}
                       </td>
-                      {coTon && <td className={cn(o, "text-right")}>{it.bookQuantity === undefined ? "–" : formatNumber(it.bookQuantity)}</td>}
-                      {coTon && (
+                      {hienTon && <td className={cn(o, "text-right")}>{it.bookQuantity === undefined ? "–" : formatNumber(it.bookQuantity)}</td>}
+                      {hienTon && (
                         <td className={cn(o, "text-right font-bold whitespace-nowrap", l ? "text-rose-700 dark:text-rose-400" : "text-emerald-700")}>
                           {l === null ? "–" : l ? `${l > 0 ? "+" : ""}${formatNumber(l)}` : "Khớp"}
                         </td>
@@ -844,9 +892,7 @@ export function SoLieuKiemKeKeg({
           </div>
           <div className="space-y-3">
             <HangAnh anh={anhTheoChungTu.get(goc.id) || []} nhan={`Kiểm kê ${isoSangVn(goc.date)}`} />
-            {goc.approvalStatus === "returned" && goc.rejectedReason && (
-              <p className="text-sm font-semibold text-rose-700 dark:text-rose-400">Trả lại: {goc.rejectedReason}</p>
-            )}
+            <AiLamGi goc={goc} />
             {laChot.has(goc.id) && <p className="text-sm font-semibold text-emerald-700">Bản chốt kiểm kê tháng {thangVn(laChot.get(goc.id)!)}</p>}
             {goc.note && <p className="text-sm text-slate-600">Ghi chú: {goc.note}</p>}
           </div>
@@ -897,7 +943,7 @@ export function SoLieuKiemKeKeg({
         }}
         soat={SOAT_KEG}
         chiTiet={chiTiet}
-        xuatRieng={(d, tren) => bangXuat(d.flatMap((r) => r.goc.items.filter(coSo).map((it) => ({ r, it }))), COT_KEG_XUAT, tren)}
+        xuatRieng={(d, tren) => bangXuat(dongKegXuat(d), COT_KEG_XUAT, tren)}
         the={(r) => ({
           tren: isoSangVn(r.goc.date),
           phai: lit(r.goc.totalLiters),

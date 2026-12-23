@@ -11,7 +11,7 @@
  * phụ xám bên dưới. Mọi con số và tệp Excel tính từ đúng phần đang lọc.
  */
 
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Download, X } from "lucide-react";
 import {
   bangXuat,
@@ -34,6 +34,10 @@ import { isoSangVn } from "../lib/oNgay";
 import { cn, formatNumber, homNayDiaPhuong } from "../lib/utils";
 import { nut, OTim } from "./GiaoDien";
 import ONgay from "./ONgay";
+import type { TinhTrangTai } from "./ViecCuaToi";
+
+/** Dữ liệu đã về đủ chưa. Chưa đủ thì bảng không được kết luận "0 L" hay "chưa có". */
+export const NguonTinhTrang = createContext<TinhTrangTai>("du");
 
 export type Tong = "cho" | "dang" | "xong" | "loi" | "nhat";
 
@@ -85,7 +89,7 @@ export interface CachGom<T> {
 
 export interface KieuGom<T> {
   cach: CachGom<T>[];
-  cot: { id: string; nhan: string; tinh: (ds: T[]) => number; cong?: boolean }[];
+  cot: { id: string; nhan: string; tinh: (ds: T[]) => number | null; cong?: boolean }[];
   /** Cột vẽ thanh so sánh dưới tên nhóm. */
   thanh: string;
 }
@@ -108,10 +112,12 @@ interface Props<T> {
     ds: { gt: string; tong: Tong }[];
     so: (ds: T[]) => { chinh: string; phu: string };
   };
+  /** Dòng chưa xong: nằm ngoài kỳ đang xem thì phải nhắc, không để bị giấu. */
+  treo?: { nhan: string; dung: (r: T) => boolean };
   /** Lỗi hay gặp cần soát nhanh. */
-  soat?: { id: string; nhan: string; dung: (r: T) => boolean }[];
+  soat: { id: string; nhan: string; dung: (r: T) => boolean }[];
   gom?: KieuGom<T>;
-  chiTiet?: (r: T) => ReactNode;
+  chiTiet: (r: T) => ReactNode;
   /** Một dòng trên điện thoại. */
   the: (r: T) => { tren: ReactNode; phai: ReactNode; duoi: ReactNode };
   /** Tệp Excel có cấp chi tiết khác bảng (vd kiểm kê: mỗi mặt hàng một dòng). */
@@ -243,7 +249,8 @@ export default function BangDuLieu<T>({
   kyDau,
   sapDau,
   oTong,
-  soat = [],
+  treo,
+  soat,
   gom,
   chiTiet,
   the,
@@ -251,6 +258,8 @@ export default function BangDuLieu<T>({
   chuRong,
 }: Props<T>) {
   const homNay = homNayDiaPhuong();
+  const tinhTrang = useContext(NguonTinhTrang);
+  const dangTai = tinhTrang === "dang-tai";
   const [tc, setTc] = useState<TieuChi>(() => ({ ...khoangKy(kyDau, homNay), tim: "", chon: {} }));
   const [soatDang, setSoatDang] = useState("");
   const [xem, setXem] = useState("");
@@ -289,8 +298,8 @@ export default function BangDuLieu<T>({
   const doDai = useMemo(() => {
     const tinh = gom?.cot.find((c) => c.id === gom.thanh)?.tinh;
     if (!cachGom || !tinh) return () => 0;
-    const max = Math.max(...gomTheo(loc, cachGom.lay).map((g) => tinh(g.ds)), 0);
-    return (d: T[]) => (max > 0 ? (tinh(d) / max) * 100 : 0);
+    const max = Math.max(...gomTheo(loc, cachGom.lay).map((g) => tinh(g.ds) ?? 0), 0);
+    return (d: T[]) => (max > 0 ? ((tinh(d) ?? 0) / max) * 100 : 0);
   }, [cachGom, gom, loc]);
   const cotGom = useMemo<CotHien<Gom<T>>[]>(
     () =>
@@ -317,6 +326,12 @@ export default function BangDuLieu<T>({
   const nhomDong = useMemo(() => (cachGom ? sapDong(gomTheo(loc, cachGom.lay), cotGom, sx) : []), [cachGom, loc, cotGom, sx]);
   const xep = useMemo(() => (cachGom ? [] : sapDong(loc, cot, sx)), [cachGom, loc, cot, sx]);
 
+  const treoNgoaiKy = useMemo(() => {
+    if (!treo) return [];
+    const trongKy = new Set(locDong(ds, { tu: tc.tu, den: tc.den, tim: "", chon: {} }, nguon));
+    return ds.filter((r) => treo.dung(r) && !trongKy.has(r));
+  }, [ds, treo, tc.tu, tc.den, nguon]);
+
   const dangLoc = !!tc.tim || !!soatDang || Object.values(tc.chon).some((v) => v.length);
   const boLoc = () => {
     setTc({ ...tc, tim: "", chon: {} });
@@ -330,7 +345,10 @@ export default function BangDuLieu<T>({
       ...(luatSoat ? [luatSoat.nhan] : []),
       ...(tc.tim ? [`Tìm "${tc.tim}"`] : []),
     ].join(" · ");
-    const tren = [ten.toUpperCase() + (cachGom ? ` THEO ${cachGom.nhan.toUpperCase()}` : ""), ky + (dieuKien ? ` · ${dieuKien}` : "")];
+    const tren = [
+      ten.toUpperCase() + (cachGom ? ` THEO ${cachGom.nhan.toUpperCase()}` : ""),
+      ky + (dieuKien ? ` · ${dieuKien}` : "") + (tinhTrang === "thieu" ? " · CHƯA TẢI ĐỦ DỮ LIỆU, SỐ CÓ THỂ THIẾU" : ""),
+    ];
     const bang = cachGom
       ? bangXuat(nhomDong, cotGom, tren)
       : xuatRieng
@@ -417,6 +435,29 @@ export default function BangDuLieu<T>({
         </div>
       </section>
 
+      {tinhTrang === "thieu" && (
+        <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+          Chưa tải đủ dữ liệu, số dưới đây có thể thiếu. Kiểm tra mạng rồi tải lại trang.
+        </p>
+      )}
+      {treo && treoNgoaiKy.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 sm:px-5">
+          <p className="text-sm font-semibold text-slate-900">
+            Ngoài kỳ đang xem còn {oTong.so(treoNgoaiKy).phu} {treo.nhan}.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              boLoc();
+              doiTc({ ...khoangKy("toan-bo", homNay), tim: "", chon: { [oTong.nhom]: [...new Set(ds.filter(treo.dung).map(layTong))] } });
+            }}
+            className={nut.phu}
+          >
+            Xem các phiếu này
+          </button>
+        </div>
+      )}
+
       {/* ---------- Dải số theo trạng thái ---------- */}
       <div className={cn(THE, "grid grid-cols-2 sm:flex overflow-hidden max-sm:gap-px max-sm:bg-slate-200 sm:divide-x divide-slate-200")}>
         {[{ gt: "", tong: "nhat" as Tong }, ...oTong.ds].map((o) => {
@@ -436,12 +477,12 @@ export default function BangDuLieu<T>({
                 dang ? "border-primary bg-amber-50" : "border-transparent bg-white hover:bg-slate-50",
               )}
             >
-              <span className="block text-2xl leading-none font-extrabold tracking-tight text-slate-900 tabular-nums whitespace-nowrap">{so.chinh}</span>
+              <span className="block text-2xl leading-none font-extrabold tracking-tight text-slate-900 tabular-nums whitespace-nowrap">{dangTai ? "…" : so.chinh}</span>
               <span className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
                 {o.gt && <span aria-hidden className={cn("w-2 h-2 rounded-full shrink-0", CHAM[o.tong])} />}
                 {o.gt || "Tất cả"}
               </span>
-              <span className="mt-0.5 block text-[13px] text-slate-500 tabular-nums">{so.phu}</span>
+              <span className="mt-0.5 block text-[13px] text-slate-500 tabular-nums">{dangTai ? "đang tải" : so.phu}</span>
             </button>
           );
         })}
@@ -458,7 +499,7 @@ export default function BangDuLieu<T>({
             </p>
           </div>
           {!gom && nutSoat}
-          <button type="button" onClick={taiExcel} disabled={!loc.length} className={cn(nut.chinh, "max-sm:w-full")}>
+          <button type="button" onClick={taiExcel} disabled={dangTai || !loc.length} className={cn(nut.phu, "max-sm:w-full")}>
             <Download className="w-4 h-4" /> Tải Excel
           </button>
         </header>
@@ -482,7 +523,9 @@ export default function BangDuLieu<T>({
         )}
         {!loc.length ? (
           <div className="py-14 px-6 text-center">
-            <p className="text-base font-bold text-slate-900">{ds.length ? "Không có dòng nào khớp" : chuRong}</p>
+            <p className="text-base font-bold text-slate-900">
+              {dangTai ? "Đang tải dữ liệu…" : ds.length ? "Không có dòng nào khớp" : tinhTrang === "thieu" ? "Chưa đọc được dữ liệu" : chuRong}
+            </p>
             {ds.length > 0 && (
               <button
                 type="button"
@@ -513,7 +556,10 @@ export default function BangDuLieu<T>({
             the={(g) => ({
               tren: cachGom.hien?.(g.khoa) ?? (g.khoa || "(trống)"),
               phai: null,
-              duoi: (gom?.cot || []).map((c) => `${c.nhan} ${formatNumber(c.tinh(g.ds))}`).join(" · "),
+              duoi: (gom?.cot || [])
+                .map((c) => ({ nhan: c.nhan, so: c.tinh(g.ds) }))
+                .map((c) => `${c.nhan} ${c.so === null ? "–" : formatNumber(c.so)}`)
+                .join(" · "),
             })}
           />
         ) : (
@@ -525,7 +571,7 @@ export default function BangDuLieu<T>({
             onSap={setSx}
             hanMuc={hanMuc}
             onThem={() => setHanMuc((x) => x + MOI_LAN)}
-            onBam={chiTiet ? (r) => setMo(mo === khoa(r) ? "" : khoa(r)) : undefined}
+            onBam={(r) => setMo(mo === khoa(r) ? "" : khoa(r))}
             mo={mo}
             chiTiet={chiTiet}
             the={the}

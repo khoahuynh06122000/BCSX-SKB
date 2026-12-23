@@ -5,9 +5,9 @@
 
 /** Bảng dữ liệu: màn hình hiện bao nhiêu thì tệp Excel đúng bấy nhiêu. */
 
-import { bangXuat, gomTheo, khoangKy, locDong, luaChon, sapDong, tongCot, type Cot, type NguonLoc, type TieuChi } from "../bangDuLieu";
+import { bangXuat, gomTheo, khoangKy, locDong, locThang, luaChon, sapDong, tongCot, type Cot, type NguonLoc, type TieuChi } from "../bangDuLieu";
 import { taoSheetDep, XLSXDep } from "../excelDep";
-import { dongGiaoBia, trangThaiKiemKe, trangThaiPhieu, TT_KIEM_KE, TT_PHIEU } from "../soLieuXuong";
+import { dongGiaoBia, nguoiDuyet, trangThaiKiemKe, trangThaiPhieu, TT_KIEM_KE, TT_PHIEU } from "../soLieuXuong";
 import type { Product, Transaction } from "../../types";
 
 let sai = 0;
@@ -105,6 +105,17 @@ eq("keg chẵn không làm tròn dư", g[0].keg, 2);
 eq("keg lẻ làm tròn lên", g[1].keg, 3);
 eq("bia lon tính thùng, không tính keg", [g[2].keg, g[2].thung, g[2].lit], [null, 2, 8.25]);
 eq("mặt hàng keg không có thùng", g[0].thung, null);
+
+const haiLo = dongGiaoBia([{ code: "PN-2", txs: [gd("a", "k", 30), gd("b", "k", 30)] }], sp, new Set(), () => 0);
+eq("cùng bia hai lô: keg tính theo cả phiếu", haiLo.map((r) => r.keg), [2, 1]);
+
+// Mở nhóm tháng không được nới khoảng ngày đang chọn
+eq("tháng nằm trong khoảng đang chọn", locThang(tc({ tu: "2026-12-10", den: "2026-12-20" }), "2026-12"), tc({ tu: "2026-12-10", den: "2026-12-20" }));
+eq("chưa chọn ngày thì lấy cả tháng", locThang(tc({}), "2026-11"), tc({ tu: "2026-11-01", den: "2026-11-30" }));
+
+// Người trả lại không phải người duyệt
+eq("trả lại không có người duyệt", nguoiDuyet({ approvalStatus: "returned", approvedBy: "A" }), "");
+eq("đã duyệt", nguoiDuyet({ approvalStatus: "approved", approvedBy: "A" }), "A");
 
 // Trạng thái
 const slip = (status: string) => ({ code: "P", slip: { status } as never, txs: [] });

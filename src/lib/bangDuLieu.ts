@@ -160,3 +160,9 @@ export function khoangKy(ky: Ky, homNay: string): { tu: string; den: string } {
   const thang = `${n}-${String(t).padStart(2, "0")}`;
   return { tu: `${thang}-01`, den: `${thang}-${String(new Date(Date.UTC(n, t, 0)).getUTCDate()).padStart(2, "0")}` };
 }
+
+/** Thu bộ lọc về một tháng (yyyy-MM) nhưng KHÔNG vượt khoảng ngày đang chọn: số sau khi mở nhóm phải bằng số của nhóm. */
+export function locThang(tc: TieuChi, thang: string): TieuChi {
+  const k = khoangKy("thang-nay", `${thang}-01`);
+  return { ...tc, tu: tc.tu > k.tu ? tc.tu : k.tu, den: tc.den && tc.den < k.den ? tc.den : k.den };
+}

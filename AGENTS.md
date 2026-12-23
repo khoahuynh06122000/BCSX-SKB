@@ -259,3 +259,8 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
 
 ### 24/12/2026 (Claude Code)
 - **Một font cho cả app: Inter** (anh Khoa thấy font "cứ bị sao sao", đã xem ảnh so sánh và chốt). Ba nguyên nhân: Plus Jakarta Sans có khoảng trắng quá hẹp nên các từ dính nhau; số ở nhiều màn dùng JetBrains Mono lệch tông với chữ; Sora (tên người ở màn PIN, tiêu đề đăng nhập) KHÔNG có bộ chữ tiếng Việt nên chữ có dấu bị thay font giữa từ. Khai ở `@theme` trong `index.css`; lớp `font-mono` giữ nguyên trong code, nay là Inter với chữ số rộng bằng nhau. Giữ Playfair cho tên app, Galada cho chữ lớn màn đăng nhập. Be Vietnam Pro đã thử, không chọn vì chữ số không rộng bằng nhau.
+- **Soát lại bảng số liệu Quản lý xưởng** (hai lượt soát độc lập) và sửa:
+  - Bản bị TRẢ LẠI từng ghi người trả lại là "người duyệt" (trường `approvedBy` dùng chung cho cả hai việc) — lấy người duyệt qua `nguoiDuyet`. Chi tiết mỗi bản ghi nay ghi rõ ai nhập, ai duyệt hoặc trả lại, lúc nào.
+  - Tổng lít bồn chỉ cộng bản đã chốt; tệp Excel kiểm kê keg có cột "Keg đếm cả bản" và đủ cả bản đếm bằng 0; mở nhóm Tháng / Phiếu giữ nguyên khoảng ngày và từ khoá đang lọc (`locThang`); "Đạt %" để trống khi không có kế hoạch.
+  - Keg xưởng giao làm tròn lên theo cả phiếu + mặt hàng, không theo từng lô (khớp Cân đối keg). Biểu mẫu BM-SKB-01 vẫn làm tròn theo từng dòng lô.
+  - Phiếu chưa vào kho nằm ngoài kỳ đang xem thì có dòng nhắc. Dữ liệu chưa về đủ thì bảng hiện "…", không hiện 0 (`NguonTinhTrang`).

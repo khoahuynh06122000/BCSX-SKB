@@ -9,7 +9,7 @@
  */
 
 import type { ImportSlip, KiemKeBon, Product, Transaction } from "../types";
-import { LIT_KEG_CHUAN } from "./loBia";
+import { LIT_KEG_CHUAN, soKegLamTronLen } from "./loBia";
 
 export interface PhieuGiao {
   code: string;
@@ -35,7 +35,11 @@ export interface DongGiaoBia {
   lo: string;
   soLuong: number;
   dvt: string;
-  /** Keg / thùng làm tròn LÊN theo từng dòng, như phiếu giao; mặt hàng dạng kia để trống. */
+  /**
+   * Keg / thùng làm tròn LÊN theo cả phiếu + mặt hàng, không theo từng lô: dòng sau chỉ
+   * ghi phần tăng thêm, nên cộng các dòng lại đúng bằng số keg của phiếu (khớp Cân đối keg).
+   * Mặt hàng dạng kia để trống.
+   */
   keg: number | null;
   thung: number | null;
   lit: number;
@@ -44,8 +48,6 @@ export interface DongGiaoBia {
   nguoiLap: string;
   phieu: PhieuGiao;
 }
-
-const lamTronLen = (n: number, moiKien: number) => (n > 0 ? Math.max(1, Math.ceil(n / moiKien - 1e-4)) : 0);
 
 export function trangThaiPhieu(p: PhieuGiao, daVaoTon: ReadonlySet<string>): string {
   if (daVaoTon.has(p.code)) return TT_PHIEU.vaoKho;
@@ -69,6 +71,12 @@ export function dongGiaoBia(
       trangThai: trangThaiPhieu(p, daVaoTon),
       phieu: p,
     };
+    const daCong = new Map<string, number>();
+    const kienThem = (productId: string, n: number, moiKien: number) => {
+      const truoc = daCong.get(productId) || 0;
+      daCong.set(productId, truoc + n);
+      return soKegLamTronLen(truoc + n, moiKien) - soKegLamTronLen(truoc, moiKien);
+    };
     return p.txs.map((t) => {
       const x = sp.get(t.productId);
       const n = Number(t.quantity) || 0;
@@ -82,8 +90,8 @@ export function dongGiaoBia(
         lo: t.batchNumber || "",
         soLuong: n,
         dvt: x?.unit || "",
-        keg: x?.category === "Lít" ? lamTronLen(n, LIT_KEG_CHUAN) : null,
-        thung: x?.category === "Lon" ? lamTronLen(n, 24) : null,
+        keg: x?.category === "Lít" ? kienThem(t.productId, n, LIT_KEG_CHUAN) : null,
+        thung: x?.category === "Lon" ? kienThem(t.productId, n, 24) : null,
         lit: Math.round(n * ((x?.capacityPerUnit ?? 0) / 1000) * 100) / 100,
         nguoiLap: p.slip?.creatorSig?.name || t.createdBy || "",
       };
@@ -104,4 +112,9 @@ export function trangThaiKiemKe(r: Pick<KiemKeBon, "id" | "approvalStatus">, laB
   if (r.approvalStatus === "returned") return TT_KIEM_KE.traLai;
   if (r.approvalStatus !== "approved") return TT_KIEM_KE.cho;
   return laBanChot ? TT_KIEM_KE.chot : TT_KIEM_KE.thay;
+}
+
+/** `approvedBy` còn được ghi khi TRẢ LẠI — chỉ là người duyệt khi bản đang ở trạng thái đã duyệt. */
+export function nguoiDuyet(r: Pick<KiemKeBon, "approvalStatus" | "approvedBy">): string {
+  return r.approvalStatus === "approved" ? r.approvedBy || "" : "";
 }
