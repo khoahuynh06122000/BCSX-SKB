@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 17:00 23/12/2026 · 9 hướng dẫn · 21 bài học · 4 sự cố 30 ngày
+Cập nhật: 01:05 24/12/2026 · 9 hướng dẫn · 26 bài học · 0 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -67,7 +67,6 @@ Cập nhật: 17:00 23/12/2026 · 9 hướng dẫn · 21 bài học · 4 sự c�
 - **Xử lý:** Dựng lại đúng ca bằng Rules test API (scratchpad thu_luat_*.py), sửa luật, thử đủ bộ ca rồi đẩy.
 - **Chặn tái phát:** Mỗi lần thêm trường vào dữ liệu được luật kiểm `hasOnly`: sửa luật + đẩy luật TRƯỚC code.
 - **Nhận diện:** `permission-denied|insufficient permissions`
-- **♻️ Tái phát:** 8 lần
 
 ### Lượt đọc Firebase cao / sắp vượt hạn mức ngày
 
@@ -77,7 +76,6 @@ Cập nhật: 17:00 23/12/2026 · 9 hướng dẫn · 21 bài học · 4 sự c�
 - **Xử lý:** Nhắc đóng bớt tab, bớt F5. Tìm onSnapshot cả bảng mới thêm. Vượt hẳn thì chờ đặt lại, bật thông báo bộ phận.
 - **Chặn tái phát:** Không thêm onSnapshot cả bảng mới; màn quản trị dùng getDocs lúc mở. Giữ persistentLocalCache.
 - **Nhận diện:** `han_muc|resource-exhausted|quota`
-- **♻️ Tái phát:** 4 lần
 
 ### Ảnh chứng từ không hiện trên một máy
 
@@ -88,6 +86,33 @@ Cập nhật: 17:00 23/12/2026 · 9 hướng dẫn · 21 bài học · 4 sự c�
 - **Chặn tái phát:** Chỗ hiện ảnh mới phải dùng quaTrungChuyen.
 
 ## Bài học đã sửa
+
+### Bảng số liệu xưởng ghi nhầm người duyệt, tổng bồn cộng trùng, Excel kiểm kê thiếu số keg
+
+- **Mức:** 🟠 NẶNG
+- **Triệu chứng:** Bản bị trả lại hiện "đã duyệt" bởi người trả lại; tổng lít bồn trong tháng cộng cả bản trả lại và bản bị thay; tệp Excel kiểm kê không có số keg đếm; mở nhóm tháng thì khoảng ngày bị nới rộng
+- **Nguyên nhân:** approvedBy dùng chung cho duyệt và trả lại; ô tổng cộng mọi trạng thái; tệp xuất dựng theo mặt hàng nên rơi số của cả bản; mở nhóm ghi đè bộ lọc đang chọn
+- **Xử lý:** Lấy người duyệt theo trạng thái, chỉ cộng bản đã chốt, thêm cột keg cả bản, mở nhóm chỉ thu hẹp bộ lọc, làm tròn keg theo phiếu và mặt hàng, chưa đủ dữ liệu thì không hiện 0
+- **Chặn tái phát:** Số của một nhóm phải bằng số sau khi mở nhóm đó và bằng tệp Excel; đọc approvedBy phải xét approvalStatus; tồn kiểm kê chỉ cộng bản đã chốt
+- **Sửa ở:** 6585ed1 2026-12-24
+
+### Bot báo nhầm "TÁI PHÁT" và mở hai sự cố cho cùng một lỗi
+
+- **Mức:** 🟡 NHẸ
+- **Triệu chứng:** Bảng sự cố ghi "tái phát, đã sửa" cho lỗi chưa từng được sửa; một lỗi hiện thành hai dòng.
+- **Nguyên nhân:** Bot khớp cả mục hướng dẫn chung như bài học đã sửa, lấy mục khớp đầu tiên; mã sự cố đổi theo mức nặng nhẹ của lỗi.
+- **Xử lý:** Chỉ khớp bài học đã sửa, lấy chuỗi khớp dài nhất; mỗi lỗi một mã cố định. Gom điều kiện nghe bảng về bangNghe.ts, thêm bộ thử đối chiếu với luật.
+- **Chặn tái phát:** Dấu hiệu nhận diện của bài học phải là chuỗi riêng của đúng lỗi đó. Sửa lỗi nào cũng ghi dòng Sua-loi trong commit, thiếu là bot không nhớ.
+- **Sửa ở:** a924b92 2026-12-24
+
+### Báo động giả lượt đọc Firebase sắp vượt hạn mức ngày
+
+- **Mức:** 🟡 NHẸ
+- **Triệu chứng:** Dải "Lượt gọi Firebase hôm nay đang cao" và bot 17h báo sắp vượt trong khi cả ngày chỉ dùng một phần nhỏ hạn mức.
+- **Nguyên nhân:** Hạn mức đặt lại 14-15h giờ VN; dự báo nhân khoảng 2 tiếng đông người đầu tiên lên cả 24 tiếng.
+- **Xử lý:** Chỉ dự báo khi ngày hạn mức đã chạy đủ 6 tiếng; lúc còn sớm bot xét ngày trọn vẹn liền trước.
+- **Chặn tái phát:** Không suy số cả ngày từ vài tiếng đầu; ngưỡng ở app (doLuong.ts) và bot (canh_bao.py) phải giống nhau.
+- **Sửa ở:** 5c61bd5 2026-12-24
 
 ### Màn Việc của tôi báo "Mọi việc đã xử lý xong" khi dữ liệu chưa tải về
 
@@ -116,6 +141,25 @@ Cập nhật: 17:00 23/12/2026 · 9 hướng dẫn · 21 bài học · 4 sự c�
 - **Xử lý:** Nhánh không còn quyền xoá trắng hoaDon/keHoach/danhGia/kiemKeBon; setNguon("") trước sangDuongKe; danh sách trống hiện "Chưa có lượt đọc"
 - **Chặn tái phát:** Mọi chỗ chỉ nghe onSnapshot khi có quyền phải xoá dữ liệu cũ ở nhánh không có quyền; trước khi đổi đường ảnh phải gỡ ảnh cũ
 - **Sửa ở:** 058d574 2026-12-23
+
+### Chữ dính nhau và chữ có dấu bị lệch font
+
+- **Mức:** 🟡 NHẸ
+- **Triệu chứng:** Các từ dính sát nhau, số khác kiểu với chữ, tên người có dấu ở màn nhập PIN bị lẫn hai kiểu chữ
+- **Nguyên nhân:** Trộn nhiều font; Sora không có bộ chữ tiếng Việt, Plus Jakarta Sans có khoảng trắng giữa các từ quá hẹp
+- **Xử lý:** Cả app dùng một font Inter, chữ số rộng bằng nhau
+- **Chặn tái phát:** Font mới phải có bộ chữ "vietnamese" trên Google Fonts và chữ số rộng bằng nhau; không thêm font riêng cho từng màn
+- **Sửa ở:** 3f04783 2026-12-23
+
+### Vai trò DNC mở app là bị từ chối đọc sổ số phiếu
+
+- **Mức:** 🟠 NẶNG
+- **Triệu chứng:** Mỗi lần DNC mở app, máy chủ từ chối "get so_phieu: Missing or insufficient permissions" (23 lần, 8–21/12). Người dùng không thấy gì hỏng, nhưng bảng sự cố báo liên tục.
+- **Nguyên nhân:** App cho mọi vai trò nghe bảng so_phieu, trong khi luật chỉ cho vai trò xem kho đọc.
+- **Xử lý:** Chỉ vai trò xem kho mới nghe so_phieu; điều kiện nghe của mọi bảng gom về src/lib/bangNghe.ts.
+- **Chặn tái phát:** Thêm trình nghe mới thì khai ở src/lib/bangNghe.ts rồi chạy python agent/thu_luat/doc_bang.py (thử đủ 7 vai trò với luật).
+- **Nhận diện:** `get so_phieu: missing or insufficient permissions`
+- **Sửa ở:** 663cde9 2026-12-22
 
 ### Nạp Excel xuất kho không ghi mặt hàng mang mã tạm ngắn
 
@@ -212,9 +256,7 @@ Cập nhật: 17:00 23/12/2026 · 9 hướng dẫn · 21 bài học · 4 sự c�
 - **Nguyên nhân:** Danh sách đợt ở localStorage; khoá hóa đơn băm theo đợt nên hai máy khai đợt khác nhau là lệch khoá.
 - **Xử lý:** dotHieuLuc: đợt của hóa đơn đã kết xuất / có số là cố định, đợt khai chỉ phủ ngày còn lại.
 - **Chặn tái phát:** Không để dữ liệu quyết định khoá nghiệp vụ nằm ở localStorage; trạng thái dùng chung phải lưu máy chủ.
-- **Nhận diện:** `hd_cho_so`
 - **Sửa ở:** 51d59e7 2026-11-25
-- **♻️ Tái phát:** 1 lần
 
 ### Tài khoản admin bị bỏ sót vì hồ sơ users ghi "chờ duyệt"
 
@@ -292,7 +334,3 @@ Cập nhật: 17:00 23/12/2026 · 9 hướng dẫn · 21 bài học · 4 sự c�
 
 | Mở lúc | Mức | Sự cố | Đóng |
 |---|---|---|---|
-| 2026-12-21 17:00 | S2 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | 2026-12-22 17:00 |
-| 2026-12-21 17:00 | S2 | Lượt đọc Firebase sắp / đã vượt hạn mức ngày | 2026-12-22 17:00 |
-| 2026-12-19 17:00 | S2 | Người dùng gặp lỗi: get so_phieu: Missing or insufficient permissions. | 2026-12-21 17:00 |
-| 2026-12-02 17:00 | S2 | 1 hóa đơn đã tải tệp TEMPLATE quá 3 ngày chưa điền số | 2026-12-08 17:00 |
