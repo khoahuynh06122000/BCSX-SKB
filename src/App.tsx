@@ -126,6 +126,7 @@ import {
   mucDo,
   ngayHanMuc,
   phutDaQua,
+  xepBang,
   xepNguoi,
   type LoaiGoi,
   type NgayDoLuong,
@@ -1028,21 +1029,30 @@ export default function App() {
       },
     );
 
-    const unsubHoaDon = onSnapshot(
-      collection(db, "hoa_don"),
-      (snapshot) => {
-        setHoaDon(
-          snapshot.docs.map((d) => ({ ...d.data(), id: d.id }) as HoaDonGhiNhan),
-        );
-        ghiNhanLoiDoc("hoa_don", null);
-      },
-      (error) => {
-        ghiNhanLoiDoc(
-          "hoa_don",
-          handleFirestoreError(error, OperationType.GET, "hoa_don"),
-        );
-      },
-    );
+    /*
+     * HÓA ĐƠN — chỉ vai trò thấy phần tiền (`xemXuat`: admin, kế toán, DNC)
+     * mới nghe (23/12/2026). Mọi chỗ đọc `hoaDon` đều nằm sau cờ đó: Công nợ ·
+     * Hóa đơn, tra cứu, Việc của tôi (chỉ kế toán / admin), thay thế hóa đơn,
+     * xoá xuất kho (admin). Xưởng, nhập kho, xuất kho không dùng → khỏi tốn
+     * lượt đọc. Luật vẫn cho mọi người đã duyệt đọc — đây chỉ là bớt tải.
+     */
+    const unsubHoaDon = quyenCua(userRole).xemXuat
+      ? onSnapshot(
+          collection(db, "hoa_don"),
+          (snapshot) => {
+            setHoaDon(
+              snapshot.docs.map((d) => ({ ...d.data(), id: d.id }) as HoaDonGhiNhan),
+            );
+            ghiNhanLoiDoc("hoa_don", null);
+          },
+          (error) => {
+            ghiNhanLoiDoc(
+              "hoa_don",
+              handleFirestoreError(error, OperationType.GET, "hoa_don"),
+            );
+          },
+        )
+      : () => {};
 
     /*
      * ẢNH CHỨNG TỪ. DNC chỉ xem chiều xuất, luật cũng chỉ cho họ đọc ảnh xuất
@@ -1145,6 +1155,16 @@ export default function App() {
           );
         },
       );
+      /*
+       * KẾ HOẠCH SX, ĐÁNH GIÁ SX, KIỂM KÊ BỒN — chỉ ai mở được màn Xưởng
+       * (`lapPhieuXuong`), Quản lý xưởng (`duyetXuong`) hoặc Dashboard kế toán
+       * (`xemKeHoachDashboard`) mới nghe (23/12/2026). Thực tế bỏ đúng một vai
+       * trò: XUAT_KHO — màn Kho tổng của họ chỉ cần `kiem_ke_keg` và `so_keg`
+       * (vẫn nghe ở dưới). `chu_ky_mau` giữ cho mọi vai trò xem kho = đúng
+       * nhóm phải ký (`VAI_TRO_CAN_CHU_KY`).
+       */
+      const qx = quyenCua(userRole);
+      if (qx.lapPhieuXuong || qx.duyetXuong || qx.xemKeHoachDashboard) {
       unsubKeHoach = onSnapshot(
         collection(db, "ke_hoach_sx"),
         (snapshot) => {
@@ -1196,6 +1216,7 @@ export default function App() {
           );
         },
       );
+      }
       unsubKiemKeKeg = onSnapshot(
         collection(db, "kiem_ke_keg"),
         (snapshot) => {
@@ -10858,6 +10879,21 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                           Máy này từ lúc mở app: {formatNumber(BO_DEM.tongPhien.doc)} đọc ·{" "}
                           {formatNumber(BO_DEM.tongPhien.ghi)} ghi · {formatNumber(BO_DEM.tongPhien.xoa)} xoá
                         </p>
+                        <div className="border-t border-slate-100">
+                          <p className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-black text-slate-400">
+                            Máy này · lượt đọc theo bảng
+                          </p>
+                          <div className="divide-y divide-slate-100">
+                            {xepBang(BO_DEM.docTheoBang)
+                              .slice(0, 10)
+                              .map((b) => (
+                                <div key={b.bang} className="px-3 py-1.5 flex items-center justify-between gap-2 text-[13px] font-bold">
+                                  <span className="truncate font-mono text-slate-600">{b.bang}</span>
+                                  <span className="tabular-nums text-slate-700 shrink-0">{formatNumber(b.doc)} đọc</span>
+                                </div>
+                              ))}
+                          </div>
+                        </div>
                       </div>
                     </div>
 

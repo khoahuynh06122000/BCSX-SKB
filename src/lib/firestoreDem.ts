@@ -26,7 +26,7 @@ import {
   runTransaction as fsRunTransaction,
   writeBatch as fsWriteBatch,
 } from "firebase/firestore";
-import { BO_DEM, soDocCuaSnapshot } from "./doLuong";
+import { BO_DEM, soDocCuaSnapshot, tenBang } from "./doLuong";
 import { SUC_KHOE } from "./sucKhoe";
 
 /* =========================================================================
@@ -46,10 +46,11 @@ import { SUC_KHOE } from "./sucKhoe";
 const onSnapshot = ((ref: unknown, ...thamSo: any[]) => {
   // Lần ĐẦU snapshot về từ máy chủ thì tính cả bảng; sau đó chỉ tính dòng đổi.
   let daCoMayChu = false;
+  const bang = tenBang(ref);
   const dem = (snap: any) => {
     const n = soDocCuaSnapshot(snap, !daCoMayChu);
     if (!snap?.metadata?.fromCache) daCoMayChu = true;
-    BO_DEM.them("doc", n);
+    BO_DEM.them("doc", n, bang);
   };
   const i = thamSo.findIndex(
     (x) => typeof x === "function" || (x && typeof x.next === "function"),
@@ -87,19 +88,19 @@ const onSnapshot = ((ref: unknown, ...thamSo: any[]) => {
 
 const getDocs = (async (...a: Parameters<typeof fsGetDocs>) => {
   const kq = await fsGetDocs(...a);
-  if (!kq.metadata.fromCache) BO_DEM.them("doc", Math.max(1, kq.size));
+  if (!kq.metadata.fromCache) BO_DEM.them("doc", Math.max(1, kq.size), tenBang(a[0]));
   return kq;
 }) as typeof fsGetDocs;
 
 const getDoc = (async (...a: Parameters<typeof fsGetDoc>) => {
   const kq = await fsGetDoc(...a);
-  if (!kq.metadata.fromCache) BO_DEM.them("doc", 1);
+  if (!kq.metadata.fromCache) BO_DEM.them("doc", 1, tenBang(a[0]));
   return kq;
 }) as typeof fsGetDoc;
 
 const getDocFromServer = (async (...a: Parameters<typeof fsGetDocFromServer>) => {
   const kq = await fsGetDocFromServer(...a);
-  BO_DEM.them("doc", 1);
+  BO_DEM.them("doc", 1, tenBang(a[0]));
   return kq;
 }) as typeof fsGetDocFromServer;
 
@@ -161,7 +162,7 @@ const runTransaction = ((dbx: any, hamGoc: any, ...con: any[]) =>
       const boc = {
         get: async (...x: any[]) => {
           const kq = await tx.get(...x);
-          BO_DEM.them("doc", 1);
+          BO_DEM.them("doc", 1, tenBang(x[0]));
           return kq;
         },
         set: (...x: any[]) => {

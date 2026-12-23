@@ -136,12 +136,23 @@ export function soDocCuaSnapshot(s: SnapshotDem, lanDau: boolean): number {
 export class BoDem {
   private choGui: SoLuot = { doc: 0, ghi: 0, xoa: 0 };
   readonly tongPhien: SoLuot = { doc: 0, ghi: 0, xoa: 0 };
+  /**
+   * Lượt ĐỌC của máy này từ lúc mở app, tách theo bảng — để biết bảng nào ăn
+   * hạn mức. CHỈ giữ trong bộ nhớ, KHÔNG gửi lên `do_luong`: luật bảng đó chỉ
+   * nhận đúng các trường trong `hasOnly([...])`, thêm trường là mọi lần gửi bị
+   * từ chối.
+   */
+  readonly docTheoBang: Record<string, number> = {};
 
-  them(loai: LoaiGoi, n: number): void {
+  them(loai: LoaiGoi, n: number, bang?: string): void {
     const k = Math.max(0, Math.trunc(Number(n) || 0));
     if (!k) return;
     this.choGui[loai] += k;
     this.tongPhien[loai] += k;
+    if (loai === "doc") {
+      const t = bang || "khac";
+      this.docTheoBang[t] = (this.docTheoBang[t] ?? 0) + k;
+    }
   }
 
   /** Lấy phần chưa gửi và đặt về 0. Gửi hỏng thì `traLai` để lần sau gửi tiếp. */
@@ -156,6 +167,37 @@ export class BoDem {
     this.choGui.ghi += s.ghi;
     this.choGui.xoa += s.xoa;
   }
+}
+
+/**
+ * Tên bảng của một tham chiếu Firestore (bảng, tài liệu, hoặc truy vấn).
+ *
+ * Bảng / tài liệu có `path` công khai ("transactions", "users/abc"). Truy vấn
+ * (`query(...)`) không có — đọc đường dẫn ở `_query`, phần nội bộ của SDK.
+ * Đường dẫn số đoạn lẻ là bảng (lấy đoạn cuối), chẵn là tài liệu (lấy đoạn
+ * kế cuối). Không đọc được thì "khac" — bộ đo không bao giờ được làm hỏng
+ * lệnh đọc thật.
+ */
+export function tenBang(ref: unknown): string {
+  try {
+    const r = ref as any;
+    let duong: string | undefined;
+    if (typeof r?.path === "string") duong = r.path;
+    else if (typeof r?._query?.collectionGroup === "string") return r._query.collectionGroup;
+    else if (typeof r?._query?.path?.canonicalString === "function") duong = r._query.path.canonicalString();
+    const doan = String(duong ?? "").split("/").filter(Boolean);
+    if (!doan.length) return "khac";
+    return doan.length % 2 === 1 ? doan[doan.length - 1] : doan[doan.length - 2];
+  } catch {
+    return "khac";
+  }
+}
+
+/** Bảng đọc nhiều nhất trước. */
+export function xepBang(m: Record<string, number>): { bang: string; doc: number }[] {
+  return Object.entries(m)
+    .map(([bang, doc]) => ({ bang, doc: Number(doc) || 0 }))
+    .sort((a, b) => b.doc - a.doc || a.bang.localeCompare(b.bang));
 }
 
 /** Bộ đếm dùng chung của cả app trên máy này. */
