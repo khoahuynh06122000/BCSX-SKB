@@ -94,7 +94,17 @@ const COT_GIAO: CotHien<DongGiaoBia>[] = [
   { id: "lo", nhan: "Mã lô", lay: (r) => r.lo, rong: 14, chiXuat: true },
   { id: "sl", nhan: "Số lượng", kieu: "so", lay: (r) => r.soLuong, phu: (r) => r.dvt, rong: 12 },
   { id: "dvt", nhan: "ĐVT", lay: (r) => r.dvt, rong: 7, chiXuat: true },
-  { id: "keg", nhan: "Keg", kieu: "so", cong: true, lay: (r) => r.keg, rong: 9 },
+  {
+    id: "keg",
+    nhan: "Keg",
+    kieu: "so",
+    cong: true,
+    lay: (r) => r.keg,
+    phu: (r) => r.litThieu > 0 && <span className="whitespace-nowrap text-amber-800">1 keg {formatNumber(r.litThieu)} L</span>,
+    rong: 9,
+  },
+  { id: "kegThieu", nhan: "Keg thiếu", kieu: "so", cong: true, lay: (r) => (r.litThieu ? 1 : null), rong: 10, chiXuat: true },
+  { id: "litThieu", nhan: "Bia trong keg thiếu (L)", kieu: "so", lay: (r) => r.litThieu || null, rong: 14, chiXuat: true },
   { id: "thung", nhan: "Thùng", kieu: "so", cong: true, lay: (r) => r.thung, rong: 9 },
   { id: "lit", nhan: "Lít", kieu: "so", cong: true, lay: (r) => r.lit, rong: 12, lop: "font-bold text-slate-900" },
   {
@@ -124,6 +134,7 @@ const NGUON_GIAO: NguonLoc<DongGiaoBia> = {
 };
 
 const SOAT_GIAO = [
+  { id: "keg", nhan: "Có keg thiếu", dung: (r: DongGiaoBia) => r.litThieu > 0 },
   { id: "anh", nhan: "Thiếu ảnh", dung: (r: DongGiaoBia) => !r.soAnh },
   { id: "lo", nhan: "Thiếu mã lô", dung: (r: DongGiaoBia) => !r.lo },
 ];

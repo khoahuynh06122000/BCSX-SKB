@@ -107,7 +107,7 @@ eq("bia lon tính thùng, không tính keg", [g[2].keg, g[2].thung, g[2].lit], [
 eq("mặt hàng keg không có thùng", g[0].thung, null);
 
 const haiLo = dongGiaoBia([{ code: "PN-2", txs: [gd("a", "k", 30), gd("b", "k", 30)] }], sp, new Set(), () => 0);
-eq("cùng bia hai lô: keg tính theo cả phiếu", haiLo.map((r) => r.keg), [2, 1]);
+eq("cùng bia hai lô: mỗi lô có keg riêng", haiLo.map((r) => [r.keg, r.litThieu]), [[2, 9.4], [2, 9.4]]);
 
 // Mở nhóm tháng không được nới khoảng ngày đang chọn
 eq("tháng nằm trong khoảng đang chọn", locThang(tc({ tu: "2026-12-10", den: "2026-12-20" }), "2026-12"), tc({ tu: "2026-12-10", den: "2026-12-20" }));

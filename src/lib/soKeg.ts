@@ -155,7 +155,8 @@ export function canDoiKeg(input: {
     if (t.type !== "IN" || !t.slipCode || !phieuDangChuyen.has(t.slipCode)) return;
     const p = prodMap.get(t.productId);
     if ((p?.category || t.category) !== "Lít") return;
-    const k = `${t.slipCode}|${t.productId}`;
+    // Theo từng lô: một keg không chứa bia của hai lô.
+    const k = `${t.slipCode}|${t.productId}|${(t.batchNumber || "").trim()}`;
     litTheoLuot.set(k, (litTheoLuot.get(k) || 0) + (Number(t.quantity) || 0) * ((p?.capacityPerUnit || 1000) / 1000));
   });
   let dangChuyenNhap = 0;

@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
 import {
-  Layers,
 } from "lucide-react";
 import type {
   ImportSlip,
@@ -17,7 +16,7 @@ import KiemKeVoKegThuVeSection from "./KiemKeVoKegThuVeSection";
 import CanDoiKegSection from "./CanDoiKegSection";
 import type { DongSoKeg } from "../lib/soKeg";
 import { dungBangTonKy } from "../lib/tonKho";
-import { tinhTonTheoLo } from "../lib/loBia";
+import SoLieuLo from "./SoLieuLo";
 import { pendingSlipTransactions } from "../lib/slip";
 import { cn, formatNumber, homNayDiaPhuong } from "../lib/utils";
 import ONgay from "./ONgay";
@@ -97,8 +96,8 @@ export default function KhoTongNxtPanel({
   onXoaSoKeg,
 }: Props) {
   const [subTab, setSubTab] = useState<
-    "nxt" | "nhan-bia" | "kiem-ke" | "thu-ve-keg"
-  >(() => (["nhan-bia", "kiem-ke", "thu-ve-keg"] as const).find((m) => m === mucDau) || "nxt");
+    "nxt" | "lo" | "nhan-bia" | "kiem-ke" | "thu-ve-keg"
+  >(() => (["lo", "nhan-bia", "kiem-ke", "thu-ve-keg"] as const).find((m) => m === mucDau) || "nxt");
   const [tuNgay, setTuNgay] = useState("");
   const [denNgay, setDenNgay] = useState("");
   const [tuKhoa, setTuKhoa] = useState("");
@@ -117,7 +116,6 @@ export default function KhoTongNxtPanel({
       { ma: "het", nhan: "Toàn bộ", tu: "", den: "" },
     ];
   }, []);
-  const [lotSearch, setLotSearch] = useState("");
 
   /* ---------- Phiếu chờ Kho tổng nhận (Rào 2) ---------- */
   const pendingRao2 = useMemo(() => {
@@ -159,19 +157,6 @@ export default function KhoTongNxtPanel({
     [countedTransactions, giaoDichChoKy, products, tuNgay, denNgay, tuKhoa],
   );
 
-  const tonTheoLo = useMemo(
-    () =>
-      tinhTonTheoLo(countedTransactions, products).filter((l) => {
-        if (!lotSearch.trim()) return true;
-        const q = lotSearch.trim().toLowerCase();
-        return (
-          l.batchNumber.toLowerCase().includes(q) ||
-          l.productName.toLowerCase().includes(q)
-        );
-      }),
-    [countedTransactions, products, lotSearch],
-  );
-
   const kpiLiters = useMemo(() => {
     const capMap = new Map(products.map((p) => [p.id, (p.capacityPerUnit || 1000) / 1000]));
     const sumL = (pick: (d: (typeof bangTon.dong)[number]) => number) =>
@@ -210,6 +195,7 @@ export default function KhoTongNxtPanel({
         onChon={setSubTab}
         the={[
           { id: "nxt", nhan: "Tồn kho" },
+          { id: "lo", nhan: "Theo lô, keg thiếu" },
           { id: "nhan-bia", nhan: "Nhận từ xưởng", so: pendingRao2.length },
           { id: "kiem-ke", nhan: "Kiểm kê" },
           { id: "thu-ve-keg", nhan: "Keg, vỏ keg thu về" },
@@ -377,75 +363,11 @@ export default function KhoTongNxtPanel({
               </table>
             </div>
           </div>
-
-          {/* Tồn chi tiết theo Lô bia */}
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-amber-600" />
-                <h3 className="text-sm font-extrabold text-slate-900">
-                  Tồn Kho Chi Tiết Theo Từng Mã Lô (FIFO)
-                </h3>
-              </div>
-              <input
-                type="text"
-                value={lotSearch}
-                onChange={(e) => setLotSearch(e.target.value)}
-                placeholder="Lọc theo mã lô..."
-                className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50 outline-none focus:border-amber-600"
-              />
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-extrabold text-xs">
-                  <tr>
-                    <th className="py-3 px-4">Mã lô</th>
-                    <th className="py-3 px-3">Mặt hàng</th>
-                    <th className="py-3 px-3 text-center">Ngày đầu tiên</th>
-                    <th className="py-3 px-3 text-right">Tổng vào lô</th>
-                    <th className="py-3 px-3 text-right">Đã xuất + hao hụt</th>
-                    <th className="py-3 px-4 text-right">Còn tồn lại</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-mono tabular-nums">
-                  {tonTheoLo
-                    .filter((l) => l.closing > 0 || l.imported > 0)
-                    .slice(0, 60)
-                    .map((l) => (
-                      <tr key={`${l.productId}-${l.batchNumber}`} className="hover:bg-slate-50">
-                        <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-black">
-                            {l.batchNumber}
-                          </span>
-                          {l.slipCodes.length > 0 && (
-                            <span className="block text-xs text-slate-400 mt-0.5">
-                              {l.slipCodes.slice(0, 2).join(", ")}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 font-sans font-bold text-slate-900">
-                          {l.productName}
-                        </td>
-                        <td className="py-3 px-3 text-center text-slate-500">
-                          {l.earliestDate}
-                        </td>
-                        <td className="py-3 px-3 text-right text-slate-700">
-                          {formatNumber(l.opening + l.imported)} {l.unit}
-                        </td>
-                        <td className="py-3 px-3 text-right text-amber-700">
-                          -{formatNumber(l.exported + l.loss)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-black text-emerald-700 text-sm">
-                          {formatNumber(l.closing)} {l.unit}
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </div>
+      )}
+
+      {subTab === "lo" && (
+        <SoLieuLo giaoDich={countedTransactions} products={products} partners={partners} onMoBieuMau={onMoBieuMau} />
       )}
 
       {/* ================= KHO TỔNG KÝ NHẬN (RÀO 2) ================= */}

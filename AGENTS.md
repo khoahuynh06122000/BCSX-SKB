@@ -264,3 +264,9 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
   - Tổng lít bồn chỉ cộng bản đã chốt; tệp Excel kiểm kê keg có cột "Keg đếm cả bản" và đủ cả bản đếm bằng 0; mở nhóm Tháng / Phiếu giữ nguyên khoảng ngày và từ khoá đang lọc (`locThang`); "Đạt %" để trống khi không có kế hoạch.
   - Keg xưởng giao làm tròn lên theo cả phiếu + mặt hàng, không theo từng lô (khớp Cân đối keg). Biểu mẫu BM-SKB-01 vẫn làm tròn theo từng dòng lô.
   - Phiếu chưa vào kho nằm ngoài kỳ đang xem thì có dòng nhắc. Dữ liệu chưa về đủ thì bảng hiện "…", không hiện 0 (`NguonTinhTrang`).
+- **Keg thiếu theo lô** (anh Khoa: tổng lít, tổng keg vẫn cộng, nhưng truy theo lô phải thấy lô nào có keg thiếu bia so với quy cách 20,6 L để xử lý sớm, vì lô đi theo hạn sử dụng):
+  - Kho tổng → thẻ **"Theo lô, keg thiếu"** (`SoLieuLo.tsx`, phép tính `lib/kegLo.ts` + test 17 ca): mỗi lô × loại bia một dòng, lô cũ nhất lên đầu, có số lít trong keg thiếu và số hụt. Bảng Số liệu giao bia ghi keg thiếu dưới số keg, có nút lọc "Có keg thiếu" và cột trong Excel.
+  - **Một keg chỉ chứa bia của MỘT lô**: bia xưởng giao làm tròn keg theo từng lô (thay cách làm tròn theo cả phiếu ghi ở trên), "đang chuyển" trong Cân đối keg cũng vậy. Kho tổng giao đi vẫn làm tròn theo lượt giao.
+  - Dòng XUẤT chưa ghi mã lô, nên trạng thái là SUY RA: "Có vẻ đã giao" khi trong 14 ngày có đơn cùng loại bia trùng đúng số lít lẻ (chỉ xét nơi nhận chuẩn 20,6 L), không có thì "Chưa thấy giao". Không coi đây là tồn theo lô.
+  - Bỏ bảng "Tồn kho chi tiết theo từng mã lô" ở thẻ Tồn kho: đơn xuất không có mã lô nên cột "Còn tồn lại" của nó luôn bằng số nhập.
+  - **Chờ anh Khoa**: hạn sử dụng từng loại bia; có cho kho chọn lô lúc xuất không (có thì mới biết chắc keg thiếu đã giao và tồn từng lô, lúc đó mới đưa thành việc ở màn Việc của tôi).
