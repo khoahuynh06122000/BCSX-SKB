@@ -241,3 +241,12 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
   - Ảnh: bỏ `Cache-Control` một năm ở `/api/anh/xem` (lỗi 404 cũng bị nhớ một năm); liên kết mở ảnh không còn tốn lượt Vercel.
   - Xoá phiếu nhập do người khác lập bị chặn TRƯỚC khi xoá hàng. Đổi vai trò, mất quyền, khoá PIN, đăng xuất đều dọn sạch dữ liệu trên trang.
   - **Bộ thử luật nằm trong repo**: `agent/thu_luat/pin.py`, `agent/thu_luat/nghiep_vu.py` — chạy trước mọi lần đổi `firestore.rules`.
+- **Lột xác giao diện Sun KraftBeer** (phiên khác, `ca0e4f4` · `2e6f5f4`, ghi bù): cột menu luôn tối (than ấm), màn Việc của tôi có dải điều hành 3 ô số, thanh so tồn kho theo lít, chip lọc (Âm kho / Chờ ký / Lít / Lon), chuyển động nhẹ (tắt khi máy đặt "giảm chuyển động").
+- **Soát 3 commit từ `058d574`** (hai người soát độc lập: chuẩn code + yêu cầu) và sửa:
+  - Màn Việc của tôi nhận `tinhTrang` (`dang-tai` / `thieu` / `du`): dữ liệu chưa về đủ thì KHÔNG nói "xong hết việc", "0 L", "không mã nào âm kho". Bỏ câu "chưa việc nào quá hạn" (chuyến chưa xuất hóa đơn không có mốc quá hạn nên câu đó sai). Mất mạng thì báo số có thể đã cũ.
+  - Điện thoại: dải điều hành còn một hàng số, việc đầu tiên hiện ngay không phải cuộn.
+  - Việc và số báo bỏ những phiếu chính mình đã ký một ô (`phieuKyDuoc`) — trước đây báo "Nhận hàng" rồi bấm vào bị chặn ký.
+  - PIN: hai máy cùng tài khoản nhập cùng lúc thì tự thử lại, không báo nhầm "sai 5 lần".
+  - Đăng xuất: chờ ghi xong rồi mới đóng phiên PIN; còn số chưa gửi thì hỏi trước. Tải lại trang mà còn lệnh ghi chờ thì giữ phiên.
+  - Gỡ code thừa: `verifyPin`, hiệu ứng `skb-shine` khi rê chuột, đoạn ép màu ô "Xem như".
+  - **Còn lại**: khi bật cổng PIN, máy mất mạng quá 12 giờ rồi mới mở lại thì số nhập lúc mất mạng có thể bị từ chối. Bài học "Ảnh chứng từ không hiện" trong sổ tay trên máy chủ vẫn là bản cũ (bot chỉ thêm mục mới, không ghi đè) — admin sửa trong tab Sự cố hệ thống. Nút tạo dữ liệu thử không còn đưa hàng vào tồn vì phiếu thử không có chữ ký.

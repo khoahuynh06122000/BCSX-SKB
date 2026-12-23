@@ -215,12 +215,7 @@ export function ThanhTren({
           <span className="tabular-nums">{soViec}</span> việc đang chờ
         </button>
       )}
-      {children && (
-        /* Ô "Xem như" trong App.tsx vẽ sẵn chữ trắng cho thanh tối cũ — ép lại màu theo thanh sáng. */
-        <div className="contents [&_select]:bg-slate-100 [&_select]:text-slate-900 [&_select]:border [&_select]:border-slate-200 [&_option]:bg-white [&_option]:text-slate-900">
-          {children}
-        </div>
-      )}
+      {children}
       <button type="button" onClick={onDoiNen} aria-label={toi ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"} className={nutVuong}>
         {/* Cùng một khung xoay 180° mỗi lần đổi nền — icon đổi giữa vòng xoay. */}
         <span

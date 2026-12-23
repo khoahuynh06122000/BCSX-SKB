@@ -58,23 +58,6 @@ export async function hashPin(
   return toHex(bits);
 }
 
-/** So sánh theo kiểu chống dò thời gian phản hồi. */
-export async function verifyPin(
-  pin: string,
-  uid: string,
-  storedHash: string,
-  salt?: string | null,
-): Promise<boolean> {
-  if (!storedHash || !isValidPinFormat(pin)) return false;
-  const computed = await hashPin(pin, uid, salt);
-  if (computed.length !== storedHash.length) return false;
-  let diff = 0;
-  for (let i = 0; i < computed.length; i++) {
-    diff |= computed.charCodeAt(i) ^ storedHash.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
 export function isValidPinFormat(pin: string): boolean {
   return /^\d{6}$/.test(pin);
 }

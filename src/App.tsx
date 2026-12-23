@@ -145,10 +145,10 @@ import {
 import { HAN_PHIEN_PIN_MS } from "./lib/phienPin";
 import {
   capPinTam,
-  coTheKhacDangMo,
   daCoPin,
   datPin,
   dongPhienPin,
+  dongPhienSauTaiLai,
   giuDauDangMo,
   khoaPhien,
   thuPin,
@@ -250,10 +250,10 @@ import {
 import ONgay from "./components/ONgay";
 import { DaiSucKhoe } from "./components/DaiSucKhoe";
 import { ThanhBen, ThanhDuoi, ThanhTren } from "./components/KhungApp";
-import ViecCuaToi from "./components/ViecCuaToi";
+import ViecCuaToi, { type TinhTrangTai } from "./components/ViecCuaToi";
 import { OSo, ThanhThe } from "./components/GiaoDien";
 import ChonMatHang from "./components/ChonMatHang";
-import { phieuODang, tabChinhCua, viecChoLam } from "./lib/viecCuaToi";
+import { phieuKyDuoc, phieuODang, tabChinhCua, viecChoLam } from "./lib/viecCuaToi";
 import { chuyenChuaXuat, dongTheoHoaDon } from "./lib/hoaDonTheoChuyen";
 import { nguonMoCoi, soPhieuMoCoi } from "./lib/nguonMoCoi";
 import type { KetQuaThayThe } from "./lib/hoaDonThayThe";
@@ -496,7 +496,10 @@ export default function App() {
    * này có nút Tải lại trang. Đọc được lại thì tự xoá khỏi danh sách.
    */
   const [loiDoc, setLoiDoc] = useState<Record<string, string>>({});
-  const ghiNhanLoiDoc = (kho: string, loi: string | null) =>
+  /** Kho đã nhận được dữ liệu — chưa đủ thì màn đầu không được nói "xong hết việc". */
+  const [khoDaTai, setKhoDaTai] = useState<ReadonlySet<string>>(new Set());
+  const ghiNhanLoiDoc = (kho: string, loi: string | null) => {
+    if (loi === null) setKhoDaTai((s) => (s.has(kho) ? s : new Set(s).add(kho)));
     setLoiDoc((truoc) => {
       if (loi === null) {
         if (!(kho in truoc)) return truoc;
@@ -507,6 +510,7 @@ export default function App() {
       if (truoc[kho] === loi) return truoc;
       return { ...truoc, [kho]: loi };
     });
+  };
   const isOwner = vaiTroXem === "OWNER";
   /** Xoá đơn đi đường (chưa giao xong): admin + kế toán (anh Khoa 18/12/2026). */
   const duocXoaDonDiDuong = isOwner || vaiTroXem === "KE_TOAN";
@@ -840,7 +844,7 @@ export default function App() {
             setCurrentUserProfile(data);
             setUserRole(emailLower === OWNER_EMAIL ? "OWNER" : data.role || "PENDING");
             // Vừa tải lại trang: đóng phiên PIN cũ, trừ khi thẻ khác đang làm việc.
-            void coTheKhacDangMo().then((co) => (co ? undefined : dongPhienPin(data)));
+            dongPhienSauTaiLai(data);
           }
           setPinOffline(false);
           setPinOfflineHint("");
@@ -945,6 +949,8 @@ export default function App() {
   const canSyncData = Boolean(user) && userRole !== "PENDING" && (pinUnlocked || pinPreloadData);
   /** Bỏ mọi dữ liệu nghiệp vụ đang giữ trên trang. */
   const xoaDuLieuTrongRam = () => {
+    setKhoDaTai(new Set());
+    setLoiDoc({});
     setTransactions([]);
     setPartners([]);
     setSlips([]);
@@ -1011,7 +1017,8 @@ export default function App() {
         // Firestore tra ve rong thi de rong luon - truoc day roi ve
         // INITIAL_TRANSACTIONS nhung mang do von rong nen khong khac gi.
         setTransactions(data);
-        ghiNhanLoiDoc("transactions", null);
+        // Mất mạng mà máy không có bộ đệm thì Firestore trả về RỖNG: chưa phải đã tải.
+        if (!(snapshot.empty && snapshot.metadata.fromCache)) ghiNhanLoiDoc("transactions", null);
       },
       (error) => {
         ghiNhanLoiDoc(
@@ -1627,7 +1634,7 @@ export default function App() {
     if (uid) {
       savePinResetIntent(uid, email);
     }
-    await handleLogout();
+    await handleLogout(true);
   };
 
   /** Chủ sở hữu cấp mã PIN tạm 6 số & mở khóa ngay cho thành viên. */
@@ -1693,13 +1700,24 @@ export default function App() {
     }
   };
 
-  const handleLogout = async () => {
+  /** `hoi`: người dùng tự bấm đăng xuất → còn số chưa gửi thì hỏi trước. */
+  const handleLogout = async (hoi = false) => {
+    if (!hoi) khoaMan();
+    // Chờ ghi xong TRƯỚC khi đóng phiên PIN: đóng rồi máy chủ từ chối lệnh còn lại.
+    const daHet = await daGhiHet();
+    if (
+      hoi &&
+      !daHet &&
+      !confirm(
+        "Còn số liệu chưa gửi được lên máy chủ (mạng yếu hoặc mất mạng). Đăng xuất bây giờ có thể mất số vừa nhập.\n\nVẫn đăng xuất?",
+      )
+    )
+      return;
     manualGoogleLoginRef.current = false;
-    // Khoá màn và thôi nghe dữ liệu TRƯỚC khi đóng phiên PIN trên máy chủ.
+    // Khoá màn và thôi nghe dữ liệu trước khi đóng phiên trên máy chủ.
     khoaMan();
     await choMotion(0);
     await dongPhienPin(currentUserProfile);
-    const daHet = await daGhiHet();
     try {
       await signOut(auth);
     } catch (e) {
@@ -1785,8 +1803,8 @@ export default function App() {
         usedSlipCodes.push(slipCode);
 
         /*
-         * Bon ngay truoc da ky -> hang nam trong ton kho, du de chay thu phan
-         * xuat kho. HOM NAY co y de CHUA KY, de nhin thay ngay canh "da dien
+         * Bon ngay truoc ghi trang thai da ky nhung KHONG co chu ky / anh, nen
+         * hang van o "cho ky", chua vao ton. HOM NAY co y de CHUA KY, de nhin thay ngay canh "da dien
          * nhung chua vao ton" that su hoat dong.
          */
         const signed = dayBack > 0;
@@ -7028,6 +7046,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       viecChoLam({
         homNay: homNayDiaPhuong(),
         vaiTro: vaiTroXem,
+        uid: auth.currentUser?.uid || "",
         quyen,
         slips,
         transactions: giaoDichConHieuLuc,
@@ -7042,18 +7061,35 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         ).length,
       }),
     [
-      vaiTroXem, quyen, slips, giaoDichConHieuLuc, danhGia, kiemKeBon, kiemKeKeg,
+      vaiTroXem, user, quyen, slips, giaoDichConHieuLuc, danhGia, kiemKeBon, kiemKeKeg,
       hoaDon, inTransitGroups, chuyenChoHoaDon, allUserProfiles,
     ],
   );
 
+  /** Những kho màn Việc của tôi cần, đúng theo nhánh đang nghe ở effect đồng bộ. */
+  const tinhTrangTai: TinhTrangTai = (() => {
+    const q = quyenCua(userRole);
+    const ngheKho = q.xemKho || !q.xemXuat;
+    const can = [
+      "transactions",
+      KHO_ANH_CHUNG_TU,
+      ...(ngheKho ? ["slips", "kiem_ke_keg"] : []),
+      ...(q.xemKho ? [KHO_SO_PHIEU] : []),
+      ...(q.xemXuat ? ["hoa_don"] : []),
+      ...(userRole === "OWNER" ? ["users"] : []),
+      ...(ngheKho && (q.lapPhieuXuong || q.duyetXuong || q.xemKeHoachDashboard) ? ["danh_gia_sx", "kiem_ke_bon"] : []),
+    ];
+    if (can.some((k) => k in loiDoc)) return "thieu";
+    return can.every((k) => khoDaTai.has(k)) ? "du" : "dang-tai";
+  })();
+
   const pendingSlipStats = useMemo(
     () => ({
-      rao1: phieuODang(slips, transactions, "cho_ql_xuong").length,
-      rao2: phieuODang(slips, transactions, "cho_kho_tong").length,
+      rao1: phieuKyDuoc(phieuODang(slips, transactions, "cho_ql_xuong"), auth.currentUser?.uid || "").length,
+      rao2: phieuKyDuoc(phieuODang(slips, transactions, "cho_kho_tong"), auth.currentUser?.uid || "").length,
       traLai: phieuODang(slips, transactions, "tra_lai").length,
     }),
-    [slips, transactions],
+    [slips, transactions, user],
   );
 
   /**
@@ -7909,7 +7945,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         onCreatePin={handleCreatePin}
         onForgotPin={handleForgotPin}
         onRetryNetwork={handleRetryPinNetwork}
-        onLogout={handleLogout}
+        onLogout={() => void handleLogout(true)}
       />
     );
   }
@@ -7949,7 +7985,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
             >
               <RefreshCw className="w-4 h-4" /> Thử lại
             </Button>
-            <Button variant="ghost" className="flex-1" onClick={handleLogout}>
+            <Button variant="ghost" className="flex-1" onClick={() => void handleLogout(true)}>
               <LogOut className="w-4 h-4" /> Đăng xuất
             </Button>
           </div>
@@ -7998,7 +8034,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
             >
               <RefreshCw className="w-4 h-4" /> Tải lại
             </Button>
-            <Button variant="ghost" className="flex-1" onClick={handleLogout}>
+            <Button variant="ghost" className="flex-1" onClick={() => void handleLogout(true)}>
               <LogOut className="w-4 h-4" /> Đăng xuất
             </Button>
           </div>
@@ -8060,7 +8096,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         onCreatePin={handleCreatePin}
         onForgotPin={handleForgotPin}
         onRetryNetwork={handleRetryPinNetwork}
-        onLogout={handleLogout}
+        onLogout={() => void handleLogout(true)}
       />
     );
   }
@@ -8350,7 +8386,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
           (vaiTroXem !== userRole ? `, xem như ${tenVaiTro(vaiTroXem)}` : "")
         }
         onHoSo={() => setIsAccountModalOpen(true)}
-        onDangXuat={handleLogout}
+        onDangXuat={() => void handleLogout(true)}
         maBuild={__BUILD_ID__}
       />
 
@@ -8373,10 +8409,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
               }
               aria-label="Xem app như một vai trò khác"
               title="Admin: xem app như một vai trò để thử từng phân hệ (chỉ đổi giao diện)"
-              className="min-h-10 w-24 sm:w-auto shrink-0 px-2 rounded-lg bg-white/10 text-[#fff] text-sm font-semibold outline-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="min-h-10 w-24 sm:w-auto shrink-0 px-2 rounded-lg bg-slate-100 text-slate-900 border border-slate-200 text-sm font-semibold outline-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
             >
               {vaiTroDeChon().filter((v) => v.ma !== "PENDING").map((v) => (
-                <option key={v.ma} value={v.ma} className="bg-[#141A23]">
+                <option key={v.ma} value={v.ma} className="bg-white text-slate-900">
                   {v.ma === "OWNER" ? "Admin" : `Xem như ${v.ten}`}
                 </option>
               ))}
@@ -11101,6 +11137,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
 
             {activeTab === "viec" && daDuocDuyet && (
               <ViecCuaToi
+                tinhTrang={tinhTrangTai}
                 viec={viecCho}
                 onMo={moTab}
                 loiTat={navItems

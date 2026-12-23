@@ -38,10 +38,15 @@ export interface LoiTat {
   icon: LucideIcon;
 }
 
+/** `thieu` = có kho dữ liệu máy chủ từ chối / đọc hỏng. */
+export type TinhTrangTai = "dang-tai" | "thieu" | "du";
+
 interface Props {
   viec: ViecCho[];
   loiTat: LoiTat[];
   onMo: (tab: string, muc?: string) => void;
+  /** Dữ liệu đã về đủ chưa. Chưa đủ thì KHÔNG được nói "xong hết việc", "0 L". */
+  tinhTrang: TinhTrangTai;
   /** null = vai trò không xem kho. */
   ton: { product: Product; soLuong: number; choDuyet: number; lit: number }[] | null;
 }
@@ -70,8 +75,10 @@ const litMoiDonVi = (t: DongTon) =>
 const giamChuyenDong = () =>
   typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
+const MS_CHAY_SO = 550;
+
 /** Số chạy từ giá trị đang hiện tới giá trị mới (~550ms, chậm dần cuối). */
-function useCountUp(dich: number, ms = 550): number {
+function useCountUp(dich: number): number {
   const [so, setSo] = useState(() => (giamChuyenDong() ? dich : 0));
   const dang = useRef(so);
   useEffect(() => {
@@ -84,15 +91,30 @@ function useCountUp(dich: number, ms = 550): number {
     if (tu === dich) return;
     const t0 = performance.now();
     let id = requestAnimationFrame(function buoc(t: number) {
-      const k = Math.min(1, Math.max(0, (t - t0) / ms));
+      const k = Math.min(1, Math.max(0, (t - t0) / MS_CHAY_SO));
       const v = k < 1 ? tu + (dich - tu) * (1 - (1 - k) ** 3) : dich;
       dang.current = v;
       setSo(v);
       if (k < 1) id = requestAnimationFrame(buoc);
     });
     return () => cancelAnimationFrame(id);
-  }, [dich, ms]);
+  }, [dich]);
   return so;
+}
+
+/** Máy đang có mạng không — mất mạng thì số trên màn là số cũ. */
+function useCoMang(): boolean {
+  const [co, setCo] = useState(() => typeof navigator === "undefined" || navigator.onLine);
+  useEffect(() => {
+    const doi = () => setCo(navigator.onLine);
+    window.addEventListener("online", doi);
+    window.addEventListener("offline", doi);
+    return () => {
+      window.removeEventListener("online", doi);
+      window.removeEventListener("offline", doi);
+    };
+  }, []);
+  return co;
 }
 
 /** "thứ tư, 23/12/2026" → "Thứ tư, 23/12/2026". */
@@ -106,7 +128,10 @@ function homNayChu(): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export default function ViecCuaToi({ viec, loiTat, onMo, ton }: Props) {
+export default function ViecCuaToi({ viec, loiTat, onMo, tinhTrang, ton }: Props) {
+  const coMang = useCoMang();
+  const khungTon = useRef<HTMLElement>(null);
+  const du = tinhTrang === "du";
   const [tim, setTim] = useState("");
   const [hetHang, setHetHang] = useState(false);
   const [loc, setLoc] = useState<Loc>("tat");
@@ -147,18 +172,28 @@ export default function ViecCuaToi({ viec, loiTat, onMo, ton }: Props) {
     { id: "lon", nhan: "Lon" },
   ];
 
-  const trangThai = soGap
-    ? `${soGap} việc để lâu, cần làm trước`
-    : viec.length
-      ? `${viec.length} việc đang chờ, chưa việc nào quá hạn`
-      : "Mọi việc đã xử lý xong";
+  const trangThai = viec.length
+    ? `${viec.length} việc đang chờ${soGap ? `, ${soGap} việc để lâu` : ""}`
+    : du
+      ? "Mọi việc đã xử lý xong"
+      : tinhTrang === "thieu"
+        ? "Chưa đọc được đủ dữ liệu"
+        : "Đang tải dữ liệu…";
+  /** Chỉ hiện "trực tiếp" khi đúng là đang nhận đủ số từ máy chủ. */
+  const kenh = !coMang
+    ? { chu: "Mất mạng, số có thể đã cũ", mau: "bg-rose-500/10 ring-rose-400/30 text-rose-300", cham: "bg-rose-400" }
+    : du
+      ? { chu: "Vận hành trực tiếp", mau: "bg-emerald-400/10 ring-emerald-400/30 text-emerald-300", cham: "skb-pulse-ring bg-emerald-400" }
+      : tinhTrang === "thieu"
+        ? { chu: "Số có thể thiếu", mau: "bg-rose-500/10 ring-rose-400/30 text-rose-300", cham: "bg-rose-400" }
+        : { chu: "Đang tải", mau: "bg-amber-400/10 ring-amber-400/30 text-amber-300", cham: "skb-pulse-ring bg-amber-400" };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* ------------------------- Dải điều hành ------------------------- */}
       <section
         aria-label="Tóm tắt điều hành"
-        className="relative overflow-hidden rounded-3xl border border-[#3a2a1c] bg-[#1a1410] bg-[linear-gradient(135deg,#1a1410_0%,#2c1e12_100%)] text-[#fef3c7] shadow-[0_28px_56px_-28px_rgba(28,18,6,0.6)] p-4 sm:p-6"
+        className="relative overflow-hidden rounded-3xl border border-[#3a2a1c] bg-[#1a1410] bg-[linear-gradient(135deg,#1a1410_0%,#2c1e12_100%)] text-[#fef3c7] shadow-[0_28px_56px_-28px_rgba(28,18,6,0.6)] p-3.5 sm:p-6"
       >
         <span aria-hidden className="skb-hero-grid absolute inset-0 pointer-events-none" />
         <span
@@ -170,31 +205,36 @@ export default function ViecCuaToi({ viec, loiTat, onMo, ton }: Props) {
           className="absolute inset-x-6 top-0 h-px pointer-events-none bg-[linear-gradient(90deg,transparent,rgba(253,224,71,0.55),transparent)]"
         />
 
+        {/* Điện thoại: một dòng chữ + một hàng số, để việc đầu tiên hiện ngay không phải cuộn. */}
         <div className="relative min-w-0">
-          <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-400/10 ring-1 ring-emerald-400/30 text-[13px] font-semibold text-emerald-300">
-            <span aria-hidden className="skb-pulse-ring w-2 h-2 rounded-full bg-emerald-400" />
-            Vận hành trực tiếp
+          <span
+            className={cn(
+              "items-center gap-2 px-2.5 py-1 mb-2 rounded-full ring-1 text-[13px] font-semibold",
+              du && coMang ? "hidden sm:inline-flex" : "inline-flex",
+              kenh.mau,
+            )}
+          >
+            <span aria-hidden className={cn("w-2 h-2 rounded-full", kenh.cham)} />
+            {kenh.chu}
           </span>
-          <p className="mt-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#fff7e6]">{trangThai}</p>
-          <p className="mt-0.5 text-sm text-stone-400">{homNayChu()} · Sun KraftBeer Bà Nà</p>
+          <p className="text-lg sm:text-2xl leading-snug font-bold tracking-tight text-[#fff7e6]">{trangThai}</p>
+          <p className="hidden sm:block mt-0.5 text-sm text-stone-400">{homNayChu()} · Sun KraftBeer Bà Nà</p>
         </div>
 
-        <div className={cn("relative mt-5 grid gap-3 skb-stagger", ton ? "sm:grid-cols-3" : "sm:max-w-sm")}>
+        <div className={cn("relative mt-3 sm:mt-5 grid gap-2 sm:gap-3 skb-stagger", ton ? "grid-cols-3" : "sm:max-w-sm")}>
           <OKpi
             icon={ClipboardList}
             nhan="Việc cần xử lý"
-            mau={soGap ? "do" : viec.length ? "hophach" : "xanh"}
-            so={viec.length}
+            ngan="Việc"
+            mau={soGap ? "do" : viec.length || !du ? "hophach" : "xanh"}
+            so={du || viec.length ? viec.length : null}
             phu={
-              soGap ? (
-                <span className="inline-flex items-center gap-1.5 font-semibold text-rose-300">
-                  <span aria-hidden className="skb-pulse-ring w-1.5 h-1.5 rounded-full bg-rose-400" />
-                  {soGap} việc để lâu, làm trước
-                </span>
-              ) : viec.length ? (
-                "Không việc nào quá hạn"
-              ) : (
+              viec.length ? (
+                "Bấm vào việc bên dưới để làm"
+              ) : du ? (
                 <span className="font-semibold text-emerald-300">Đã xử lý hết</span>
+              ) : (
+                "Chưa có đủ dữ liệu"
               )
             }
           />
@@ -202,14 +242,20 @@ export default function ViecCuaToi({ viec, loiTat, onMo, ton }: Props) {
             <OKpi
               icon={Package}
               nhan="Tồn kho hiện tại"
-              mau="hophach"
-              so={Math.round(tongLit)}
+              ngan="Tồn kho"
+              mau={du && soAm ? "do" : "hophach"}
+              so={du ? Math.round(tongLit) : null}
               donVi="L"
               phu={
-                soAm ? (
+                !du ? (
+                  "Chưa có đủ dữ liệu"
+                ) : soAm ? (
                   <button
                     type="button"
-                    onClick={() => setLoc("am")}
+                    onClick={() => {
+                      setLoc("am");
+                      khungTon.current?.scrollIntoView({ behavior: giamChuyenDong() ? "auto" : "smooth", block: "start" });
+                    }}
                     className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 ring-1 ring-rose-400/30 font-semibold transition-colors hover:bg-rose-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
                   >
                     <AlertTriangle className="w-3.5 h-3.5" /> {soAm} mã đang âm kho
@@ -224,13 +270,16 @@ export default function ViecCuaToi({ viec, loiTat, onMo, ton }: Props) {
             <OKpi
               icon={Hourglass}
               nhan="Đang chờ ký nhận"
-              mau={dongCho.length ? "hophach" : "xanh"}
-              so={dongCho.length}
+              ngan="Chờ ký"
+              mau={dongCho.length || !du ? "hophach" : "xanh"}
+              so={du ? dongCho.length : null}
               donVi="mã"
               phu={
-                choTheoDonVi.size
-                  ? [...choTheoDonVi].map(([dv, sl]) => `${formatNumber(sl)} ${dv}`).join(" · ")
-                  : "Không có hàng chờ ký nhận"
+                !du
+                  ? "Chưa có đủ dữ liệu"
+                  : choTheoDonVi.size
+                    ? [...choTheoDonVi].map(([dv, sl]) => `${formatNumber(sl)} ${dv}`).join(" · ")
+                    : "Không có hàng chờ ký nhận"
               }
             />
           )}
@@ -245,6 +294,13 @@ export default function ViecCuaToi({ viec, loiTat, onMo, ton }: Props) {
               {viec.length ? `${viec.length} việc đang chờ` : "Việc đang chờ"}
             </h2>
             {viec.length === 0 ? (
+              !du ? (
+                <p className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 text-sm text-slate-600">
+                  {tinhTrang === "thieu"
+                    ? "Chưa đọc được đủ dữ liệu nên chưa biết còn việc nào chờ. Tải lại trang để thử lại."
+                    : "Đang tải dữ liệu, việc đang chờ sẽ hiện ở đây."}
+                </p>
+              ) : (
               <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex items-center gap-4">
                 <span className="skb-pop w-12 h-12 shrink-0 rounded-xl bg-emerald-50 flex items-center justify-center">
                   <Check className="w-7 h-7 text-emerald-600" />
@@ -253,6 +309,7 @@ export default function ViecCuaToi({ viec, loiTat, onMo, ton }: Props) {
                   Không có việc nào chờ xử lý. Phiếu cần duyệt, đơn cần xác nhận sẽ hiện ở đây.
                 </p>
               </div>
+              )
             ) : (
               <ul className="skb-stagger space-y-2.5">
                 {viec.map((v) => (
@@ -354,14 +411,14 @@ export default function ViecCuaToi({ viec, loiTat, onMo, ton }: Props) {
 
         {/* ------------------------- Tồn kho lúc này ------------------------- */}
         {ton && (
-          <section aria-labelledby="ton-kho" className="min-w-0">
+          <section ref={khungTon} aria-labelledby="ton-kho" className="min-w-0 scroll-mt-20">
             <div className="flex items-baseline justify-between gap-3 mb-3">
               <h2 id="ton-kho" className="text-lg font-bold text-slate-900">
                 Tồn kho lúc này
               </h2>
               <p className="text-sm text-slate-600">
                 Tổng{" "}
-                <strong className="text-slate-900 font-mono tabular-nums">{formatNumber(Math.round(tongLit))} L</strong>
+                <strong className="text-slate-900 font-mono tabular-nums">{du ? `${formatNumber(Math.round(tongLit))} L` : "…"}</strong>
               </p>
             </div>
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -471,7 +528,9 @@ export default function ViecCuaToi({ viec, loiTat, onMo, ton }: Props) {
                       ? "Không có loại bia nào khớp."
                       : loc !== "tat"
                         ? "Không có loại bia nào trong nhóm này."
-                        : "Kho chưa có hàng."}
+                        : du
+                          ? "Kho chưa có hàng."
+                          : "Chưa có đủ dữ liệu tồn kho."}
                   </li>
                 )}
               </ul>
@@ -492,10 +551,27 @@ export default function ViecCuaToi({ viec, loiTat, onMo, ton }: Props) {
   );
 }
 
-/** Ô số trong dải điều hành: nhãn, số chạy, dòng phụ. Viền sáng trên đầu theo trạng thái. */
+/** Màu của một ô số: vạch sáng trên đầu, nền biểu tượng. */
+const MAU_O = {
+  do: {
+    vach: "bg-[linear-gradient(90deg,transparent,#fb7185,transparent)]",
+    icon: "bg-rose-500/15 text-rose-300 ring-rose-400/30",
+  },
+  xanh: {
+    vach: "bg-[linear-gradient(90deg,transparent,#34d399,transparent)]",
+    icon: "bg-emerald-500/15 text-emerald-300 ring-emerald-400/30",
+  },
+  hophach: {
+    vach: "bg-[linear-gradient(90deg,transparent,#fbbf24,transparent)]",
+    icon: "bg-amber-400/15 text-amber-300 ring-amber-400/30",
+  },
+};
+
+/** Ô số trong dải điều hành. Điện thoại chỉ còn nhãn ngắn và số (dòng phụ, biểu tượng ẩn). */
 function OKpi({
   icon: Icon,
   nhan,
+  ngan,
   so,
   donVi,
   phu,
@@ -503,45 +579,43 @@ function OKpi({
 }: {
   icon: LucideIcon;
   nhan: string;
-  so: number;
+  ngan: string;
+  /** null = chưa đủ dữ liệu để nói con số. */
+  so: number | null;
   donVi?: string;
   phu: ReactNode;
-  mau: "do" | "hophach" | "xanh";
+  mau: keyof typeof MAU_O;
 }) {
-  const hien = useCountUp(so);
+  const hien = useCountUp(so ?? 0);
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-[#fff]/10 bg-[#fff]/[0.04] p-4 transition-[border-color,background-color,translate] duration-300 hover:border-amber-400/35 hover:bg-[#fff]/[0.07] hover:-translate-y-0.5">
-      <span
-        aria-hidden
-        className={cn(
-          "absolute inset-x-4 top-0 h-px",
-          mau === "do"
-            ? "bg-[linear-gradient(90deg,transparent,#fb7185,transparent)]"
-            : mau === "xanh"
-              ? "bg-[linear-gradient(90deg,transparent,#34d399,transparent)]"
-              : "bg-[linear-gradient(90deg,transparent,#fbbf24,transparent)]",
-        )}
-      />
+    <div className="group relative min-w-0 overflow-hidden rounded-xl sm:rounded-2xl border border-[#fff]/10 bg-[#fff]/[0.04] p-2.5 sm:p-4 transition-[border-color,background-color,translate] duration-300 hover:border-amber-400/35 hover:bg-[#fff]/[0.07] hover:-translate-y-0.5">
+      <span aria-hidden className={cn("absolute inset-x-4 top-0 h-px", MAU_O[mau].vach)} />
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-stone-300">{nhan}</p>
+        <p className="text-[13px] sm:text-sm font-semibold text-stone-300">
+          <span className="sm:hidden">{ngan}</span>
+          <span className="hidden sm:inline">{nhan}</span>
+        </p>
         <span
           className={cn(
-            "w-9 h-9 rounded-xl flex items-center justify-center ring-1 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:-rotate-3",
-            mau === "do"
-              ? "bg-rose-500/15 text-rose-300 ring-rose-400/30"
-              : mau === "xanh"
-                ? "bg-emerald-500/15 text-emerald-300 ring-emerald-400/30"
-                : "bg-amber-400/15 text-amber-300 ring-amber-400/30",
+            "hidden sm:flex w-9 h-9 rounded-xl items-center justify-center ring-1 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:-rotate-3",
+            MAU_O[mau].icon,
           )}
         >
           <Icon className="w-[18px] h-[18px]" />
         </span>
       </div>
-      <p className="mt-1 text-3xl font-bold font-mono tabular-nums leading-tight text-[#fff7e6]">
-        {formatNumber(Math.round(hien))}
-        {donVi && <span className="ml-1.5 font-sans text-lg font-semibold text-stone-400">{donVi}</span>}
+      <p
+        className={cn(
+          "sm:mt-1 text-lg sm:text-3xl font-bold font-mono tabular-nums leading-tight whitespace-nowrap",
+          mau === "do" ? "text-rose-300 sm:text-[#fff7e6]" : "text-[#fff7e6]",
+        )}
+      >
+        {so === null ? "…" : formatNumber(Math.round(hien))}
+        {so !== null && donVi && (
+          <span className="ml-1 sm:ml-1.5 font-sans text-[13px] sm:text-lg font-semibold text-stone-400">{donVi}</span>
+        )}
       </p>
-      <div className="mt-1.5 text-[13px] text-stone-400">{phu}</div>
+      <div className="hidden sm:block mt-1.5 text-[13px] text-stone-400">{phu}</div>
     </div>
   );
 }

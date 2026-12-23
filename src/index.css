@@ -337,7 +337,7 @@
 }
 
 @layer components {
-  /* Vệt sáng vàng đồng lướt qua khi rê chuột / focus bàn phím. */
+  /* Vệt sáng vàng đồng (huy hiệu thương hiệu). */
   .skb-shine {
     position: relative;
     overflow: hidden;
@@ -361,11 +361,6 @@
       transparent 100%
     );
     transform: translateX(-130%) skewX(-18deg);
-  }
-  .skb-shine:hover:not(:disabled)::after,
-  .skb-shine:focus-visible::after {
-    transform: translateX(260%) skewX(-18deg);
-    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
   }
   /* Bản tự lướt định kỳ (huy hiệu thương hiệu). */
   .skb-shine-loop::after {

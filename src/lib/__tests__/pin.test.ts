@@ -9,7 +9,6 @@ import {
   hashPin,
   isValidPinFormat,
   isWeakPin,
-  verifyPin,
 } from "../pin";
 
 let pass = 0;
@@ -62,17 +61,10 @@ async function main() {
   const h2 = await hashPin("258147", uid, s2);
   eq("hash dai 64 ky tu hex", /^[0-9a-f]{64}$/.test(h1), true);
   ne("cung PIN cung uid nhung khac muoi -> hash khac nhau", h1, h2);
-  eq("xac minh dung PIN + muoi", await verifyPin("258147", uid, h1, s1), true);
-  eq("sai PIN tra false", await verifyPin("258148", uid, h1, s1), false);
-  eq("sai muoi tra false", await verifyPin("258147", uid, h1, s2), false);
-  eq("sai uid tra false", await verifyPin("258147", "uid-khac", h1, s1), false);
-  eq("hash rong tra false", await verifyPin("258147", uid, "", s1), false);
 
   console.log("\n4. Tuong thich nguoc hash cu (200k, khong pinSalt)");
   const legacyHash = await hashPin("482910", uid);
   ne("hash cu khac hash moi co muoi", legacyHash, await hashPin("482910", uid, s1));
-  eq("xac minh hash cu khong salt", await verifyPin("482910", uid, legacyHash, null), true);
-  eq("xac minh hash cu sai PIN", await verifyPin("482911", uid, legacyHash, null), false);
 
   console.log("\n5. Sinh ma PIN tam ngau nhien manh (cap lai PIN)");
   let weakGenerated = 0;

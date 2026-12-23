@@ -75,6 +75,14 @@ export function hoaDonChoSo(hoaDon: readonly HoaDonGhiNhan[]): HoaDonGhiNhan[] {
   return hl.filter((h) => !h.soHoaDon?.trim() && String(h.ngayKetXuat) >= moc);
 }
 
+/**
+ * Phiếu người này còn KÝ được: mỗi người chỉ ký một ô trên một phiếu, nên phiếu
+ * mình trình (hoặc đã duyệt Rào 1) là việc của người khác (`kyPhieuNhap` chặn).
+ */
+export function phieuKyDuoc(ds: readonly ImportSlip[], uid: string): ImportSlip[] {
+  return ds.filter((s) => !uid || (s.creatorSig?.uid !== uid && s.managerSig?.uid !== uid));
+}
+
 const choDuyet = (r: { approvalStatus?: string }) =>
   !r.approvalStatus || r.approvalStatus === "pending";
 
@@ -84,6 +92,8 @@ const cuNhat = (ds: (string | undefined)[]): string | undefined =>
 export interface NguonViec {
   homNay: string;
   vaiTro: string;
+  /** Tài khoản đang đăng nhập — bỏ những phiếu chính họ đã ký một ô. */
+  uid: string;
   quyen: Quyen;
   slips: readonly ImportSlip[];
   transactions: readonly Transaction[];
@@ -126,7 +136,7 @@ export function viecChoLam(n: NguonViec): ViecCho[] {
   }
 
   if (q.duyetXuong) {
-    const ds = phieuODang(n.slips, n.transactions, "cho_ql_xuong");
+    const ds = phieuKyDuoc(phieuODang(n.slips, n.transactions, "cho_ql_xuong"), n.uid);
     const chuaNhay = ds.filter((s) => !s.nhaySig).length;
     const ngay = cuNhat(ds.map((s) => s.date));
     them({
@@ -146,7 +156,7 @@ export function viecChoLam(n: NguonViec): ViecCho[] {
   }
 
   if (q.duyetKhoTong) {
-    const ds = phieuODang(n.slips, n.transactions, "cho_kho_tong");
+    const ds = phieuKyDuoc(phieuODang(n.slips, n.transactions, "cho_kho_tong"), n.uid);
     const ngay = cuNhat(ds.map((s) => s.date));
     them({
       ma: "nhan-kho",

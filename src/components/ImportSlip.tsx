@@ -555,14 +555,14 @@ export default function ImportSlipPanel({
                   <button
                     onClick={() => setGocXoay((g) => (g + 270) % 360)}
                     title="Xoay trái 90 độ"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white transition-all hover:bg-white/20"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#fff]/20 bg-[#fff]/10 px-4 py-2 text-[13px] font-semibold text-[#fff] transition-all hover:bg-[#fff]/20"
                   >
                     <RotateCcw className="h-3.5 w-3.5" /> Xoay trái
                   </button>
                   <button
                     onClick={() => setGocXoay((g) => (g + 90) % 360)}
                     title="Xoay phải 90 độ"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white transition-all hover:bg-white/20"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#fff]/20 bg-[#fff]/10 px-4 py-2 text-[13px] font-semibold text-[#fff] transition-all hover:bg-[#fff]/20"
                   >
                     <RotateCw className="h-3.5 w-3.5" /> Xoay phải
                   </button>
@@ -570,13 +570,13 @@ export default function ImportSlipPanel({
               )}
               <LienKetAnhGoc
                 url={previewPhoto}
-                className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white transition-all hover:bg-white/20"
+                className="rounded-xl border border-[#fff]/20 bg-[#fff]/10 px-4 py-2 text-[13px] font-semibold text-[#fff] transition-all hover:bg-[#fff]/20"
               >
                 Mở ảnh gốc
               </LienKetAnhGoc>
               <button
                 onClick={() => setPreviewPhoto(null)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-[10px] font-black uppercase tracking-widest text-slate-900 transition-all hover:brightness-95"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-[13px] font-semibold text-slate-900 transition-all hover:brightness-95"
               >
                 <X className="h-3.5 w-3.5" /> Đóng
               </button>

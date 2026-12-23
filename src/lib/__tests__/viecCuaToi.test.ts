@@ -5,7 +5,7 @@
 
 /** VIỆC CỦA TÔI: đúng việc cho đúng vai trò, đếm khớp màn duyệt, việc để lâu lên đầu; ô gõ số kiểu Việt Nam. */
 
-import { hoaDonChoSo, phieuODang, soNgayCho, tabChinhCua, viecChoLam, type NguonViec } from "../viecCuaToi";
+import { hoaDonChoSo, phieuKyDuoc, phieuODang, soNgayCho, tabChinhCua, viecChoLam, type NguonViec } from "../viecCuaToi";
 import { quyenCua } from "../quyen";
 import { docSoGo, formatNumber } from "../utils";
 
@@ -34,6 +34,7 @@ eq("phieu khong co dong hang thi khong dem", phieuODang(slips, tx, "cho_ql_xuong
 const nguon = (vaiTro: string, them: Partial<NguonViec> = {}): NguonViec => ({
   homNay: "2026-12-23",
   vaiTro,
+  uid: "toi",
   quyen: quyenCua(vaiTro as any),
   slips,
   transactions: tx,
@@ -60,6 +61,13 @@ eq("admin: viec de lau dung truoc", (() => {
 })(), true);
 eq("viec bang 0 thi khong hien", ma("OWNER", { soTaiKhoanChoDuyet: 0 }).includes("tai-khoan"), false);
 eq("don di duong qua 3 ngay", viecChoLam(nguon("XUAT_KHO")).find((x) => x.ma === "di-duong")?.moTa.startsWith("1 đơn đã quá 3 ngày"), true);
+
+const kyBoi = (o: any) => [{ ...phieu("C", "cho_kho_tong"), ...o }];
+eq("phieu minh trinh: khong bao minh nhan hang", ma("SAN_XUAT", { slips: kyBoi({ creatorSig: { uid: "toi" } }) }).includes("nhan-kho"), false);
+eq("phieu nguoi khac trinh: van bao nhan hang", ma("SAN_XUAT", { slips: kyBoi({ creatorSig: { uid: "khac" } }) }).includes("nhan-kho"), true);
+eq("da duyet Rao 1 thi khong bao ky Rao 2", ma("OWNER", { slips: kyBoi({ managerSig: { uid: "toi" } }) }).includes("nhan-kho"), false);
+eq("phieu minh trinh: khong bao minh duyet Rao 1", ma("OWNER", { slips: [{ ...phieu("A", "cho_ql_xuong"), creatorSig: { uid: "toi" } }] }).includes("duyet-xuong"), false);
+eq("phieu cu khong co chu ky: van dem", phieuKyDuoc(kyBoi({}), "toi").length, 1);
 
 const kk = (o: any) => ({ id: "k", location: "KHO_TONG", approvalStatus: "pending", shiftOrPeriod: "CHỐT THÁNG · 12", items: [], ...o });
 eq("kiem ke chot thang cho ke toan ky", ma("KE_TOAN", { kiemKeKeg: [kk({})] }).includes("kk-kho"), true);
