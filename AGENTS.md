@@ -270,3 +270,8 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
   - Dòng XUẤT chưa ghi mã lô, nên trạng thái là SUY RA: "Có vẻ đã giao" khi trong 14 ngày có đơn cùng loại bia trùng đúng số lít lẻ (chỉ xét nơi nhận chuẩn 20,6 L), không có thì "Chưa thấy giao". Không coi đây là tồn theo lô.
   - Bỏ bảng "Tồn kho chi tiết theo từng mã lô" ở thẻ Tồn kho: đơn xuất không có mã lô nên cột "Còn tồn lại" của nó luôn bằng số nhập.
   - **Chờ anh Khoa**: hạn sử dụng từng loại bia; có cho kho chọn lô lúc xuất không (có thì mới biết chắc keg thiếu đã giao và tồn từng lô, lúc đó mới đưa thành việc ở màn Việc của tôi).
+- **Giữ 3 máy chủ không sập** (anh Khoa: "làm gì làm đừng để 3 server có cái nào sập, thứ gì đang làm loạn thì dẹp đi") — Vercel (app), Firebase (dữ liệu), Cloudinary (ảnh):
+  - Trước khi thêm trình nghe, hẹn giờ, đường trung chuyển hay agent mới: ước lượng lượt gọi mỗi ngày và ghi vào nhật ký này. Đẩy bản mới xong thì kiểm cả ba (trang mở được, Firestore đọc được, một ảnh thật tải được).
+  - Đo 24/12: lượt đọc cao nhất 8 ngày là 23.468 / 50.000 (18/12), Google không ghi lỗi máy chủ nào; ảnh thật tải được cả đường thẳng lẫn trung chuyển. Chưa xem được mức dùng Vercel và Cloudinary (phải đăng nhập tài khoản).
+  - Sửa báo động giả "sắp vượt hạn mức": chỉ dự báo khi ngày hạn mức đã chạy đủ 6 tiếng (`duBaoCuoiNgay`, `muc_han_muc`); lúc còn sớm bot xét ngày trọn vẹn liền trước. Thử: `python agent/thu_canh_bao.py`.
+  - Dự án Vercel thừa `bcsx-skb-3mjc` vẫn tự build theo mỗi lần đẩy code, không ai đăng nhập được ở đó (không có trong danh sách tên miền Firebase). **Chờ anh Khoa** xoá.

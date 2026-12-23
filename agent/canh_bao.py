@@ -278,6 +278,24 @@ def kiem_web(dau_hieu):
     return sha
 
 
+PHUT_DU_DU_BAO = 360  # hạn mức ngày chạy chưa đủ 6 tiếng thì không nhân lên cả ngày
+
+
+def muc_han_muc(da_doc, phut, doc_qua):
+    """Mức báo động lượt đọc và số dự báo (None = còn sớm, chưa dự báo).
+
+    Bot chạy 17h, hạn mức đặt lại 14–15h: nhân 2 tiếng đông người nhất lên 24 tiếng là báo giả
+    (21/12: dự báo 62.136, cả ngày thật 8.506). Nên lúc còn sớm thì xét ngày TRỌN VẸN liền trước.
+    """
+    du_bao = round(da_doc * 1440 / phut) if phut >= PHUT_DU_DU_BAO else None
+    if da_doc >= HAN_MUC_DOC:
+        return 'S1', du_bao
+    cao = HAN_MUC_DOC * 0.8
+    if da_doc >= cao or doc_qua >= cao or (du_bao or 0) >= HAN_MUC_DOC:
+        return 'S2', du_bao
+    return None, du_bao
+
+
 def kiem_du_lieu(dau_hieu, moc, so_tay, tom):
     # Lỗi người dùng từ lượt trước
     loi = truy_van('loi_app', where={'fieldFilter': {'field': {'fieldPath': 'luc'}, 'op': 'GREATER_THAN_OR_EQUAL',
@@ -306,13 +324,14 @@ def kiem_du_lieu(dau_hieu, moc, so_tay, tom):
     dl = doc_mot('do_luong', hom_nay) or {}
     da_doc = int(dl.get('doc') or 0)
     phut = la.hour * 60 + la.minute
-    du_bao = round(da_doc * 1440 / max(60, phut))
     hom_qua = doc_mot('do_luong', (la - dt.timedelta(days=1)).strftime('%Y-%m-%d')) or {}
-    tom['han_muc'] = (da_doc, du_bao, int(hom_qua.get('doc') or 0))
-    muc = 'S1' if da_doc >= HAN_MUC_DOC else ('S2' if du_bao >= HAN_MUC_DOC or da_doc >= HAN_MUC_DOC * 0.8 else None)
+    doc_qua = int(hom_qua.get('doc') or 0)
+    muc, du_bao = muc_han_muc(da_doc, phut, doc_qua)
+    tom['han_muc'] = (da_doc, du_bao, doc_qua)
     if muc:
         dau_hieu.append(dict(id='han_muc', muc=muc, tieuDe='Lượt đọc Firebase sắp / đã vượt hạn mức ngày',
-                             dauHieu=f'Đã đọc {da_doc:,} / {HAN_MUC_DOC:,} · dự báo cuối ngày {du_bao:,}'.replace(',', '.'),
+                             dauHieu=(f'Hôm nay đã đọc {da_doc:,} · ngày hạn mức trước {doc_qua:,} · hạn mức {HAN_MUC_DOC:,}'
+                                      + (f' · dự báo cuối ngày {du_bao:,}' if du_bao else '')).replace(',', '.'),
                              canLam='Nhắc đóng bớt tab, bớt F5; xem ai đọc nhiều. Hạn mức đặt lại 14–15h giờ VN.',
                              traO='App → Cài đặt → Lượt gọi Firebase'))
 

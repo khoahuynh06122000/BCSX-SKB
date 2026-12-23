@@ -7011,7 +7011,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         moc,
         phanTram: moc ? (da / moc) * 100 : 0,
         duBao,
-        muc: mucDo(Math.max(da, duBao * 0.9), moc),
+        muc: mucDo(Math.max(da, (duBao ?? 0) * 0.9), moc),
       };
     });
   }, [doLuong]);
@@ -8499,7 +8499,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                   {canhBaoGoi
                     .map(
                       (g) =>
-                        `${g.ten}: ${formatNumber(g.da)} / ${formatNumber(g.moc)} (${g.phanTram.toFixed(0)}%), dự báo cuối ngày ~${formatNumber(g.duBao)}`,
+                        `${g.ten}: ${formatNumber(g.da)} / ${formatNumber(g.moc)} (${g.phanTram.toFixed(0)}%)${g.duBao === null ? "" : `, dự báo cuối ngày ~${formatNumber(g.duBao)}`}`,
                     )
                     .join(" · ")}
                   . Hạn mức đặt lại lúc nửa đêm giờ Mỹ (14h–15h chiều giờ Việt Nam).
@@ -10791,7 +10791,8 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                             <span className="text-[12px] font-black text-slate-700">{g.ten}</span>
                             <span className="text-[12px] font-bold text-slate-500 tabular-nums">
                               <strong className="text-slate-900">{formatNumber(g.da)}</strong> /{" "}
-                              {formatNumber(g.moc)} · dự báo cuối ngày ~{formatNumber(g.duBao)}
+                              {formatNumber(g.moc)}
+                              {g.duBao !== null && ` · dự báo cuối ngày ~${formatNumber(g.duBao)}`}
                             </span>
                           </div>
                           <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">

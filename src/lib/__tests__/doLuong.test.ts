@@ -104,7 +104,8 @@ eq("50% la chu y", mucDo(25_000, 50_000), "chu-y");
 eq("80% la nguy", mucDo(40_000, 50_000), "nguy");
 eq("moc 0 khong vo", mucDo(10, 0), "an-toan");
 eq("du bao theo nhip: nua ngay 20k -> ca ngay 40k", duBaoCuoiNgay(20_000, 720), 40_000);
-eq("moi qua nua dem 5 phut khong nhan bua", duBaoCuoiNgay(500, 5), 12_000);
+eq("2 tieng dau ngay han muc: chua du bao", duBaoCuoiNgay(5178, 120), null);
+eq("du 6 tieng thi du bao", duBaoCuoiNgay(5000, 360), 20_000);
 
 // ============================================================== nguoi goi
 

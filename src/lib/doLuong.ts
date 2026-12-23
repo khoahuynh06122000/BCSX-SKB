@@ -96,12 +96,14 @@ export function mucDo(daDung: number, moc: number): MucDo {
 /**
  * Dự báo cuối ngày nếu cứ giữ nhịp hiện tại.
  *
- * Chặn mẫu số tối thiểu 60 phút: mới qua nửa đêm 5 phút mà đã có 500 lượt thì
- * nhân lên ra 144.000 — một con số doạ người vô cớ. Sau một tiếng thì nhịp đã
- * đủ để chiếu.
+ * Chưa đủ 6 tiếng thì trả `null`, không dự báo: ngày hạn mức bắt đầu lúc 14–15h
+ * giờ VN, đúng lúc đông người dùng, nhân 2 tiếng đó lên cả ngày là báo giả
+ * (21/12: dự báo 62.136, cả ngày thật 8.506). Bot dùng cùng ngưỡng này
+ * (`PHUT_DU_DU_BAO` trong agent/canh_bao.py).
  */
-export function duBaoCuoiNgay(daDung: number, phut: number): number {
-  return Math.round((daDung * 1440) / Math.max(60, phut));
+export const PHUT_DU_DU_BAO = 360;
+export function duBaoCuoiNgay(daDung: number, phut: number): number | null {
+  return phut >= PHUT_DU_DU_BAO ? Math.round((daDung * 1440) / phut) : null;
 }
 
 /** Phần siêu dữ liệu của một snapshot Firestore mà bộ đo cần đọc. */
