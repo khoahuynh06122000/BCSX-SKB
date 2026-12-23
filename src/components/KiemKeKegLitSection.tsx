@@ -1,33 +1,25 @@
 import { useMemo, useState } from "react";
 import {
   Camera,
-  CheckCircle2,
-  ClipboardCheck,
-  Clock,
+  ClipboardPlus,
   Layers,
-  RotateCcw,
-  Trash2,
   Upload,
 } from "lucide-react";
 import type { KiemKeKegItem, KiemKeKegLit, Product } from "../types";
 import type { AnhChungTu } from "../anh/moHinh";
 import ChonAnh, { taoTepCho, type TepCho } from "../anh/ChonAnh";
-import { useHoiLyDo } from "./GiaoDien";
-import OAnhLuoi from "../anh/OAnhLuoi";
-import LienKetAnhGoc from "../anh/LienKetAnhGoc";
 import {
   banChotThangKiemKe,
   KIEM_KE_CHOT_THANG,
   KIEM_KE_DOT_XUAT,
   laBanGhiThuVeVoKeg,
-  laKiemKeDotXuat,
   leDuMotKien,
   soKegCuaDong,
   soLuongTuKien,
 } from "../lib/loBia";
 import { cn, formatNumber, homNayDiaPhuong } from "../lib/utils";
-import { KhoiKyBienBan } from "./ChuKy";
-import { noiDungKiemKeKeg } from "../lib/chuKy";
+import { nut } from "./GiaoDien";
+import { SoLieuKiemKeKeg } from "./SoLieuXuong";
 
 interface Props {
   location: "XUONG" | "KHO_TONG";
@@ -42,6 +34,8 @@ interface Props {
    */
   tonSoDenNgay?: (ngay: string) => Map<string, number>;
   canWrite?: boolean;
+  /** Màn để soát số: bảng lên đầu, form nhập chỉ mở khi bấm. */
+  anForm?: boolean;
   canApprove?: boolean;
   /** Ai ký duyệt & chốt kiểm kê tháng ở nơi này — Kho tổng: "Kế toán"; Xưởng: "Giám sát xưởng". */
   tenNguoiDuyet?: string;
@@ -66,13 +60,6 @@ interface Props {
 // Ngày theo giờ VN — `toISOString` là UTC, trước 7h sáng ra hôm qua.
 const todayStr = () => homNayDiaPhuong();
 
-function formatStampView(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 /**
  * Form & Lịch sử Kiểm kê Keg và Lít thực tế — dùng chung cho cả Xưởng và Kho tổng.
  * Mọi ảnh hiện trường tải lên đều được tự động đóng dấu ngày giờ thực tế rõ ràng.
@@ -84,6 +71,7 @@ export default function KiemKeKegLitSection({
   anhTheoChungTu,
   tonSoDenNgay,
   canWrite = true,
+  anForm = false,
   canApprove = false,
   tenNguoiDuyet = "Quản lý",
   canDelete = false,
@@ -93,7 +81,7 @@ export default function KiemKeKegLitSection({
   onApprove,
   onDelete,
 }: Props) {
-  const [hoiLyDo, hopLyDo] = useHoiLyDo();
+  const [moForm, setMoForm] = useState(!anForm);
   const [date, setDate] = useState(todayStr);
   const bookStockByProduct = useMemo(
     () => (tonSoDenNgay && date ? tonSoDenNgay(date) : undefined),
@@ -286,8 +274,12 @@ export default function KiemKeKegLitSection({
 
   return (
     <div className="space-y-6">
-      {hopLyDo}
-      {canWrite && (
+      {canWrite && !moForm && (
+        <button type="button" onClick={() => setMoForm(true)} className={nut.phu}>
+          <ClipboardPlus className="w-4 h-4" /> Nhập bản kiểm kê mới
+        </button>
+      )}
+      {canWrite && moForm && (
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
           <div
             className={cn(
@@ -682,225 +674,18 @@ export default function KiemKeKegLitSection({
         </div>
       )}
 
-      {/* Lịch sử kiểm kê Keg & Lít */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ClipboardCheck className="w-5 h-5 text-amber-600" />
-            <h3 className="text-sm font-black text-slate-900">
-              Lịch sử kiểm kê Keg &amp; Lít — {isXuong ? "Xưởng sản xuất" : "Kho tổng"}
-            </h3>
-          </div>
-          <span className="text-[13px] font-mono font-bold text-slate-400">
-            {scopedRecords.length} phiếu
-          </span>
-        </div>
-
-        {scopedRecords.length === 0 ? (
-          <div className="py-10 text-center text-xs font-bold text-slate-400">
-            Chưa có phiếu kiểm kê Keg &amp; Lít nào tại {isXuong ? "Xưởng" : "Kho tổng"}.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {scopedRecords.map((rec) => {
-              const anh = anhTheoChungTu.get(rec.id) || [];
-              return (
-                <div
-                  key={rec.id}
-                  className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-slate-50/40"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-mono text-[13px] font-black">
-                        {rec.date}
-                      </span>
-                      {rec.shiftOrPeriod && (
-                        <span className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 text-[13px] font-black">
-                          {rec.shiftOrPeriod}
-                        </span>
-                      )}
-                      {laKiemKeDotXuat(rec) ? (
-                        <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black">
-                          🕵 KIỂM KÊ ĐỘT XUẤT · không thay bản chốt tháng
-                        </span>
-                      ) : rec.approvalStatus === "approved" ? (
-                        <>
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">
-                            ✍ Đã ký duyệt{rec.approvedBy ? ` · ${rec.approvedBy}` : ""}
-                            {rec.approvedAt ? ` · ${formatStampView(rec.approvedAt)}` : ""}
-                          </span>
-                          {chotThang.has(rec.id) && (
-                            <span className="px-2.5 py-0.5 rounded-full bg-[#141A23] text-amber-300 text-xs font-black">
-                              📌 CHỐT KIỂM KÊ THÁNG {nhanThang(chotThang.get(rec.id) || "")}
-                            </span>
-                          )}
-                        </>
-                      ) : rec.approvalStatus === "returned" ? (
-                        <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black">
-                          ⚠ Trả lại{rec.rejectedReason ? `: ${rec.rejectedReason}` : ""}
-                        </span>
-                      ) : (
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
-                          ⏳ Chờ {tenNguoiDuyet} ký duyệt
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-slate-500">
-                        <Clock className="w-3 h-3" />
-                        {formatStampView(rec.createdAt)} · {rec.createdBy}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
-                      <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-black text-slate-800">
-                        {(() => {
-                          // Bản lưu trước 19/11/2026 ghi "keg" bằng tổng số LON
-                          // (lỗi cũ) — nhận ra thì hiện "—" thay vì số sai.
-                          const tongLon = (rec.items || []).reduce(
-                            (t, it) =>
-                              products.find((p) => p.id === it.productId)?.category === "Lít"
-                                ? t
-                                : t + (Number(it.quantity) || 0),
-                            0,
-                          );
-                          const saiCu = tongLon > 0 && Number(rec.totalKegs) === tongLon;
-                          return saiCu ? "— Keg" : `${formatNumber(rec.totalKegs)} Keg đếm`;
-                        })()}
-                      </span>
-                      <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-black text-emerald-700">
-                        {formatNumber(rec.totalLiters)} Lít
-                      </span>
-                      {canApprove && onApprove && !laKiemKeDotXuat(rec) && (
-                        <>
-                          {rec.approvalStatus !== "approved" && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => kyDuyet(rec)}
-                              className="px-2.5 py-1 rounded-lg bg-[#141A23] hover:bg-[#243044] text-amber-300 font-sans text-[13px] font-extrabold flex items-center gap-1"
-                            >
-                              <CheckCircle2 className="w-3 h-3" /> Ký duyệt & chốt tháng
-                            </button>
-                          )}
-                          {rec.approvalStatus !== "returned" && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={async () => {
-                                const lyDo = await hoiLyDo({
-                                  tieuDe: "Trả lại biên bản kiểm kê",
-                                  goiY: ["Số keg đếm không khớp ảnh", "Ảnh mờ hoặc thiếu ảnh", "Cần đếm lại"],
-                                });
-                                if (lyDo) void onApprove(rec.id, "returned", lyDo);
-                              }}
-                              className="px-2.5 py-1 rounded-lg border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 font-sans text-[13px] font-extrabold flex items-center gap-1"
-                            >
-                              <RotateCcw className="w-3 h-3" /> Trả lại
-                            </button>
-                          )}
-                        </>
-                      )}
-                      {canDelete && onDelete && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void onDelete(rec.id)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                          title="Xoá bản kiểm kê này"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <KhoiKyBienBan
-                    noiDung={noiDungKiemKeKeg(rec)}
-                    cot={[
-                      { nhan: "Người kiểm kê", sig: rec.nguoiLapSig },
-                      ...(laKiemKeDotXuat(rec)
-                        ? []
-                        : [{ nhan: `${tenNguoiDuyet} ký duyệt`, sig: rec.approvalStatus === "approved" ? rec.duyetSig : null }]),
-                    ]}
-                  />
-
-                  {rec.note && (
-                    <p className="text-xs font-semibold text-slate-600">
-                      Ghi chú: {rec.note}
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap gap-2">
-                    {rec.items
-                      .filter((it) => it.quantity > 0 || typeof it.bookQuantity === "number")
-                      .map((it) => (
-                        <div
-                          key={it.productId}
-                          className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[13px] flex items-center gap-2"
-                        >
-                          <span className="font-bold text-slate-700">
-                            {it.productName}:
-                          </span>
-                          <span className="font-mono font-black text-slate-900 tabular-nums">
-                            {formatNumber(it.quantity)} {it.unit}
-                          </span>
-                          {typeof it.kienDem === "number" && (it.kienDem > 0 || (it.leDem || 0) > 0) && (
-                            <span className="text-slate-500 font-mono tabular-nums">
-                              {it.unit === "Lít" || it.unit === "L"
-                                ? (it.leDem || 0) > 0
-                                  ? `[${formatNumber(soKegCuaDong("Lít", it.kienDem, it.leDem || 0))} keg: ${formatNumber(it.kienDem)} đầy + 1 vơi ${formatNumber(it.leDem || 0)} L]`
-                                  : `[${formatNumber(it.kienDem)} keg đầy]`
-                                : `[${formatNumber(it.kienDem)} thùng${(it.leDem || 0) > 0 ? ` + ${formatNumber(it.leDem || 0)} lon lẻ` : ""}]`}
-                            </span>
-                          )}
-                          <span className="text-slate-400 font-mono tabular-nums">
-                            ({formatNumber(it.liters)} L)
-                          </span>
-                          {typeof it.bookQuantity === "number" && (
-                            <span
-                              className={cn(
-                                "font-mono text-xs font-black",
-                                Math.abs(it.quantity - it.bookQuantity) < 0.01
-                                  ? "text-emerald-600"
-                                  : "text-rose-600",
-                              )}
-                            >
-                              {Math.abs(it.quantity - it.bookQuantity) < 0.01
-                                ? "Khớp tồn app"
-                                : `Lệch ${it.quantity - it.bookQuantity > 0 ? "+" : ""}${formatNumber(it.quantity - it.bookQuantity)}`}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                  </div>
-
-                  {anh.length > 0 && (
-                    <div className="flex flex-wrap gap-2.5 pt-1">
-                      {anh.map((a, idx) => (
-                        <LienKetAnhGoc
-                          key={a.id}
-                          url={a.url}
-                          className="group relative w-32 h-24 rounded-xl overflow-hidden border border-slate-300 bg-slate-950 shrink-0"
-                          title={`Mở ảnh hiện trường ${idx + 1} (tải lúc ${formatStampView(a.taiLuc)})`}
-                        >
-                          <OAnhLuoi
-                            url={a.url}
-                            alt={`Ảnh kiểm kê ${rec.date} #${idx + 1}`}
-                            rong={400}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                          />
-                          <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-slate-900/80 text-amber-300 font-mono text-xs font-bold flex items-center gap-0.5">
-                            <CheckCircle2 className="w-2.5 h-2.5" />
-                            #{idx + 1}
-                          </span>
-                        </LienKetAnhGoc>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      <SoLieuKiemKeKeg
+        ten={`Các lần kiểm kê keg và lít, ${isXuong ? "xưởng" : "kho tổng"}`}
+        tep={isXuong ? "Kiem-ke-xuong" : "Kiem-ke-kho-tong"}
+        records={scopedRecords}
+        laChot={chotThang}
+        anhTheoChungTu={anhTheoChungTu}
+        tenNguoiDuyet={tenNguoiDuyet}
+        busy={busy}
+        onKy={canApprove && onApprove ? kyDuyet : undefined}
+        onTraLai={(id, lyDo) => void onApprove?.(id, "returned", lyDo)}
+        onXoa={canDelete && onDelete ? (id) => void onDelete(id) : undefined}
+      />
     </div>
   );
 }

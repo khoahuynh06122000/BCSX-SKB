@@ -212,7 +212,7 @@ export function viecChoLam(n: NguonViec): ViecCho[] {
       donVi: "bản",
       nut: "Xem và duyệt",
       tab: "ql-xuong",
-      muc: "ke-hoach",
+      muc: "danh-gia",
       gap: false,
     });
   }
