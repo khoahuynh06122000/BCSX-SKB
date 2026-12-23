@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 17:00 22/12/2026 · 9 hướng dẫn · 18 bài học · 4 sự cố 30 ngày
+Cập nhật: 17:00 23/12/2026 · 9 hướng dẫn · 21 bài học · 4 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -88,6 +88,34 @@ Cập nhật: 17:00 22/12/2026 · 9 hướng dẫn · 18 bài học · 4 sự c�
 - **Chặn tái phát:** Chỗ hiện ảnh mới phải dùng quaTrungChuyen.
 
 ## Bài học đã sửa
+
+### Màn Việc của tôi báo "Mọi việc đã xử lý xong" khi dữ liệu chưa tải về
+
+- **Mức:** 🟠 NẶNG
+- **Triệu chứng:** Mạng chậm hoặc đọc hỏng thì màn đầu hiện hết việc, tồn 0 L, không mã nào âm kho dù vẫn còn việc chờ
+- **Nguyên nhân:** Màn tính từ danh sách rỗng mà không biết dữ liệu đã về hay chưa
+- **Xử lý:** App ghi nhận từng kho đã tải, truyền tình trạng dang-tai / thieu / du vào màn; chưa đủ thì hiện dấu … thay cho số
+- **Chặn tái phát:** Mọi câu kết luận dạng "hết việc", "không có", "0" phải chờ đủ dữ liệu mới được hiện
+- **Sửa ở:** cb234d0 2026-12-23
+
+### Mã PIN chỉ kiểm trên máy người dùng, máy chủ không kiểm
+
+- **Mức:** 🟠 NẶNG
+- **Triệu chứng:** Ai ngồi vào máy đang đăng nhập sẵn có thể lách màn nhập PIN; lập biên bản hoặc trình lại phiếu đủ trường có lúc bị máy chủ từ chối; xoá phiếu nhập của người khác thì hàng mất mà số phiếu còn
+- **Nguyên nhân:** Mã băm PIN nằm trong hồ sơ người dùng đọc được và app tự so; luật đọc lặp trường nên vượt trần 1.000 phép tính; quyền hủy số phiếu chỉ kiểm sau khi đã xoá hàng
+- **Xử lý:** Mã băm sang bảng không ai đọc được, máy chủ đếm lượt thử và mở phiên; hàm kiểm trong luật đọc mỗi trường một lần; kiểm quyền hủy trước khi xoá
+- **Chặn tái phát:** Đổi firestore.rules thì chạy agent/thu_luat trước khi đẩy; luật lên trước, code lên sau; bí mật không để trong tài liệu mà người dùng đọc được
+- **Nhận diện:** `Chua dong duoc phien PIN`
+- **Sửa ở:** 714240c 2026-12-23
+
+### Dữ liệu hóa đơn / xưởng còn nằm trong RAM sau khi mất quyền nghe
+
+- **Mức:** 🟡 NHẸ
+- **Triệu chứng:** Đổi vai trò hoặc dùng "Xem như" mà dữ liệu hóa đơn / xưởng nghe từ trước vẫn còn; ảnh có lúc bỏ qua đường dự phòng; bảng lượt đọc để trống không ghi gì
+- **Nguyên nhân:** Nhánh không còn quyền chỉ ngừng nghe, không xoá dữ liệu đã có; quá 8 giây vẫn giữ ảnh cũ nên ảnh đó báo lỗi muộn đẩy lố thêm một bước
+- **Xử lý:** Nhánh không còn quyền xoá trắng hoaDon/keHoach/danhGia/kiemKeBon; setNguon("") trước sangDuongKe; danh sách trống hiện "Chưa có lượt đọc"
+- **Chặn tái phát:** Mọi chỗ chỉ nghe onSnapshot khi có quyền phải xoá dữ liệu cũ ở nhánh không có quyền; trước khi đổi đường ảnh phải gỡ ảnh cũ
+- **Sửa ở:** 058d574 2026-12-23
 
 ### Nạp Excel xuất kho không ghi mặt hàng mang mã tạm ngắn
 
