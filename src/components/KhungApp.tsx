@@ -72,11 +72,14 @@ export function ThanhBen({
         )}
       >
         <div className="flex items-center gap-3 px-4 pt-[calc(16px+env(safe-area-inset-top))] pb-4 border-b border-[#2a221c]">
-          <div className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center bg-linear-to-br from-amber-300 to-amber-500 text-[#1c1206] shadow-lg shadow-amber-500/25 ring-1 ring-amber-300/40">
-            <Beer className="w-5 h-5" />
+          {/* Huy hiệu: vệt sáng đồng tự lướt qua mỗi ~6,5 giây. */}
+          <div className="skb-shine skb-shine-loop w-10 h-10 shrink-0 rounded-xl flex items-center justify-center bg-linear-to-br from-amber-300 to-amber-500 text-[#1c1206] shadow-lg shadow-amber-500/25 ring-1 ring-amber-300/40">
+            <Beer className="relative w-5 h-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-lg font-semibold font-serif italic leading-tight text-[#fef3c7] truncate">Sun KraftBeer</p>
+            <p className="text-lg font-semibold font-serif italic leading-tight truncate bg-[linear-gradient(90deg,#fef3c7_0%,#fde68a_45%,#fbbf24_100%)] bg-clip-text text-transparent">
+              Sun KraftBeer
+            </p>
             {/* Mã commit của bản đang chạy — đối chiếu là biết app đã lên bản mới chưa. */}
             <p className="text-[13px] text-stone-400 truncate" title="Mã commit của bản đang chạy">
               Bà Nà · build <span className="font-mono">{maBuild}</span>
@@ -105,15 +108,21 @@ export function ThanhBen({
                     aria-current={chon ? "page" : undefined}
                     onClick={() => onMo(m.id)}
                     className={cn(
-                      "relative w-full flex items-center gap-3 px-3 min-h-11 lg:min-h-10 rounded-lg text-left text-sm transition-colors",
+                      "group relative w-full flex items-center gap-3 px-3 min-h-11 lg:min-h-10 rounded-lg text-left text-sm transition-colors duration-200",
                       VIEN_FOCUS_TOI,
                       chon
-                        ? "skb-nav-active bg-amber-500/15 text-amber-300 font-bold"
+                        ? "skb-nav-active bg-[linear-gradient(90deg,rgba(245,158,11,0.2),rgba(245,158,11,0.06))] text-amber-300 font-bold shadow-[inset_0_0_0_1px_rgba(251,191,36,0.14)]"
                         : "text-stone-300 font-medium hover:bg-[#fff]/[0.06] hover:text-stone-50",
                     )}
                   >
-                    <m.icon className={cn("w-[18px] h-[18px] shrink-0", chon ? "text-amber-400" : "text-stone-400")} />
-                    <span className="flex-1 min-w-0 truncate">{m.label}</span>
+                    {/* Rê chuột: icon và chữ dịch nhẹ 2px sang phải. */}
+                    <m.icon
+                      className={cn(
+                        "w-[18px] h-[18px] shrink-0 transition-[translate,color] duration-200 group-hover:translate-x-0.5",
+                        chon ? "text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.5)]" : "text-stone-400 group-hover:text-amber-300",
+                      )}
+                    />
+                    <span className="flex-1 min-w-0 truncate transition-[translate] duration-200 group-hover:translate-x-0.5">{m.label}</span>
                     {m.badge > 0 && (
                       <span
                         className={cn(
@@ -202,7 +211,7 @@ export function ThanhTren({
             VIEN_FOCUS,
           )}
         >
-          <span className="w-2 h-2 rounded-full bg-amber-500 pulse-dot" aria-hidden />
+          <span className="skb-pulse-ring w-2 h-2 rounded-full bg-amber-500" aria-hidden />
           <span className="tabular-nums">{soViec}</span> việc đang chờ
         </button>
       )}
@@ -213,7 +222,15 @@ export function ThanhTren({
         </div>
       )}
       <button type="button" onClick={onDoiNen} aria-label={toi ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"} className={nutVuong}>
-        {toi ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
+        {/* Cùng một khung xoay 180° mỗi lần đổi nền — icon đổi giữa vòng xoay. */}
+        <span
+          className={cn(
+            "flex transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
+            toi ? "rotate-180" : "rotate-0",
+          )}
+        >
+          {toi ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
+        </span>
       </button>
     </header>
   );
@@ -249,7 +266,7 @@ export function ThanhDuoi({
             className={cn(o, chon ? "text-amber-800 font-bold" : "text-slate-500 font-medium")}
           >
             {chon && <span className="absolute top-0 inset-x-4 h-[3px] rounded-b-full bg-amber-500" aria-hidden />}
-            <span className={cn("relative px-3 py-0.5 rounded-full", chon && "bg-amber-100")}>
+            <span className={cn("relative px-3 py-0.5 rounded-full", chon && "skb-pop bg-amber-100")}>
               <m.icon className="w-5 h-5" />
               {m.badge > 0 && (
                 <span className="absolute -top-1.5 left-6 min-w-4 px-1 rounded-full bg-[#e11d48] text-[#fff] text-[13px] leading-4 font-bold tabular-nums text-center">

@@ -217,7 +217,210 @@
   width: 3px;
   border-radius: 9999px;
   background: linear-gradient(180deg, #fde047, #f59e0b);
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.65);
+  /* Dải đèn LED đồng: phát sáng nhẹ, mọc dọc từ giữa ra khi đổi mục. */
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.45), 0 0 3px rgba(253, 224, 71, 0.8);
+  transform-origin: center;
+  animation: skb-led-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* ===========================================================================
+   ĐỢT 4B (23/12/2026) — CHUYỂN ĐỘNG "FLAGSHIP"
+   - Chỉ chạy bằng transform / opacity (và `translate` / `scale` riêng của
+     Tailwind v4 — hai thuộc tính này TÁCH khỏi `transform` nên không giẫm nhau).
+   - Hiệu ứng vào dùng `backwards`, KHÔNG `both` (bài học 27/11/2026).
+   - Không backdrop-filter trên khối chuyển động: điện thoại kho tụt khung hình.
+   - Thẻ nổi (.skb-card-wow) để NGOÀI @layer: phải thắng `shadow-sm`,
+     `border-slate-200` của Tailwind (lớp utilities luôn thắng lớp components).
+   =========================================================================== */
+
+@keyframes skb-rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes skb-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes skb-led-in {
+  from { opacity: 0; transform: scaleY(0.2); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes skb-sheen {
+  0%        { transform: translateX(-130%) skewX(-18deg); }
+  22%, 100% { transform: translateX(260%) skewX(-18deg); }
+}
+@keyframes skb-ring {
+  0%        { transform: scale(1); opacity: 0.6; }
+  80%, 100% { transform: scale(2.8); opacity: 0; }
+}
+@keyframes skb-bar-grow {
+  from { transform: translateX(var(--skb-x, 0%)) scaleX(0); }
+}
+@keyframes skb-pop {
+  0%   { transform: scale(0.92); }
+  60%  { transform: scale(1.035); }
+  100% { transform: none; }
+}
+@keyframes skb-glow {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  50%      { opacity: 1; transform: scale(1.06); }
+}
+
+/* Trượt nổi lần lượt: con thứ n trễ n × 45ms, quá 12 con thì vào cùng lúc. */
+.skb-stagger > * {
+  animation: skb-rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.skb-stagger > :nth-child(2)  { animation-delay: 45ms; }
+.skb-stagger > :nth-child(3)  { animation-delay: 90ms; }
+.skb-stagger > :nth-child(4)  { animation-delay: 135ms; }
+.skb-stagger > :nth-child(5)  { animation-delay: 180ms; }
+.skb-stagger > :nth-child(6)  { animation-delay: 225ms; }
+.skb-stagger > :nth-child(7)  { animation-delay: 270ms; }
+.skb-stagger > :nth-child(8)  { animation-delay: 315ms; }
+.skb-stagger > :nth-child(9)  { animation-delay: 360ms; }
+.skb-stagger > :nth-child(10) { animation-delay: 405ms; }
+.skb-stagger > :nth-child(11) { animation-delay: 450ms; }
+.skb-stagger > :nth-child(12) { animation-delay: 495ms; }
+.skb-stagger > :nth-child(n + 13) { animation-delay: 540ms; }
+
+/* Thẻ nổi từ tính: nâng 4px, bóng nhiều tầng ánh đồng, viền sáng dần.
+   Chỉ máy có chuột mới nâng — chạm trên điện thoại không bị "kẹt nổi". */
+.skb-card-wow {
+  transition:
+    translate 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s ease,
+    border-color 0.32s ease;
+}
+@media (hover: hover) {
+  .skb-card-wow:hover {
+    translate: 0 -4px;
+    border-color: rgb(245 158 11 / 0.4);
+    box-shadow:
+      0 1px 2px rgb(120 53 15 / 0.06),
+      0 8px 18px -6px rgb(180 83 9 / 0.18),
+      0 24px 44px -20px rgb(120 53 15 / 0.3),
+      0 0 0 1px rgb(245 158 11 / 0.1);
+  }
+  .dark .skb-card-wow:hover {
+    border-color: rgb(251 191 36 / 0.4);
+    box-shadow:
+      0 12px 26px -10px rgb(0 0 0 / 0.65),
+      0 0 0 1px rgb(251 191 36 / 0.16),
+      0 0 32px -12px rgb(251 191 36 / 0.4);
+  }
+}
+.skb-card-wow:active {
+  translate: 0 -1px;
+  scale: 0.985;
+  transition-duration: 0.08s;
+}
+
+/* Thanh mật độ: bề rộng bằng scaleX (biến --skb-s), đoạn nối tiếp dời bằng --skb-x. */
+.skb-bar-fill {
+  transform-origin: left center;
+  transform: translateX(var(--skb-x, 0%)) scaleX(var(--skb-s, 1));
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: skb-bar-grow 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.15s backwards;
+}
+
+.skb-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(251, 191, 36, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(251, 191, 36, 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(120% 90% at 85% 0%, #000 10%, transparent 70%);
+  -webkit-mask-image: radial-gradient(120% 90% at 85% 0%, #000 10%, transparent 70%);
+}
+.skb-hero-glow {
+  animation: skb-glow 7s ease-in-out infinite;
+}
+
+@layer components {
+  /* Vệt sáng vàng đồng lướt qua khi rê chuột / focus bàn phím. */
+  .skb-shine {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .skb-shine::after {
+    content: "";
+    position: absolute;
+    top: -20%;
+    bottom: -20%;
+    left: 0;
+    width: 45%;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(
+      100deg,
+      transparent 0%,
+      rgba(255, 236, 179, 0) 15%,
+      rgba(255, 244, 214, 0.5) 50%,
+      rgba(255, 236, 179, 0) 85%,
+      transparent 100%
+    );
+    transform: translateX(-130%) skewX(-18deg);
+  }
+  .skb-shine:hover:not(:disabled)::after,
+  .skb-shine:focus-visible::after {
+    transform: translateX(260%) skewX(-18deg);
+    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* Bản tự lướt định kỳ (huy hiệu thương hiệu). */
+  .skb-shine-loop::after {
+    animation: skb-sheen 6.5s cubic-bezier(0.45, 0, 0.2, 1) 1.2s infinite;
+  }
+
+  /* Vòng xung sống: hai vòng cùng màu nền của chấm, toả ra lệch nhịp. */
+  .skb-pulse-ring {
+    position: relative;
+  }
+  .skb-pulse-ring::before,
+  .skb-pulse-ring::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: inherit;
+    pointer-events: none;
+    animation: skb-ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .skb-pulse-ring::after {
+    animation-delay: 1.1s;
+  }
+
+  .skb-pop {
+    animation: skb-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* Máy đặt "giảm chuyển động": còn mờ dần, bỏ trượt / nảy / vòng lặp. */
+@media (prefers-reduced-motion: reduce) {
+  .skb-stagger > * {
+    animation-name: skb-fade;
+  }
+  .skb-bar-fill,
+  .skb-pop,
+  .skb-hero-glow,
+  .skb-shine-loop::after,
+  .skb-pulse-ring::before,
+  .skb-pulse-ring::after,
+  .skb-nav-active::before {
+    animation: none;
+  }
+  .skb-shine::after {
+    display: none;
+  }
+  .skb-card-wow,
+  .skb-bar-fill {
+    transition: none;
+  }
+  .skb-card-wow:hover,
+  .skb-card-wow:active {
+    translate: none;
+    scale: none;
+  }
 }
 
 @keyframes skbFadeSlideUp {
