@@ -1,16 +1,17 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Galada&family=Manrope:wght@400;500;700&family=Sora:wght@600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400..900&family=Playfair+Display:ital,wght@1,600&family=Galada&display=swap');
 @import "tailwindcss";
 
 /* Che do toi bat bang cach them class "dark" vao the <html>. */
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  /* Chu: Plus Jakarta Sans am va tron hon Inter, hop tong bia.
-     Playfair Display giu lai cho cac tieu de kieu serif nghieng.
-     JetBrains Mono danh cho con so (deu chieu ngang, de doc bang bieu). */
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  /* CHỮ VÀ SỐ: một font Inter cho cả app (24/12/2026) — đủ dấu tiếng Việt, khoảng
+     trắng giữa các từ rộng, chữ số rộng bằng nhau nên cột số thẳng hàng.
+     Font mới phải có bộ chữ "vietnamese" trên Google Fonts; thiếu thì chữ có dấu
+     bị thay font giữa từ. Ngoại lệ không dấu: Playfair (tên app), Galada (đăng nhập). */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Playfair Display", serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: var(--font-sans);
 
   /* Mau thuong hieu: ho phach / vang bia thay cho xam lanh.
      primary dung lam nen nut va chu nhan manh nen chon sac du dam
@@ -152,6 +153,10 @@
 }
 
 @layer components {
+  /* Lớp dành cho số liệu: cùng font với chữ, chữ số rộng bằng nhau. */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
   .premium-shadow {
     box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.04),
                 0 4px 12px -2px rgba(0, 0, 0, 0.02);
@@ -597,7 +602,7 @@
 }
 
 .dn-nav {
-  font-family: "Manrope", sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* Kính mờ: dùng chung cho thanh trên và các thẻ. */
@@ -747,9 +752,8 @@
   }
 }
 
-/* Tiêu đề card dùng font Sora sắc nét */
 .dn-card-title {
-  font-family: "Sora", "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* Thanh thương hiệu có hai đường gạch hai bên (—— SUN WORLD BÀ NÀ HILLS ——) */
@@ -1336,7 +1340,7 @@
 }
 
 .pin-welcome-name {
-  font-family: "Sora", "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-sans);
   font-size: 17px;
   font-weight: 800;
   letter-spacing: -0.01em;
@@ -1383,7 +1387,7 @@
   background: rgba(255, 255, 255, 0.055);
   border: 1px solid rgba(255, 255, 255, 0.11);
   color: #fefce8;
-  font-family: "Sora", "Plus Jakarta Sans", sans-serif;
+  font-family: var(--font-sans);
   font-size: 18px;
   font-weight: 700;
   display: flex;
