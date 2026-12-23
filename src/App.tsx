@@ -98,7 +98,6 @@ import {
   firebaseProjectId,
   firestoreDatabaseId,
   signInWithPopup,
-  reauthenticateWithPopup,
   signOut,
   onAuthStateChanged,
   collection,
@@ -110,7 +109,9 @@ import {
   query,
   where,
   orderBy,
+  daGhiHet,
   getDocFromServer,
+  xoaBoDemMay,
   getDoc,
   getDocs,
   writeBatch,
@@ -135,15 +136,25 @@ import {
   PIN_MAX_ATTEMPTS,
   clearLegacyPinStorage,
   clearPinResetIntent,
-  generatePinSalt,
   getActivePinResetHint,
   hasPinResetIntentFor,
-  hashPin,
   isValidPinFormat,
   isWeakPin,
   savePinResetIntent,
-  verifyPin,
 } from "./lib/pin";
+import { HAN_PHIEN_PIN_MS } from "./lib/phienPin";
+import {
+  capPinTam,
+  coTheKhacDangMo,
+  daCoPin,
+  datPin,
+  dongPhienPin,
+  giuDauDangMo,
+  khoaPhien,
+  thuPin,
+  xoaPin,
+  xoaTaiKhoan,
+} from "./lib/pinMayChu";
 import ImportSlipPanel, { BieuMauDienTuModal } from "./components/ImportSlip";
 import XuongSanXuatPanel from "./components/XuongSanXuatPanel";
 import QuanLyXuongPanel from "./components/QuanLyXuongPanel";
@@ -221,10 +232,11 @@ import ManHinhPin, {
   type PinScreenMode,
   type PinStageState,
 } from "./components/ManHinhPin";
+import LienKetAnhGoc from "./anh/LienKetAnhGoc";
 import CapLaiPinDialog from "./components/CapLaiPinDialog";
 import DoiPinCaNhanCard from "./components/DoiPinCaNhanCard";
 import type { HoaDonGhiNhan } from "./lib/hoaDon";
-import type { GhiSoPhieu } from "./lib/soPhieu";
+import { duocHuySoPhieu, type GhiSoPhieu } from "./lib/soPhieu";
 import {
   KHO_BO_DEM,
   KHO_SO_PHIEU,
@@ -703,6 +715,14 @@ export default function App() {
   const [pinPreloadData, setPinPreloadData] = useState(false);
   const [pinLeaving, setPinLeaving] = useState(false);
   const pinUnlockedRef = useRef(false);
+  /** Về màn nhập PIN: thôi nghe và dọn dữ liệu trên trang (xem effect đồng bộ). */
+  const khoaMan = () => {
+    pinUnlockedRef.current = false;
+    setPinPreloadData(false);
+    setPinUnlocked(false);
+  };
+  /** Đang hỏi máy chủ mã PIN: số lần sai trên hồ sơ nhảy tạm, đừng hiện ra. */
+  const dangThuPinRef = useRef(false);
   useEffect(() => {
     pinUnlockedRef.current = pinUnlocked;
   }, [pinUnlocked]);
@@ -819,6 +839,8 @@ export default function App() {
             const data = snap.data() as UserProfile;
             setCurrentUserProfile(data);
             setUserRole(emailLower === OWNER_EMAIL ? "OWNER" : data.role || "PENDING");
+            // Vừa tải lại trang: đóng phiên PIN cũ, trừ khi thẻ khác đang làm việc.
+            void coTheKhacDangMo().then((co) => (co ? undefined : dongPhienPin(data)));
           }
           setPinOffline(false);
           setPinOfflineHint("");
@@ -852,13 +874,33 @@ export default function App() {
        * BƯỚC 2 — THEO DÕI HỒ SƠ LIÊN TỤC, KHÔNG ĐỌC MỘT LẦN RỒI THÔI.
        * Giúp chủ sở hữu duyệt/thu hồi quyền hoặc đặt lại PIN là bên kia thấy ngay.
        */
+      const khoa = await khoaPhien().catch(() => "");
+      let daThayPhien = false;
+      if (auth.currentUser?.uid !== uid) return; // đã đổi tài khoản trong lúc chờ
       boTheoDoiHoSo = onSnapshot(
         ref,
         (snap) => {
           setLoading(false);
           if (!snap.exists()) return;
           const data = snap.data() as UserProfile;
-          setCurrentUserProfile(data);
+          // Phiên PIN của máy này bị đóng từ nơi khác (đổi PIN ở máy khác, admin
+          // cấp lại PIN), hoặc PIN bị khoá vì sai 5 lần ở máy khác: khoá màn ngay, đừng để ngồi ở màn mà lệnh nào cũng hỏng.
+          if (!snap.metadata.fromCache) {
+            const con = !!data.pinPhien?.[khoa];
+            const biKhoa = !!data.pinLocked && !dangThuPinRef.current;
+            if (pinUnlockedRef.current && (biKhoa || (daThayPhien && !con))) {
+              khoaMan();
+              setPinError(
+                biKhoa ? "" : "Phiên mã PIN đã đóng (đổi hoặc cấp lại PIN) — nhập mã PIN để dùng tiếp.",
+              );
+            }
+            daThayPhien = con;
+          }
+          setCurrentUserProfile((p) =>
+            dangThuPinRef.current && p
+              ? { ...data, pinFailCount: p.pinFailCount, pinLocked: p.pinLocked }
+              : data,
+          );
           const vaiTro: UserRole =
             emailLower === OWNER_EMAIL ? "OWNER" : data.role || "PENDING";
           setUserRole(vaiTro);
@@ -901,6 +943,25 @@ export default function App() {
 
   // FIRESTORE SYNC — chỉ tải dữ liệu nghiệp vụ sau khi xác thực PIN hợp lệ (preload trong nhịp 2s mở khóa)
   const canSyncData = Boolean(user) && userRole !== "PENDING" && (pinUnlocked || pinPreloadData);
+  /** Bỏ mọi dữ liệu nghiệp vụ đang giữ trên trang. */
+  const xoaDuLieuTrongRam = () => {
+    setTransactions([]);
+    setPartners([]);
+    setSlips([]);
+    setAnhChungTu([]);
+    setHoaDon([]);
+    setSoPhieu([]);
+    setAllUserProfiles([]);
+    setKeHoach([]);
+    setDanhGia([]);
+    setKiemKeBon([]);
+    setKiemKeKeg([]);
+    setSoKeg([]);
+    setChuKyMau([]);
+    setDaTaiChuKyMau(false);
+    setDiemBanOverrides([]);
+  };
+
   useEffect(() => {
     if (!canSyncData) return;
 
@@ -1052,11 +1113,7 @@ export default function App() {
             );
           },
         )
-      : (() => {
-          // Mất quyền (đổi vai trò / Xem như) → xoá dữ liệu đã nghe trước đó khỏi RAM.
-          setHoaDon([]);
-          return () => {};
-        })();
+      : () => {};
 
     /*
      * ẢNH CHỨNG TỪ. DNC chỉ xem chiều xuất, luật cũng chỉ cho họ đọc ảnh xuất
@@ -1169,62 +1226,57 @@ export default function App() {
        */
       const qx = quyenCua(userRole);
       if (qx.lapPhieuXuong || qx.duyetXuong || qx.xemKeHoachDashboard) {
-      unsubKeHoach = onSnapshot(
-        collection(db, "ke_hoach_sx"),
-        (snapshot) => {
-          setKeHoach(
-            snapshot.docs
-              .map((d) => ({ ...d.data(), id: d.id }) as KeHoachSanXuat)
-              .sort((a, b) => b.date.localeCompare(a.date)),
-          );
-          ghiNhanLoiDoc("ke_hoach_sx", null);
-        },
-        (error) => {
-          ghiNhanLoiDoc(
-            "ke_hoach_sx",
-            handleFirestoreError(error, OperationType.GET, "ke_hoach_sx"),
-          );
-        },
-      );
-      unsubDanhGia = onSnapshot(
-        collection(db, "danh_gia_sx"),
-        (snapshot) => {
-          setDanhGia(
-            snapshot.docs
-              .map((d) => ({ ...d.data(), id: d.id }) as DanhGiaSanXuat)
-              .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-          );
-          ghiNhanLoiDoc("danh_gia_sx", null);
-        },
-        (error) => {
-          ghiNhanLoiDoc(
-            "danh_gia_sx",
-            handleFirestoreError(error, OperationType.GET, "danh_gia_sx"),
-          );
-        },
-      );
-      unsubKiemKeBon = onSnapshot(
-        collection(db, "kiem_ke_bon"),
-        (snapshot) => {
-          setKiemKeBon(
-            snapshot.docs
-              .map((d) => ({ ...d.data(), id: d.id }) as KiemKeBon)
-              .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-          );
-          ghiNhanLoiDoc("kiem_ke_bon", null);
-        },
-        (error) => {
-          ghiNhanLoiDoc(
-            "kiem_ke_bon",
-            handleFirestoreError(error, OperationType.GET, "kiem_ke_bon"),
-          );
-        },
-      );
-      } else {
-        // Không còn quyền xem xưởng → xoá dữ liệu đã nghe trước đó khỏi RAM.
-        setKeHoach([]);
-        setDanhGia([]);
-        setKiemKeBon([]);
+        unsubKeHoach = onSnapshot(
+          collection(db, "ke_hoach_sx"),
+          (snapshot) => {
+            setKeHoach(
+              snapshot.docs
+                .map((d) => ({ ...d.data(), id: d.id }) as KeHoachSanXuat)
+                .sort((a, b) => b.date.localeCompare(a.date)),
+            );
+            ghiNhanLoiDoc("ke_hoach_sx", null);
+          },
+          (error) => {
+            ghiNhanLoiDoc(
+              "ke_hoach_sx",
+              handleFirestoreError(error, OperationType.GET, "ke_hoach_sx"),
+            );
+          },
+        );
+        unsubDanhGia = onSnapshot(
+          collection(db, "danh_gia_sx"),
+          (snapshot) => {
+            setDanhGia(
+              snapshot.docs
+                .map((d) => ({ ...d.data(), id: d.id }) as DanhGiaSanXuat)
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+            );
+            ghiNhanLoiDoc("danh_gia_sx", null);
+          },
+          (error) => {
+            ghiNhanLoiDoc(
+              "danh_gia_sx",
+              handleFirestoreError(error, OperationType.GET, "danh_gia_sx"),
+            );
+          },
+        );
+        unsubKiemKeBon = onSnapshot(
+          collection(db, "kiem_ke_bon"),
+          (snapshot) => {
+            setKiemKeBon(
+              snapshot.docs
+                .map((d) => ({ ...d.data(), id: d.id }) as KiemKeBon)
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+            );
+            ghiNhanLoiDoc("kiem_ke_bon", null);
+          },
+          (error) => {
+            ghiNhanLoiDoc(
+              "kiem_ke_bon",
+              handleFirestoreError(error, OperationType.GET, "kiem_ke_bon"),
+            );
+          },
+        );
       }
       unsubKiemKeKeg = onSnapshot(
         collection(db, "kiem_ke_keg"),
@@ -1267,6 +1319,9 @@ export default function App() {
       unsubDanhGia();
       unsubKiemKeBon();
       unsubKiemKeKeg();
+      // Đổi vai trò, bị thu quyền, khoá PIN, đăng xuất: dữ liệu của quyền trước
+      // không được nằm lại trên trang. Vai trò mới nghe lại từ đầu.
+      xoaDuLieuTrongRam();
     };
   }, [user, userRole, canSyncData]);
 
@@ -1311,6 +1366,26 @@ export default function App() {
     await choMotion(260);
     unlockSession();
   };
+
+  /*
+   * Phiên PIN trên máy chủ hết hạn sau 12 giờ. Khoá màn trước 5 phút để không
+   * ai đang làm dở mà bị máy chủ từ chối. Dò mỗi phút theo đồng hồ (hẹn giờ một
+   * lần 12 tiếng sẽ trôi khi máy ngủ).
+   */
+  useEffect(() => {
+    if (!pinUnlocked) return;
+    const tu = Date.now();
+    const hen = setInterval(() => {
+      if (Date.now() - tu < HAN_PHIEN_PIN_MS - 5 * 60 * 1000) return;
+      khoaMan();
+      setPinError("Đã quá 12 giờ kể từ lần nhập mã PIN — nhập lại để dùng tiếp.");
+    }, 60 * 1000);
+    const thaDau = giuDauDangMo();
+    return () => {
+      clearInterval(hen);
+      thaDau();
+    };
+  }, [pinUnlocked]);
 
   /** Kiểm tra kết nối máy chủ thực khi mở khóa PIN (chỉ dùng getDocFromServer). */
   const handleRetryPinNetwork = async () => {
@@ -1425,33 +1500,10 @@ export default function App() {
     setPinStage("verify");
     const tStart = Date.now();
     try {
-      const pinSalt = generatePinSalt();
-      const pinHash = await hashPin(pin, uid, pinSalt);
-      const pinUpdatedAt = new Date().toISOString();
-      await updateDoc(doc(db, "users", uid), {
-        pinHash,
-        pinSalt,
-        pinUpdatedAt,
-        pinFailCount: 0,
-        pinLocked: false,
-        pinMustChange: false,
-      });
+      await datPin(pin);
       clearPinResetIntent();
       setFreshResetUid(null);
       setTempPinChangeUid(null);
-      setCurrentUserProfile((p) =>
-        p
-          ? {
-              ...p,
-              pinHash,
-              pinSalt,
-              pinUpdatedAt,
-              pinFailCount: 0,
-              pinLocked: false,
-              pinMustChange: false,
-            }
-          : p,
-      );
       showNotification("Đã thiết lập mã PIN bảo vệ");
       await chaoVaVaoApp(tStart);
     } catch (e: any) {
@@ -1476,6 +1528,20 @@ export default function App() {
     }
   };
 
+  /** Ghi số lần sai lên màn sau một lượt thử hỏng (máy chủ đã đếm rồi). */
+  const ghiKetQuaSaiPin = (r: { kq: "sai"; conLai: number } | { kq: "khoa" }) => {
+    const khoa = r.kq === "khoa";
+    setCurrentUserProfile((p) =>
+      p
+        ? {
+            ...p,
+            pinFailCount: khoa ? PIN_MAX_ATTEMPTS : PIN_MAX_ATTEMPTS - r.conLai,
+            pinLocked: khoa,
+          }
+        : p,
+    );
+  };
+
   const handleVerifyPin = async (pin: string) => {
     if (pinBusy) return;
     setPinError("");
@@ -1496,47 +1562,15 @@ export default function App() {
     setTempPinChangeUid(null);
     setPinBusy(true);
     setPinStage("verify");
+    dangThuPinRef.current = true;
     const tStart = Date.now();
     try {
-      const ref = doc(db, "users", uid);
-      // Bắt buộc đọc máy chủ để đồng bộ trạng thái khóa / số lần sai / hash mới nhất
-      const snap = await getDocFromServer(ref);
-      const serverProfile = snap.exists()
-        ? (snap.data() as UserProfile)
-        : currentUserProfile;
-      if (snap.exists()) {
-        setCurrentUserProfile(serverProfile);
-      }
-
-      if (serverProfile?.pinLocked) {
-        setPinStage("sai");
-        setPinError(
-          "Mã PIN đang bị khóa sau 5 lần sai. Đăng nhập lại bằng Google để đặt lại.",
-        );
-        await choMotion(460);
-        setPinStage("idle");
-        return;
-      }
-
-      const stored = serverProfile?.pinHash;
-      if (!stored) {
-        setPinStage("idle");
-        return;
-      }
-
-      const ok = await verifyPin(pin, uid, stored, serverProfile?.pinSalt);
-
-      if (ok) {
-        const currentFail = Number(serverProfile?.pinFailCount || 0);
-        if (currentFail > 0) {
-          try {
-            await updateDoc(ref, { pinFailCount: 0, pinLocked: false });
-          } catch {
-            // Không chặn mở khóa nếu đồng bộ reset bộ đếm lỗi tạm thời thất bại
-          }
-        }
+      const r = await thuPin(pin);
+      dangThuPinRef.current = false;
+      if (r.kq === "dung") {
         clearPinResetIntent();
-        if (serverProfile?.pinMustChange) {
+        setCurrentUserProfile((p) => (p ? { ...p, pinFailCount: 0, pinLocked: false } : p));
+        if (r.phaiDoi) {
           // Nhân viên vừa mở bằng mã PIN tạm do Chủ sở hữu cấp -> yêu cầu tự đặt PIN cá nhân mới
           setPinStage("ok");
           await choMotion(600);
@@ -1545,49 +1579,25 @@ export default function App() {
           return;
         }
         await chaoVaVaoApp(tStart);
+        return;
+      }
+      if (r.kq === "chua-dat") {
+        setPinStage("idle");
+        return;
+      }
+      const minWrongSpin = Math.max(0, 320 - (Date.now() - tStart));
+      if (minWrongSpin > 0) await choMotion(minWrongSpin);
+      ghiKetQuaSaiPin(r);
+      setPinStage("sai");
+      if (r.kq === "khoa") {
+        savePinResetIntent(uid, currentUserProfile?.email || auth.currentUser?.email || "");
+        setPinError("Sai mã PIN 5 lần — đăng nhập lại bằng Google để đặt lại mã PIN.");
+        window.setTimeout(() => void handleLogout(), 1800);
       } else {
-        const minWrongSpin = Math.max(0, 320 - (Date.now() - tStart));
-        if (minWrongSpin > 0) await choMotion(minWrongSpin);
-        const prevFail = Math.max(0, Number(serverProfile?.pinFailCount || 0));
-        const nextFail = Math.min(PIN_MAX_ATTEMPTS, prevFail + 1);
-        const shouldLock = nextFail >= PIN_MAX_ATTEMPTS;
-
-        try {
-          await updateDoc(ref, {
-            pinFailCount: nextFail,
-            pinLocked: shouldLock,
-          });
-        } catch (err) {
-          console.error("Khong cap nhat duoc pinFailCount:", err);
-        }
-
-        if (shouldLock) {
-          savePinResetIntent(
-            uid,
-            serverProfile?.email || auth.currentUser?.email || "",
-          );
-        } else {
-          clearPinResetIntent();
-        }
-        setCurrentUserProfile((p) =>
-          p ? { ...p, pinFailCount: nextFail, pinLocked: shouldLock } : p,
-        );
-        setPinStage("sai");
-
-        if (shouldLock) {
-          setPinError(
-            "Sai mã PIN 5 lần — đăng nhập lại bằng Google để đặt lại mã PIN.",
-          );
-          window.setTimeout(() => {
-            void handleLogout();
-          }, 1800);
-        } else {
-          setPinError(
-            `Mã PIN không đúng. Còn ${PIN_MAX_ATTEMPTS - nextFail} lần thử.`,
-          );
-          await choMotion(460);
-          setPinStage("idle");
-        }
+        clearPinResetIntent();
+        setPinError(`Mã PIN không đúng. Còn ${r.conLai} lần thử.`);
+        await choMotion(460);
+        setPinStage("idle");
       }
     } catch (err: any) {
       if (laLoiMatMang(err)) {
@@ -1605,6 +1615,7 @@ export default function App() {
         setPinStage("idle");
       }
     } finally {
+      dangThuPinRef.current = false;
       setPinBusy(false);
     }
   };
@@ -1625,65 +1636,24 @@ export default function App() {
     tempPin: string,
     requireChange: boolean,
   ) => {
-    const pinSalt = generatePinSalt();
-    const pinHash = await hashPin(tempPin, profile.uid, pinSalt);
-    const pinUpdatedAt = new Date().toISOString();
-    await updateDoc(doc(db, "users", profile.uid), {
-      pinHash,
-      pinSalt,
-      pinUpdatedAt,
-      pinFailCount: 0,
-      pinLocked: false,
-      pinMustChange: requireChange,
-    });
+    await capPinTam(profile.uid, tempPin, requireChange);
     showNotification(`Đã cấp lại PIN cho ${profile.email}`);
   };
 
   /** Chủ sở hữu xóa trắng PIN cũ & mở khóa để thành viên tự đặt PIN mới khi vào app. */
   const handleClearPinToReset = async (profile: UserProfile) => {
-    await updateDoc(doc(db, "users", profile.uid), {
-      pinHash: null,
-      pinSalt: null,
-      pinFailCount: 0,
-      pinLocked: false,
-      pinMustChange: false,
-      pinUpdatedAt: new Date().toISOString(),
-    });
+    await xoaPin(profile.uid);
     showNotification(`Đã mở khóa & xóa PIN cũ cho ${profile.email}`);
   };
 
-  /** Đổi mã PIN của chính tài khoản đang đăng nhập ngay trong modal Thông tin tài khoản. */
-  const handleSaveSelfPinFromModal = async (
-    pinHash: string,
-    pinSalt: string,
-    pinUpdatedAt: string,
-  ) => {
-    const fbUser = auth.currentUser;
-    if (!fbUser) {
-      throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
-    }
-    const payload = {
-      pinHash,
-      pinSalt,
-      pinUpdatedAt,
-      pinFailCount: 0,
-      pinLocked: false,
-      pinMustChange: false,
-    };
-    const ref = doc(db, "users", fbUser.uid);
-    try {
-      await updateDoc(ref, payload);
-    } catch (err: any) {
-      if (err?.code === "permission-denied") {
-        // Phiên Google đã quá 10 phút -> xác thực lại bằng popup Google 1 chạm rồi lưu ngay
-        await reauthenticateWithPopup(fbUser, googleProvider);
-        await updateDoc(ref, payload);
-      } else {
-        throw err;
-      }
-    }
-    setCurrentUserProfile((p) => (p ? { ...p, ...payload } : p));
-    showNotification("Đã đổi mã PIN thành công");
+  /**
+   * Đổi mã PIN của chính mình trong Hồ sơ cá nhân. Máy chủ kiểm PIN hiện tại
+   * (tính vào 5 lượt như màn khoá). Trả về câu lỗi, hoặc null khi xong.
+   */
+  const handleDoiPinCuaMinh = async (pinCu: string, pinMoi: string): Promise<string | null> => {
+    const loi = await xacMinhPin(pinCu, pinMoi);
+    if (!loi) showNotification("Đã đổi mã PIN thành công");
+    return loi;
   };
 
   /**
@@ -1725,6 +1695,11 @@ export default function App() {
 
   const handleLogout = async () => {
     manualGoogleLoginRef.current = false;
+    // Khoá màn và thôi nghe dữ liệu TRƯỚC khi đóng phiên PIN trên máy chủ.
+    khoaMan();
+    await choMotion(0);
+    await dongPhienPin(currentUserProfile);
+    const daHet = await daGhiHet();
     try {
       await signOut(auth);
     } catch (e) {
@@ -1745,17 +1720,13 @@ export default function App() {
     setUser(null);
     setUserRole("PENDING");
     setCurrentUserProfile(null);
-    setAllUserProfiles([]);
-    setTransactions([]);
-    setPartners([]);
-    setSlips([]);
-    setAnhChungTu([]);
-    setHoaDon([]);
-    setSoPhieu([]);
-    setKeHoach([]);
-    setDanhGia([]);
-    setKiemKeBon([]);
-    setKiemKeKeg([]);
+    xoaDuLieuTrongRam();
+    setHoSoDanhBa(null);
+    // Còn lệnh ghi chưa lên máy chủ thì giữ bộ đệm, kẻo mất số vừa nhập.
+    if (daHet) {
+      await xoaBoDemMay();
+      window.location.reload();
+    }
   };
 
   /* ---------------- Du lieu thu nghiem ---------------- */
@@ -1769,14 +1740,6 @@ export default function App() {
    */
   const DEMO_PREFIX = "demo-";
   const DEMO_NOTE = "DỮ LIỆU THỬ NGHIỆM";
-  /**
-   * Anh "phieu da ky" cho du lieu thu.
-   *
-   * Dung anh mau cong khai cua Cloudinary chu khong tai anh that len: du lieu
-   * thu se bi xoa, khong nen de lai tep rac tren tai khoan Cloudinary.
-   */
-  const DEMO_SLIP_PHOTO =
-    "https://res.cloudinary.com/demo/image/upload/sample.jpg";
   const [demoBusy, setDemoBusy] = useState(false);
 
   const demoTransactionCount = useMemo(
@@ -1842,25 +1805,6 @@ export default function App() {
           note: DEMO_NOTE,
           updatedAt: new Date().toISOString(),
         });
-        // Ảnh ký thử: ảnh mẫu công khai của Cloudinary, gắn vào mã phiếu thử.
-        if (signed) {
-          ghiAnhVaoLo(batch, [
-            {
-              id: `demo~${slipCode}`,
-              url: DEMO_SLIP_PHOTO,
-              publicId: `demo/${slipCode}`,
-              chungTu: [slipCode],
-              loai: "NHAP",
-              ngay: dateKey,
-              maDoiTac: "",
-              doiTac: "",
-              taiLuc: day.toISOString(),
-              taiBoi: currentUserProfile?.email || user || "Demo",
-              uid: auth.currentUser?.uid || "",
-            },
-          ]);
-        }
-
         const picked = [...products]
           .sort(() => Math.random() - 0.5)
           .slice(0, 3 + (dayBack % 3));
@@ -3339,6 +3283,17 @@ export default function App() {
       );
       return;
     }
+    /*
+     * Luật chỉ cho kế toán / admin và chính người lập hủy số phiếu. Hỏi TRƯỚC
+     * khi xoá: xoá hàng xong mới bị từ chối thì số phiếu nằm treo trong sổ.
+     */
+    const so = soPhieu.filter(
+      (g) => g.nguon === code && g.trangThai === "hieu_luc" && g.loai === "NHAP",
+    );
+    if (so.some((g) => !duocHuySoPhieu(g, auth.currentUser?.uid, userRole))) {
+      alert("Phiếu này do người khác lập — nhờ người lập, kế toán hoặc admin xoá.");
+      return;
+    }
     const tom = dong
       .map((t) => `· ${t.productName}: ${formatNumber(t.quantity)}`)
       .join("\n");
@@ -3353,9 +3308,6 @@ export default function App() {
     )
       return;
 
-    const so = soPhieu.filter(
-      (g) => g.nguon === code && g.trangThai === "hieu_luc" && g.loai === "NHAP",
-    );
     try {
       setLoading(true);
       const batch = writeBatch(db);
@@ -4949,7 +4901,7 @@ export default function App() {
      * đỏ lên là lúc phải làm việc đó, đừng đợi app trắng dữ liệu mới biết.
      */
     const FREE_READS_PER_DAY = 50000;
-    // Mở app là đọc TRỌN tám bảng — bản cũ chỉ cộng ba.
+    // Ước tính lượt đọc một lần mở app khi máy chưa có bộ đệm.
     const docsPerAppOpen =
       transactions.length +
       partners.length +
@@ -5908,8 +5860,8 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
     }
   }, []);
   useEffect(() => {
-    if (user && userRole && userRole !== "PENDING") void taiHoSoDanhBa();
-  }, [user, userRole, taiHoSoDanhBa]);
+    if (user && pinUnlocked && userRole !== "PENDING") void taiHoSoDanhBa();
+  }, [user, userRole, pinUnlocked, taiHoSoDanhBa]);
 
   /* Hệ báo sự cố: ngữ cảnh cho bộ ghi lỗi + dải thông báo cho bộ phận. */
   useEffect(() => {
@@ -5921,7 +5873,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
     });
   }, [activeTab, userRole, user, hoSoDanhBa, currentUserProfile]);
   useEffect(() => {
-    if (!user || userRole === "PENDING") return;
+    if (!user || !pinUnlocked || userRole === "PENDING") return;
     let huy = false;
     const tai = async () => {
       try {
@@ -5937,7 +5889,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       huy = true;
       clearInterval(t);
     };
-  }, [user, userRole]);
+  }, [user, userRole, pinUnlocked]);
 
   const mauCuaToi = useMemo(
     () => mauMoiNhat(chuKyMau, auth.currentUser?.uid || ""),
@@ -5974,45 +5926,28 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
   };
 
   /**
-   * Nhập lại PIN lúc ký. Đọc hồ sơ trên máy chủ (bộ đếm sai, khoá) như màn
-   * khoá PIN: sai thì cộng bộ đếm, sai 5 lần là khoá PIN và đăng xuất.
-   * Trả về câu lỗi, hoặc null khi đúng.
+   * Nhập lại PIN giữa phiên (lúc ký, lúc đổi PIN). Máy chủ kiểm và đếm lượt như
+   * màn khoá: sai 5 lần là khoá PIN và đăng xuất. Trả câu lỗi, null khi đúng.
    */
-  const xacMinhPinKhiKy = async (pin: string): Promise<string | null> => {
+  const xacMinhPin = async (pin: string, pinMoi?: string): Promise<string | null> => {
     const uid = auth.currentUser?.uid;
     if (!uid) return "Phiên đăng nhập đã hết — đăng nhập lại.";
+    dangThuPinRef.current = true;
     try {
-      const ref = doc(db, "users", uid);
-      const snap = await getDocFromServer(ref);
-      const hs = snap.data() as UserProfile | undefined;
-      if (!hs?.pinHash) return "Tài khoản chưa đặt mã PIN.";
-      if (hs.pinLocked) return "Mã PIN đang bị khoá sau 5 lần sai — đăng nhập lại Google để đặt lại.";
-      if (await verifyPin(pin, uid, hs.pinHash, hs.pinSalt)) {
-        if (Number(hs.pinFailCount || 0) > 0) {
-          try {
-            await updateDoc(ref, { pinFailCount: 0, pinLocked: false });
-          } catch {
-            /* không chặn việc ký */
-          }
-        }
-        return null;
-      }
-      const sai = Math.min(PIN_MAX_ATTEMPTS, Math.max(0, Number(hs.pinFailCount || 0)) + 1);
-      const khoa = sai >= PIN_MAX_ATTEMPTS;
-      try {
-        await updateDoc(ref, { pinFailCount: sai, pinLocked: khoa });
-      } catch (err) {
-        console.error("Khong cap nhat duoc pinFailCount:", err);
-      }
-      setCurrentUserProfile((p) => (p ? { ...p, pinFailCount: sai, pinLocked: khoa } : p));
-      if (khoa) {
-        savePinResetIntent(uid, hs.email || auth.currentUser?.email || "");
+      const r = await thuPin(pin, pinMoi);
+      if (r.kq === "dung") return null;
+      if (r.kq === "chua-dat") return "Tài khoản chưa đặt mã PIN.";
+      ghiKetQuaSaiPin(r);
+      if (r.kq === "khoa") {
+        savePinResetIntent(uid, currentUserProfile?.email || auth.currentUser?.email || "");
         window.setTimeout(() => void handleLogout(), 1800);
         return "Sai mã PIN 5 lần — mã PIN đã bị khoá, app sẽ đăng xuất để đặt lại.";
       }
-      return `Mã PIN không đúng. Còn ${PIN_MAX_ATTEMPTS - sai} lần thử.`;
+      return `Mã PIN không đúng. Còn ${r.conLai} lần thử.`;
     } catch (e: any) {
       return "Không kiểm tra được mã PIN: " + (e?.message || "lỗi mạng");
+    } finally {
+      dangThuPinRef.current = false;
     }
   };
 
@@ -6863,6 +6798,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
     )
       return;
     const homNay = format(new Date(), "yyyy-MM-dd");
+    const hong: string[] = [];
     for (const g of ds) {
       try {
         await huyPhieu(db, g.soPhieu, {
@@ -6871,14 +6807,12 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
           createdBy: user || "Guest",
         });
       } catch (e) {
-        alert(
-          `Chưa hủy được ${g.soPhieu}: ${e instanceof Error ? e.message : String(e)}\n\n` +
-            "Thử lại sau.",
-        );
-        return;
+        hong.push(`${g.soPhieu}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    showNotification(`Đã hủy ${ds.length} số phiếu không còn chứng từ`);
+    if (ds.length > hong.length)
+      showNotification(`Đã hủy ${ds.length - hong.length} số phiếu không còn chứng từ`);
+    if (hong.length) alert(`Chưa hủy được ${hong.length} số phiếu:\n\n${hong.join("\n")}`);
   };
 
   const handleDeleteTransaction = async (id: string, productName: string) => {
@@ -7025,16 +6959,16 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
     }
   };
   useEffect(() => {
-    if (!user || !isOwner) return;
+    if (!user || !isOwner || !pinUnlocked) return;
     void taiDoLuong(1);
     const hen = setInterval(() => void taiDoLuong(1), 10 * 60 * 1000);
     return () => clearInterval(hen);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, isOwner]);
+  }, [user, isOwner, pinUnlocked]);
   useEffect(() => {
-    if (isOwner && activeTab === "settings") void taiDoLuong(7);
+    if (isOwner && pinUnlocked && activeTab === "settings") void taiDoLuong(7);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOwner, activeTab]);
+  }, [isOwner, activeTab, pinUnlocked]);
   // Nhịp vẽ lại 30 giây khi đang ở Cài đặt, để số "máy này từ lúc mở app" chạy.
   const [, setNhipDoLuong] = useState(0);
   useEffect(() => {
@@ -8097,7 +8031,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       ? "mang"
       : currentUserProfile?.pinLocked && !canRecoverReset
         ? "khoa"
-        : !currentUserProfile?.pinHash || canRecoverReset || isTempChange
+        : !daCoPin(currentUserProfile) || canRecoverReset || isTempChange
           ? "dat"
           : "nhap";
     const failsRemaining = Math.max(
@@ -8322,7 +8256,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                 {/* Đổi mã PIN khóa màn hình của chính người dùng đang đăng nhập */}
                 <DoiPinCaNhanCard
                   profile={currentUserProfile}
-                  onSaveNewPin={handleSaveSelfPinFromModal}
+                  onDoiPin={handleDoiPinCuaMinh}
                 />
 
                 {/* Mat khau do Google quan ly - app khong luu gi ca */}
@@ -9279,16 +9213,14 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                         {(() => {
                                           const anhDong = anhCuaDong(t);
                                           return anhDong.length > 0 ? (
-                                            <a
-                                              href={anhDong[0]}
-                                              target="_blank"
-                                              rel="noreferrer"
+                                            <LienKetAnhGoc
+                                              url={anhDong[0]}
                                               className="h-6 px-1.5 bg-primary/5 text-primary rounded flex items-center gap-1 hover:bg-primary hover:text-white transition-all text-xs font-black"
                                               title="Mở ảnh biên bản của chuyến"
                                             >
                                               <ImageIcon className="w-3 h-3" />
                                               {anhDong.length}
-                                            </a>
+                                            </LienKetAnhGoc>
                                           ) : null;
                                         })()}
                                       </div>
@@ -10374,7 +10306,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 text-xs font-black">
                                           Dùng PIN tạm · chờ đổi
                                         </span>
-                                      ) : profile.pinHash ? (
+                                      ) : daCoPin(profile) ? (
                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
                                           Đã đặt mã PIN
                                         </span>
@@ -10393,26 +10325,29 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                       <span className="px-3 py-2 rounded-xl bg-amber-100 text-amber-700 text-xs font-black">
                                         Toàn quyền
                                       </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => setCapLaiPinTarget(profile)}
-                                        className={cn(
-                                          "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[13px] font-black transition-colors border",
-                                          profile.pinLocked
-                                            ? "bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100"
-                                            : "bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100",
-                                        )}
-                                        title="Cấp lại mã PIN cho Chủ sở hữu"
-                                      >
-                                        {profile.pinLocked ? (
-                                          <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
-                                        ) : (
-                                          <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-                                        )}
-                                        <span>
-                                          {profile.pinLocked ? "Mở khóa PIN" : "Cấp lại PIN"}
-                                        </span>
-                                      </button>
+                                      {/* PIN của chính mình: đổi ở Hồ sơ cá nhân (phải nhập PIN cũ). */}
+                                      {profile.uid !== auth.currentUser?.uid && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setCapLaiPinTarget(profile)}
+                                          className={cn(
+                                            "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[13px] font-black transition-colors border",
+                                            profile.pinLocked
+                                              ? "bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100"
+                                              : "bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100",
+                                          )}
+                                          title="Cấp lại mã PIN cho Chủ sở hữu"
+                                        >
+                                          {profile.pinLocked ? (
+                                            <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
+                                          ) : (
+                                            <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                                          )}
+                                          <span>
+                                            {profile.pinLocked ? "Mở khóa PIN" : "Cấp lại PIN"}
+                                          </span>
+                                        </button>
+                                      )}
                                     </>
                                   ) : (
                                     <>
@@ -10529,9 +10464,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                                           )
                                             return;
                                           try {
-                                            await deleteDoc(
-                                              doc(db, "users", profile.uid),
-                                            );
+                                            await xoaTaiKhoan(profile.uid);
                                             showNotification("Đã thu hồi quyền");
                                           } catch (err: any) {
                                             alert(
@@ -11585,7 +11518,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
           mau={mauCuaToi}
           ten={mauCuaToi.ten}
           onKy={async (pin) => {
-            const loi = await xacMinhPinKhiKy(pin);
+            const loi = await xacMinhPin(pin);
             if (loi) return loi;
             choKy.xong(mauCuaToi);
             setChoKy(null);

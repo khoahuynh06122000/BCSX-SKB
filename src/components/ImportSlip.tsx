@@ -31,7 +31,7 @@ import { parseSlipCode, phieuDaVaoTon } from "../lib/slip";
 import { quyDoiHienTrang } from "../lib/loBia";
 import type { AnhChungTu } from "../anh/moHinh";
 import OAnhLuoi from "../anh/OAnhLuoi";
-import { quaTrungChuyen } from "../anh/duongDan";
+import LienKetAnhGoc from "../anh/LienKetAnhGoc";
 
 /**
  * PHIẾU NHẬP KHO — MỘT LƯỢT GIAO NHẬN LÀ MỘT PHIẾU
@@ -518,29 +518,31 @@ export default function ImportSlipPanel({
                 onClick={(e) => e.stopPropagation()}
                 className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
               >
-                <img
-                  src={quaTrungChuyen(previewPhoto)}
-                  alt="Phiếu đã ký"
-                  onError={() => danhDauHong(previewPhoto)}
+                {/* Ảnh gốc, đi theo thứ tự đường tải chung (thẳng Cloudinary trước). */}
+                <div
                   style={{ transform: `rotate(${gocXoay}deg)` }}
-                  className={cn(
-                    "rounded-2xl bg-white object-contain transition-transform duration-200",
-                    /*
-                      CHẶN KÍCH THƯỚC THEO MÀN HÌNH, KHÔNG THEO KHUNG CHA.
-                      `max-h-full` là 100% chiều cao của khung cha, mà khung cha
-                      lại co theo chính tấm ảnh — vòng tròn, nên trình duyệt bỏ
-                      qua ràng buộc và ảnh hiện nguyên cỡ thật. Đó là lý do ảnh
-                      cao 1.200px thò xuống dưới mép màn hình.
-
-                      `7rem` chừa cho lề trên dưới và hàng nút bên dưới ảnh.
-                    */
-                    gocXoay % 180 === 0
-                      ? "max-h-[calc(100vh-7rem)] max-w-[calc(100vw-2rem)]"
-                      : // Xoay 90 hay 270 thì bề ngang nhìn thấy chính là bề
-                        // CAO của ảnh, nên hai ràng buộc phải đổi chỗ cho nhau.
-                        "max-h-[calc(100vw-2rem)] max-w-[calc(100vh-7rem)]",
-                  )}
-                />
+                  className="transition-transform duration-200"
+                >
+                  <OAnhLuoi
+                    url={previewPhoto}
+                    alt="Phiếu đã ký"
+                    rong={0}
+                    onHong={() => danhDauHong(previewPhoto)}
+                    className={cn(
+                      "min-h-40 min-w-40 rounded-2xl bg-white object-contain",
+                      /*
+                        CHẶN KÍCH THƯỚC THEO MÀN HÌNH, KHÔNG THEO KHUNG CHA:
+                        `max-h-full` là 100% khung cha, mà khung cha lại co theo
+                        chính tấm ảnh nên trình duyệt bỏ qua, ảnh thò xuống dưới
+                        mép. `7rem` chừa lề trên dưới và hàng nút.
+                      */
+                      gocXoay % 180 === 0
+                        ? "max-h-[calc(100vh-7rem)] max-w-[calc(100vw-2rem)]"
+                        : // Xoay 90 hay 270 thì hai ràng buộc đổi chỗ cho nhau.
+                          "max-h-[calc(100vw-2rem)] max-w-[calc(100vh-7rem)]",
+                    )}
+                  />
+                </div>
               </div>
             )}
 
@@ -566,14 +568,12 @@ export default function ImportSlipPanel({
                   </button>
                 </>
               )}
-              <a
-                href={quaTrungChuyen(previewPhoto)}
-                target="_blank"
-                rel="noreferrer"
+              <LienKetAnhGoc
+                url={previewPhoto}
                 className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white transition-all hover:bg-white/20"
               >
                 Mở ảnh gốc
-              </a>
+              </LienKetAnhGoc>
               <button
                 onClick={() => setPreviewPhoto(null)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-[10px] font-black uppercase tracking-widest text-slate-900 transition-all hover:brightness-95"

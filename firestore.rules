@@ -27,7 +27,8 @@ rules_version = '2';
 //   - createdAt: string|null (optional, <= 64)
 //   - updatedAt: string|null (optional, <= 64)
 //   - approvedBy: string|null (optional, <= 254)
-//   - pinHash: string|null (optional, <= 512)
+//   - pinHash: kieu cu, dang go dan - ma bam PIN nay o pin_bi_mat (khong ai doc)
+//   - pinCo: bool (da dat PIN), pinPhien: map { auth_time: gio mo phien PIN }
 //   - pinSalt: string|null (optional, <= 128)
 //   - pinUpdatedAt: string|null (optional, <= 64)
 //   - pinFailCount: number|null (optional, 0..5)
@@ -163,6 +164,103 @@ service cloud.firestore {
         && request.time.toMillis() <= (request.auth.token.auth_time + 600) * 1000;
     }
 
+    // -------------------------------------------------------------------------
+    // MA PIN DO MAY CHU KIEM (23/12/2026, hoc app Kiem ke). Truoc do ma bam PIN
+    // nam trong users/{uid}: ai ngoi truoc may da dang nhap Google doc duoc ma
+    // bam (do offline 1 trieu so la ra), va du lieu khong doi PIN gi ca.
+    //
+    //   pin_bi_mat/{uid}  { bam, luc }        KHONG AI DOC DUOC, ke ca admin.
+    //   pin_thu/{uid}     { lan, doan, luc }  mot lan thu. KHONG AI DOC DUOC.
+    //   users/{uid}.pinPhien { <auth_time>: gio mo }  phien da nhap dung PIN.
+    //
+    // Thu PIN la HAI lan ghi, thu tu do luat ep:
+    //   1. gianh luot: pin_thu.lan + 1 (toi da 5), kem ma bam doan;
+    //   2. mo phien: chi qua khi ma bam doan == bi mat, trong 2 phut.
+    // Doan bao nhieu cung mat luot TRUOC khi biet dung sai, nen gui song song
+    // cung chi duoc 5 lan. App: src/lib/pinMayChu.ts.
+    // -------------------------------------------------------------------------
+
+    // CONG PIN: true = moi bang du lieu chi mo cho phien da nhap dung PIN.
+    function congPinBat() {
+      return false;
+    }
+
+    function khoaPhien() {
+      return string(request.auth.token.auth_time);
+    }
+
+    function hoSoCua(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+    // Phien dang nhap nay da nhap dung PIN trong 12 gio qua. Hong gi cung la KHONG.
+    function phienPinMo() {
+      return request.time < hoSoCua(request.auth.uid)
+          .get(['pinPhien', khoaPhien()], timestamp.value(0)) + duration.value(12, 'h');
+    }
+
+    // PIN tam chua doi thi chua coi la da mo: nguoi cap PIN tam cung biet no.
+    // Dang bi khoa (sai 5 lan) thi moi phien dang mo cung dung lai.
+    function pinMo() {
+      return !congPinBat()
+        || (phienPinMo()
+            && hoSoCua(request.auth.uid).get('pinMustChange', false) != true
+            && hoSoCua(request.auth.uid).get('pinLocked', false) != true);
+    }
+
+    function coBiMat(uid) {
+      return exists(/databases/$(database)/documents/pin_bi_mat/$(uid));
+    }
+
+    // CHUYEN TIEP: ban app cu con mo van dat / cap PIN theo loi cu (ma bam trong
+    // users), chi khi cong chua bat va tai khoan chua chuyen. Bat cong la het.
+    function nhanPinKieuCu(uid) {
+      return !congPinBat() && !coBiMat(uid);
+    }
+
+    // Ma bam dung. Tai khoan chua chuyen thi con nam o users.pinHash (kieu cu).
+    function bamDung(uid) {
+      return coBiMat(uid)
+        ? get(/databases/$(database)/documents/pin_bi_mat/$(uid)).data.bam
+        : hoSoCua(uid).get('pinHash', null);
+    }
+
+    // Lan thu gan nhat cua uid la DUNG va moi trong 2 phut.
+    function khopPin(uid) {
+      let t = get(/databases/$(database)/documents/pin_thu/$(uid)).data;
+      return t.doan.size() == 64
+        && request.time < t.luc + duration.value(2, 'm')
+        && t.doan == bamDung(uid);
+    }
+
+    // Admin cap / xoa PIN cua NGUOI KHAC. PIN cua chu so huu goc khong ai cap ho.
+    function adminCapChoNguoiKhac(uid) {
+      return isOwner() && pinMo() && request.auth.uid != uid
+        && (isBootstrapOwner() || hoSoCua(uid).get('email', '') != ownerEmail());
+    }
+
+    // Duoc dat PIN moi cho CHINH MINH: vua dang nhap lai Google, chua co PIN
+    // bao gio, dang mang PIN tam (da mo phien), hoac vua nhap dung PIN cu.
+    function duocDatPin(uid) {
+      return isSignedIn() && request.auth.uid == uid && (
+        hasFreshGoogleAuth()
+        || (!coBiMat(uid)
+            && hoSoCua(uid).get('pinHash', null) == null
+            && hoSoCua(uid).get('pinLocked', false) != true)
+        || (hoSoCua(uid).get('pinMustChange', false) == true && phienPinMo())
+        || khopPin(uid)
+      );
+    }
+
+    // Lan ghi nay chi them / lam moi DUNG phien cua minh, gio la gio may chu.
+    function moPhienHopLe() {
+      let moi = request.resource.data.pinPhien;
+      let d = moi.diff(resource.data.get('pinPhien', {}));
+      return moi.size() <= 10
+        && d.addedKeys().union(d.changedKeys()).hasOnly([khoaPhien()])
+        && moi[khoaPhien()] == request.time;
+    }
+
     // Chu so huu GOC - xac dinh bang email trong ID token do Google cap, khong
     // the gia mao. Day la tai khoan khong bao gio bi khoa ra ngoai duoc.
     function isBootstrapOwner() {
@@ -195,6 +293,13 @@ service cloud.firestore {
       return hasProfile()
         ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'PENDING')
         : 'PENDING';
+    }
+
+    // Vai tro DA QUY DOI, tra MOT lan o `allow` roi truyen xuong cac ham ...R:
+    // chu so huu goc -> OWNER; OWNER ma email chua xac minh -> khong co quyen.
+    function vaiTroR() {
+      let r = role();
+      return isBootstrapOwner() ? 'OWNER' : (r == 'OWNER' && !emailVerified() ? 'PENDING' : r);
     }
 
     // -------------------------------------------------------------------------
@@ -331,30 +436,26 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     // Ham kiem tra kieu va gioi han kich thuoc du lieu (chong DoS / type juggling)
     // -------------------------------------------------------------------------
+    // Moi truong doc MOT lan vao `let` roi moi kiem: doc lai data[field] tung
+    // dieu kien ton gap doi phep tinh, ma moi lan ghi chi duoc 1.000 phep tinh.
     function reqStr(data, field, minLen, maxLen) {
-      return field in data &&
-        data[field] is string &&
-        data[field].size() >= minLen &&
-        data[field].size() <= maxLen;
+      let v = data.get(field, null);
+      return v is string && v.size() >= minLen && v.size() <= maxLen;
     }
 
     function optStr(data, field, maxLen) {
-      return !(field in data) ||
-        data[field] == null ||
-        (data[field] is string && data[field].size() <= maxLen);
+      let v = data.get(field, null);
+      return v == null || (v is string && v.size() <= maxLen);
     }
 
     function reqNum(data, field, minVal, maxVal) {
-      return field in data &&
-        data[field] is number &&
-        data[field] >= minVal &&
-        data[field] <= maxVal;
+      let v = data.get(field, null);
+      return v is number && v >= minVal && v <= maxVal;
     }
 
     function optNum(data, field, minVal, maxVal) {
-      return !(field in data) ||
-        data[field] == null ||
-        (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+      let v = data.get(field, null);
+      return v == null || (v is number && v >= minVal && v <= maxVal);
     }
 
     function optBool(data, field) {
@@ -370,7 +471,8 @@ service cloud.firestore {
       return [
         'uid', 'email', 'name', 'photoURL', 'role',
         'createdAt', 'updatedAt', 'approvedBy', 'pinHash', 'pinSalt',
-        'pinUpdatedAt', 'pinFailCount', 'pinLocked', 'pinMustChange'
+        'pinUpdatedAt', 'pinFailCount', 'pinLocked', 'pinMustChange',
+        'pinCo', 'pinPhien'
       ];
     }
 
@@ -394,15 +496,9 @@ service cloud.firestore {
         && optStr(data, 'createdAt', 64)
         && optStr(data, 'updatedAt', 64)
         && optStr(data, 'approvedBy', 254)
-        && optStr(data, 'pinHash', 512)
-        && optStr(data, 'pinSalt', 128)
-        && optStr(data, 'pinUpdatedAt', 64)
-        && optNum(data, 'pinFailCount', 0, 5)
-        && optBool(data, 'pinLocked')
-        && optBool(data, 'pinMustChange')
-        && (!('pinLocked' in data) || data.pinLocked == null || data.pinLocked == false)
-        && (!('pinMustChange' in data) || data.pinMustChange == null || data.pinMustChange == false)
-        && (!('pinFailCount' in data) || data.pinFailCount == null || data.pinFailCount == 0);
+        // Ho so moi khong mang gi cua PIN: dat PIN di duong rieng (duocDatPin).
+        && !data.keys().hasAny(['pinHash', 'pinSalt', 'pinUpdatedAt', 'pinFailCount',
+             'pinLocked', 'pinMustChange', 'pinCo', 'pinPhien']);
     }
 
     function isValidUserUpdate(data) {
@@ -419,7 +515,12 @@ service cloud.firestore {
         && optStr(data, 'createdAt', 64)
         && optStr(data, 'updatedAt', 64)
         && optStr(data, 'approvedBy', 254)
-        && optStr(data, 'pinHash', 512)
+        // Ma bam PIN khong con nam o day: chi giu nguyen (chua chuyen) hoac go.
+        && (data.get('pinHash', null) == null
+            || data.pinHash == resource.data.get('pinHash', null)
+            || (nhanPinKieuCu(data.uid) && optStr(data, 'pinHash', 512)))
+        && (!('pinPhien' in data) || data.pinPhien is map)
+        && optBool(data, 'pinCo')
         && optStr(data, 'pinSalt', 128)
         && optStr(data, 'pinUpdatedAt', 64)
         && optNum(data, 'pinFailCount', 0, 5)
@@ -456,11 +557,6 @@ service cloud.firestore {
         && sig.get('emailCty', '').size() <= 254;
     }
 
-    // Truong chuoi tuy chon: vang / null / chuoi <= max.
-    function chuoiTuyChon(data, f, max) {
-      return data.get(f, null) == null || (data[f] is string && data[f].size() <= max);
-    }
-
     function slipAllowedKeys() {
       return [
         'id', 'code', 'date', 'dateKey', 'seq', 'status',
@@ -479,21 +575,21 @@ service cloud.firestore {
       return data.status in ['draft', 'printed', 'cho_ql_xuong', 'cho_kho_tong', 'tra_lai', 'signed']
         && (!('id' in ch) || data.get('id', slipId) == slipId)
         && (!('code' in ch) || data.get('code', slipId) == slipId)
-        && (!('date' in ch) || chuoiTuyChon(data, 'date', 32))
-        && (!('dateKey' in ch) || chuoiTuyChon(data, 'dateKey', 32))
+        && (!('date' in ch) || optStr(data, 'date', 32))
+        && (!('dateKey' in ch) || optStr(data, 'dateKey', 32))
         && (!('seq' in ch) || data.get('seq', null) == null
           || (data.seq is number && data.seq >= 0 && data.seq <= 100000))
-        && (!('printedAt' in ch) || chuoiTuyChon(data, 'printedAt', 64))
-        && (!('signedAt' in ch) || chuoiTuyChon(data, 'signedAt', 64))
-        && (!('signedBy' in ch) || chuoiTuyChon(data, 'signedBy', 254))
-        && (!('note' in ch) || chuoiTuyChon(data, 'note', 2000))
-        && (!('createdAt' in ch) || chuoiTuyChon(data, 'createdAt', 64))
-        && (!('createdBy' in ch) || chuoiTuyChon(data, 'createdBy', 150))
-        && (!('updatedAt' in ch) || chuoiTuyChon(data, 'updatedAt', 64))
-        && (!('updatedBy' in ch) || chuoiTuyChon(data, 'updatedBy', 150))
-        && (!('rejectedBy' in ch) || chuoiTuyChon(data, 'rejectedBy', 254))
-        && (!('rejectedReason' in ch) || chuoiTuyChon(data, 'rejectedReason', 2000))
-        && (!('rejectedAt' in ch) || chuoiTuyChon(data, 'rejectedAt', 64))
+        && (!('printedAt' in ch) || optStr(data, 'printedAt', 64))
+        && (!('signedAt' in ch) || optStr(data, 'signedAt', 64))
+        && (!('signedBy' in ch) || optStr(data, 'signedBy', 254))
+        && (!('note' in ch) || optStr(data, 'note', 2000))
+        && (!('createdAt' in ch) || optStr(data, 'createdAt', 64))
+        && (!('createdBy' in ch) || optStr(data, 'createdBy', 150))
+        && (!('updatedAt' in ch) || optStr(data, 'updatedAt', 64))
+        && (!('updatedBy' in ch) || optStr(data, 'updatedBy', 150))
+        && (!('rejectedBy' in ch) || optStr(data, 'rejectedBy', 254))
+        && (!('rejectedReason' in ch) || optStr(data, 'rejectedReason', 2000))
+        && (!('rejectedAt' in ch) || optStr(data, 'rejectedAt', 64))
         && (!('creatorSig' in ch) || data.get('creatorSig', null) == null || chuKyMoiHopLe(data.creatorSig))
         && (!('managerSig' in ch) || data.get('managerSig', null) == null || chuKyMoiHopLe(data.managerSig))
         && (!('warehouseSig' in ch) || data.get('warehouseSig', null) == null || chuKyMoiHopLe(data.warehouseSig))
@@ -611,26 +707,27 @@ service cloud.firestore {
     // lai ho so nguoi dung moi lan. Ba bang dot nay (danh_gia_sx, kiem_ke_bon,
     // kiem_ke_keg) kiem nhieu dieu kien mot luc; tra vai tro chuc lan la vuot
     // nguong 1.000 phep tinh cua Firestore (do 20/11/2026).
+    // Cac ham ...R(r) nhan vai tro da tra san boi vaiTroR() - khong tra lai.
     function toanQuyenR(r) {
-      return isBootstrapOwner() || (isSignedIn() && emailVerified() && r == 'OWNER') || r == 'KE_TOAN';
+      return r == 'KE_TOAN' || r == 'OWNER';
     }
     function ghiNhapR(r) {
-      return toanQuyenR(r) || r in ['NHAP_KHO', 'QUAN_LY_XUONG', 'SAN_XUAT'];
+      return r in ['SAN_XUAT', 'NHAP_KHO', 'QUAN_LY_XUONG', 'KE_TOAN', 'OWNER'];
     }
     function ghiXuatR(r) {
-      return toanQuyenR(r) || r == 'XUAT_KHO';
+      return r in ['XUAT_KHO', 'KE_TOAN', 'OWNER'];
     }
     function duyetXuongR(r) {
-      return toanQuyenR(r) || r == 'QUAN_LY_XUONG';
+      return r in ['QUAN_LY_XUONG', 'KE_TOAN', 'OWNER'];
     }
     // Nhan vien xuong = nhan vien nhap kho (20/11/2026): ca SAN_XUAT va ma cu
     // NHAP_KHO deu ky nhan Rao 2. Nguoi trinh khong tu ky nhan phieu minh
     // (giao dien chan theo tai khoan).
     function duyetKhoTongR(r) {
-      return toanQuyenR(r) || r in ['NHAP_KHO', 'SAN_XUAT'];
+      return r in ['SAN_XUAT', 'NHAP_KHO', 'KE_TOAN', 'OWNER'];
     }
     function isOwnerR(r) {
-      return isBootstrapOwner() || (isSignedIn() && emailVerified() && r == 'OWNER');
+      return r == 'OWNER';
     }
 
     // PHIEU NHAP — vai tro `r` tra MOT lan o `allow`, truyen xuong (cung ly do
@@ -835,20 +932,20 @@ service cloud.firestore {
       return !ch.hasAny(['approvalStatus', 'approvedBy', 'approvedAt', 'rejectedReason'])
         || (
           (!('approvalStatus' in ch) || data.get('approvalStatus', null) in [null, 'pending', 'approved', 'returned'])
-          && (!('approvedBy' in ch) || chuoiTuyChon(data, 'approvedBy', 150))
-          && (!('approvedAt' in ch) || chuoiTuyChon(data, 'approvedAt', 64))
-          && (!('rejectedReason' in ch) || chuoiTuyChon(data, 'rejectedReason', 500))
+          && (!('approvedBy' in ch) || optStr(data, 'approvedBy', 150))
+          && (!('approvedAt' in ch) || optStr(data, 'approvedAt', 64))
+          && (!('rejectedReason' in ch) || optStr(data, 'rejectedReason', 500))
           && canUpdateApprovalFields(data, r)
         );
     }
     function sotChungDoiHopLe(data, ch) {
       return !('id' in ch)
-        && (!('createdBy' in ch) || chuoiTuyChon(data, 'createdBy', 150))
+        && (!('createdBy' in ch) || optStr(data, 'createdBy', 150))
         && (!('createdAt' in ch) || (data.get('createdAt', '') is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64))
-        && (!('updatedAt' in ch) || chuoiTuyChon(data, 'updatedAt', 64))
-        && (!('updatedBy' in ch) || chuoiTuyChon(data, 'updatedBy', 150))
-        && (!('uid' in ch) || chuoiTuyChon(data, 'uid', 128))
-        && (!('note' in ch) || chuoiTuyChon(data, 'note', 2000));
+        && (!('updatedAt' in ch) || optStr(data, 'updatedAt', 64))
+        && (!('updatedBy' in ch) || optStr(data, 'updatedBy', 150))
+        && (!('uid' in ch) || optStr(data, 'uid', 128))
+        && (!('note' in ch) || optStr(data, 'note', 2000));
     }
 
     function isValidKiemKeBonUpdate(data, r) {
@@ -861,9 +958,9 @@ service cloud.firestore {
         && (!('productId' in ch) || (data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 64))
         && (!('batchNumber' in ch) || (data.batchNumber is string && data.batchNumber.size() <= 128))
         && (!('liters' in ch) || (data.liters is number && data.liters >= 0 && data.liters <= 1000000))
-        && (!('statusLabel' in ch) || chuoiTuyChon(data, 'statusLabel', 200))
-        && (!('productName' in ch) || chuoiTuyChon(data, 'productName', 200))
-        && (!('tankName' in ch) || chuoiTuyChon(data, 'tankName', 150))
+        && (!('statusLabel' in ch) || optStr(data, 'statusLabel', 200))
+        && (!('productName' in ch) || optStr(data, 'productName', 200))
+        && (!('tankName' in ch) || optStr(data, 'tankName', 150))
         && duyetDoiHopLe(data, ch, r)
         && kyKiemKeKhiSua(data, ch, r);
     }
@@ -909,7 +1006,7 @@ service cloud.firestore {
       return ch.hasOnly(kiemKeKegAllowedKeys())
         && sotChungDoiHopLe(data, ch)
         && (!('date' in ch) || (data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}.*')))
-        && (!('shiftOrPeriod' in ch) || chuoiTuyChon(data, 'shiftOrPeriod', 100))
+        && (!('shiftOrPeriod' in ch) || optStr(data, 'shiftOrPeriod', 100))
         && (!('location' in ch) || data.location in ['XUONG', 'KHO_TONG'])
         && (!('items' in ch) || (data.items is list && data.items.size() >= 1 && data.items.size() <= 100))
         && (!('totalKegs' in ch) || (data.totalKegs is number && data.totalKegs >= 0 && data.totalKegs <= 1000000))
@@ -923,8 +1020,8 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     match /users/{uid} {
       // Tu doc ho so cua minh (de biet da duoc duyet chua); chu so huu doc tat ca.
-      allow get: if isSignedIn() && (request.auth.uid == uid || isOwner());
-      allow list: if isOwner();
+      allow get: if isSignedIn() && (request.auth.uid == uid || (isOwner() && pinMo()));
+      allow list: if isOwner() && pinMo();
 
       // Nguoi moi dang nhap tu tao duoc ho so, NHUNG chi o trang thai CHO DUYET
       // va phai dung email cua chinh minh. Khong the tu dat vai tro cao hon.
@@ -932,107 +1029,142 @@ service cloud.firestore {
         && request.auth.uid == uid
         && isValidUserCreate(request.resource.data, uid);
 
-      // Chu so huu: sua duoc moi thu (vai tro, dat lai PIN...); nhung neu chinh
-      // chu so huu dang bi khoa PIN (pinLocked == true) thi tu mo khoa hoac doi
-      // pinHash bat buoc phai co phien dang nhap Google moi trong vong 10 phut
-      // (chu so huu KHAC van dat lai duoc tu Cai dat).
-      // Nguoi dung thuong: CHI sua duoc cac truong PIN cua chinh minh theo 3
-      // nhanh hep va bat buoc giu nguyen role. Nho affectedKeys().hasOnly(...)
-      // nen khong the loi dung viec dat PIN de tu nang quyen len OWNER.
+      // Chu so huu: sua duoc ho so nguoi khac (vai tro, cap lai PIN...). PIN cua
+      // CHINH MINH thi chu so huu cung phai di duong nguoi dung thuong ben duoi.
       //
-      // Mot chu so huu KHONG ha duoc vai tro cua chu so huu GOC. Gio co nhieu
-      // hon mot chu so huu, thieu cau nay thi nguoi duoc cap quyen co the ha
-      // quyen nguoi da cap cho minh - va neu do la nguoi cuoi cung con quyen
-      // thi khong ai vao lai duoc nua. Chu so huu goc thi luon vao duoc, vi
-      // quyen cua ho tinh theo email chu khong theo tai lieu nay.
+      // Nguoi dung thuong: CHI sua duoc cac truong PIN cua chinh minh, va phai
+      // giu nguyen vai tro - khong the loi dung viec dat PIN de tu nang quyen.
       allow update: if isValidUserUpdate(request.resource.data) && (
         (
-          isOwner()
+          isOwner() && pinMo()
           && !(
             resource.data.get('email', '') == ownerEmail()
             && request.resource.data.get('role', '') != 'OWNER'
           )
-          && (
-            !(
-              request.auth.uid == uid
-              && resource.data.get('pinLocked', false) == true
-              && (
-                request.resource.data.get('pinLocked', false) != true
-                || request.resource.data.get('pinHash', null) != resource.data.get('pinHash', null)
-              )
-            )
-            || hasFreshGoogleAuth()
-          )
+          && (request.auth.uid != uid
+              || !request.resource.data.diff(resource.data).affectedKeys().hasAny(
+                   ['pinHash', 'pinSalt', 'pinUpdatedAt', 'pinFailCount', 'pinLocked',
+                    'pinMustChange', 'pinCo', 'pinPhien']))
         )
         || (
           isSignedIn()
           && request.auth.uid == uid
           && request.resource.data.role == resource.data.role
-          && (
-            // (a) Dat moi hoac dat lai PIN cua chinh minh
-            (
-              request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['pinHash', 'pinSalt', 'pinUpdatedAt', 'pinFailCount', 'pinLocked', 'pinMustChange'])
-              && reqStr(request.resource.data, 'pinHash', 1, 512)
-              && reqStr(request.resource.data, 'pinSalt', 1, 128)
-              && reqStr(request.resource.data, 'pinUpdatedAt', 1, 64)
-              && request.resource.data.get('pinFailCount', 0) == 0
-              && request.resource.data.get('pinLocked', false) == false
-              && request.resource.data.get('pinMustChange', false) == false
-              && (
-                (
-                  resource.data.get('pinHash', null) == null
-                  && resource.data.get('pinLocked', false) != true
-                )
-                || (
-                  resource.data.get('pinMustChange', false) == true
-                  && resource.data.get('pinLocked', false) != true
-                )
-                || hasFreshGoogleAuth()
-              )
-            )
-            // (b) Ghi nhan lan nhap sai PIN (tang tung +1 toi da 5, cham 5 tu khoa)
-            || (
-              request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['pinFailCount', 'pinLocked'])
-              && resource.data.get('pinLocked', false) != true
-              && 'pinFailCount' in request.resource.data
-              && request.resource.data.pinFailCount is int
-              && request.resource.data.pinFailCount == (
-                ('pinFailCount' in resource.data && resource.data.pinFailCount is int)
-                  ? resource.data.pinFailCount
-                  : 0
-              ) + 1
-              && request.resource.data.pinFailCount >= 1
-              && request.resource.data.pinFailCount <= 5
-              && (
-                (
-                  request.resource.data.pinFailCount >= 5
-                  && request.resource.data.get('pinLocked', false) == true
-                )
-                || (
-                  request.resource.data.pinFailCount < 5
-                  && request.resource.data.get('pinLocked', false) == false
-                )
-              )
-            )
-            // (c) Dat lai bo dem sai ve 0 khi nhap dung PIN (chi khi chua bi khoa)
-            || (
-              request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['pinFailCount', 'pinLocked'])
-              && resource.data.get('pinLocked', false) != true
-              && 'pinFailCount' in request.resource.data
-              && request.resource.data.pinFailCount is int
-              && request.resource.data.pinFailCount == 0
-              && request.resource.data.get('pinLocked', false) == false
-            )
-          )
+          && (suaPhienPin(uid) || thuPinSai() || datPinMoi(uid)
+              || (nhanPinKieuCu(uid) && pinKieuCu()))
         )
       );
 
+      // Loi cu (xem nhanPinKieuCu): dat ma bam ngay trong ho so, xoa so lan sai.
+      function pinKieuCu() {
+        let d = request.resource.data;
+        let doi = d.diff(resource.data).affectedKeys();
+        return d.get('pinFailCount', 0) == 0
+          && d.get('pinLocked', false) == false
+          && (
+            (doi.hasOnly(['pinFailCount', 'pinLocked'])
+              && resource.data.get('pinLocked', false) != true)
+            || (
+              doi.hasOnly(['pinHash', 'pinSalt', 'pinUpdatedAt', 'pinFailCount', 'pinLocked', 'pinMustChange'])
+              && reqStr(d, 'pinHash', 1, 512)
+              && reqStr(d, 'pinSalt', 1, 128)
+              && reqStr(d, 'pinUpdatedAt', 1, 64)
+              && d.get('pinMustChange', false) == false
+              && (
+                hasFreshGoogleAuth()
+                || (resource.data.get('pinLocked', false) != true
+                    && (resource.data.get('pinHash', null) == null
+                        || resource.data.get('pinMustChange', false) == true))
+              )
+            )
+          );
+      }
+
+      // (a) Dat PIN moi: bi mat ghi o pin_bi_mat cung giao dich, phien mo luon.
+      function datPinMoi(uid) {
+        let d = request.resource.data;
+        return d.diff(resource.data).affectedKeys().hasOnly(['pinHash', 'pinSalt', 'pinCo',
+              'pinUpdatedAt', 'pinFailCount', 'pinLocked', 'pinMustChange', 'pinPhien'])
+          && d.get('pinHash', null) == null
+          && reqStr(d, 'pinSalt', 1, 128)
+          && reqStr(d, 'pinUpdatedAt', 1, 64)
+          && d.pinCo == true
+          && d.pinFailCount == 0 && d.pinLocked == false && d.pinMustChange == false
+          && moPhienHopLe()
+          && duocDatPin(uid);
+      }
+
+      // (b) Gianh mot luot thu (di cung pin_thu): dung +1, cham 5 la khoa. So
+      // nay de HIEN tren man; so dem that la pin_thu.lan.
+      function thuPinSai() {
+        let d = request.resource.data;
+        return d.diff(resource.data).affectedKeys().hasOnly(['pinFailCount', 'pinLocked'])
+          && resource.data.get('pinLocked', false) != true
+          && d.pinFailCount is int
+          && d.pinFailCount == (resource.data.get('pinFailCount', 0) is int
+               ? resource.data.get('pinFailCount', 0) : 0) + 1
+          && d.pinFailCount <= 5
+          && d.get('pinLocked', false) == (d.pinFailCount >= 5);
+      }
+
+      // (c) Mo phien khi vua thu dung; (d) dong phien (dang xuat) - chi go bot.
+      function suaPhienPin(uid) {
+        let d = request.resource.data;
+        let doi = d.diff(resource.data).affectedKeys();
+        return (
+          'pinPhien' in doi
+          && doi.hasOnly(['pinPhien', 'pinFailCount', 'pinLocked'])
+          && d.get('pinFailCount', 0) == 0 && d.get('pinLocked', false) == false
+          && moPhienHopLe()
+          && khopPin(uid)
+        ) || (
+          doi.hasOnly(['pinPhien'])
+          && resource.data.get('pinPhien', {}).keys().hasAll(d.get('pinPhien', {}).keys())
+          && d.get('pinPhien', {}).diff(resource.data.get('pinPhien', {})).changedKeys().size() == 0
+        );
+      }
+
       // Cung ly do tren: khong xoa duoc ho so cua chu so huu goc.
-      allow delete: if isOwner()
+      allow delete: if isOwner() && pinMo()
         && resource.data.get('email', '') != ownerEmail();
+    }
+
+    // Bi mat PIN. Khong ai doc; ghi chi khi duoc dat PIN hoac admin cap cho NGUOI
+    // KHAC. Tai khoan kieu cu nhap dung PIN thi app dat lai bi mat o day luon.
+    match /pin_bi_mat/{uid} {
+      function biMatHopLe() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['bam', 'luc'])
+          && d.bam.matches('^[0-9a-f]{64}$')
+          && d.luc == request.time;
+      }
+      allow read: if false;
+      allow create, update: if biMatHopLe() && (duocDatPin(uid) || adminCapChoNguoiKhac(uid));
+      allow delete: if adminCapChoNguoiKhac(uid);
+    }
+
+    // Luot thu PIN. Khong ai doc (chua ma bam doan). Moi luot +1, toi da 5;
+    // ve 0 chi khi vua thu dung, duoc dat PIN moi, hoac admin mo khoa.
+    match /pin_thu/{uid} {
+      function thuHopLe() {
+        let d = request.resource.data;
+        return isSignedIn()
+          && d.keys().hasOnly(['lan', 'doan', 'luc'])
+          && d.luc == request.time;
+      }
+      function luotCuaMinh() {
+        return request.auth.uid == uid
+          && request.resource.data.doan.matches('^[0-9a-f]{64}$');
+      }
+      allow read: if false;
+      allow create: if thuHopLe() && luotCuaMinh() && request.resource.data.lan == 1;
+      allow update: if thuHopLe() && luotCuaMinh()
+        && request.resource.data.lan == resource.data.lan + 1
+        && request.resource.data.lan <= 5;
+      allow create, update: if thuHopLe()
+        && request.resource.data.lan == 0 && request.resource.data.doan == ''
+        && (khopPin(uid) || duocDatPin(uid) || adminCapChoNguoiKhac(uid));
+      allow delete: if adminCapChoNguoiKhac(uid);
     }
 
     // -------------------------------------------------------------------------
@@ -1055,20 +1187,20 @@ service cloud.firestore {
      * hai ben phai khop nhau, lech mot ben la DNC mo app len thay man hinh loi.
      */
     match /transactions/{transactionId} {
-      allow read: if xemKho()
-        || (laDNC() && laChieuXuat(resource.data.get('type', '')));
+      allow read: if pinMo() && (xemKho()
+        || (laDNC() && laChieuXuat(resource.data.get('type', ''))));
 
       // Ghi theo CHIEU cua chinh ban ghi do.
-      allow create: if khongCoAnhTrenDong() && (
+      allow create: if pinMo() && (khongCoAnhTrenDong() && (
         isToanQuyenKho()
         || (ghiNhapKho() && laChieuNhap(request.resource.data.get('type', '')))
         || (ghiXuatKho() && laChieuXuat(request.resource.data.get('type', '')))
-      );
+      ));
 
       // Sua thi xet CA HAI: loai cu va loai moi. Chi xet loai moi thi nguoi
       // nhap kho doi mot phieu xuat thanh phieu nhap la sua duoc no; chi xet
       // loai cu thi doi phieu nhap thanh phieu xuat.
-      allow update: if khongCoAnhTrenDong() && (
+      allow update: if pinMo() && (khongCoAnhTrenDong() && (
         isToanQuyenKho()
         || (
           ghiNhapKho()
@@ -1080,7 +1212,7 @@ service cloud.firestore {
           && laChieuXuat(resource.data.get('type', ''))
           && laChieuXuat(request.resource.data.get('type', ''))
         )
-      );
+      ));
 
       // XOA: CHI ADMIN (21/10/2026, Khoa quyet). Truoc day nguoi xuat kho xoa
       // duoc don dang di duong. Nay xoa du lieu la xoa luon anh tren Cloudinary,
@@ -1092,7 +1224,7 @@ service cloud.firestore {
       // chua vao ton, xoa khong mat ton kho. Phieu da ky ('signed'): chi admin.
       // KE TOAN (18/12/2026, Khoa chot): xoa duoc dong XUAT DANG DI DUONG
       // (chua giao xong, chua vao cong no). Dong da giao van chi admin.
-      allow delete: if isOwner()
+      allow delete: if pinMo() && (isOwner()
         || (
           isAccountant()
           && resource.data.get('status', '') == 'in_transit'
@@ -1102,7 +1234,7 @@ service cloud.firestore {
           && resource.data.get('type', '') == 'IN'
           && resource.data.get('slipCode', '') != ''
           && !phieuDaKy(resource.data.slipCode)
-        );
+        ));
     }
 
     // Doanh thu: MOI NGUOI XEM, CHI KE TOAN THAO TAC.
@@ -1114,10 +1246,10 @@ service cloud.firestore {
     // Xem: ai da duoc duyet. Sua/xoa: ke toan.
     match /revenue/{recordId} {
       // Doanh thu khong phai viec cua DNC.
-      allow read: if xemKho();
-      allow create, update: if isAccountant();
+      allow read: if pinMo() && xemKho();
+      allow create, update: if pinMo() && isAccountant();
       // Xoa: chi admin, nhu moi bang khac.
-      allow delete: if isOwner();
+      allow delete: if pinMo() && isOwner();
     }
 
     // Lenh xuat hoa don len SAP: ai da duoc duyet cung xem duoc tien do, nhung
@@ -1131,8 +1263,8 @@ service cloud.firestore {
     // chuyen trang thai sang 'cancelled', van con thay ai huy va vi sao.
     match /sap_jobs/{jobId} {
       // Lenh xuat hoa don la viec noi bo cua ke toan, DNC khong doc.
-      allow read: if xemKho();
-      allow create, update: if isAccountant();
+      allow read: if pinMo() && xemKho();
+      allow create, update: if pinMo() && isAccountant();
       allow delete: if false;
     }
 
@@ -1146,9 +1278,9 @@ service cloud.firestore {
     match /diem_ban/{key} {
       // DNC doc duoc: bang nay dich ten diem ban ra don vi, khong co no thi don
       // xuat hien ra khong biet cua ai.
-      allow read: if isViewer();
+      allow read: if pinMo() && isViewer();
       // Gan diem ban -> doi tac la viec cua nguoi xuat kho.
-      allow create, update: if ghiXuatKho();
+      allow create, update: if pinMo() && ghiXuatKho();
       allow delete: if false;
     }
 
@@ -1179,24 +1311,24 @@ service cloud.firestore {
      * Sua: admin; ho so MySun thi chi duoc doi cac truong gan tai khoan.
      */
     match /nhan_su/{ma} {
-      allow read: if isOwner()
-        || (isApproved() && resource.data.get('coTaiKhoan', false) == true);
-      allow create: if isOwner()
+      allow read: if pinMo() && (isOwner()
+        || (isApproved() && resource.data.get('coTaiKhoan', false) == true));
+      allow create: if pinMo() && (isOwner()
         && request.resource.data.get('nguon', '') == 'app'
         && request.resource.data.get('ho_ten', '') is string
-        && request.resource.data.get('ho_ten', '').size() > 0;
-      allow update: if isOwner() && (
+        && request.resource.data.get('ho_ten', '').size() > 0);
+      allow update: if pinMo() && (isOwner() && (
         (resource.data.get('nguon', '') == 'app' && request.resource.data.get('nguon', '') == 'app')
         || request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['uid', 'emailTaiKhoan', 'coTaiKhoan', 'ganLuc', 'ganBoi'])
-      );
-      allow delete: if isOwner() && resource.data.get('nguon', '') == 'app';
+      ));
+      allow delete: if pinMo() && isOwner() && resource.data.get('nguon', '') == 'app';
     }
 
     match /hoa_don/{key} {
-      allow read: if isApproved();
-      allow create, update: if isAccountant();
-      allow delete: if isOwner();
+      allow read: if pinMo() && isApproved();
+      allow create, update: if pinMo() && isAccountant();
+      allow delete: if pinMo() && isOwner();
     }
 
     /*
@@ -1215,9 +1347,9 @@ service cloud.firestore {
      *   Cloudinary do may chu xoa sau cua requireOwner (api/anh/xoa.ts).
      */
     match /anh_chung_tu/{id} {
-      allow read: if xemKho()
-        || (laDNC() && resource.data.get('loai', '') == 'XUAT');
-      allow create: if isSignedIn()
+      allow read: if pinMo() && (xemKho()
+        || (laDNC() && resource.data.get('loai', '') == 'XUAT'));
+      allow create: if pinMo() && (isSignedIn()
         && request.resource.data.get('uid', '') == request.auth.uid
         // Chi kho anh cua app (zjtjeyqd — khop KHO_ANH o src/anh/duongDan.ts
         // va vercel.json). Kho Cloudinary la khong nhan.
@@ -1227,14 +1359,14 @@ service cloud.firestore {
         && (
           (request.resource.data.get('loai', '') == 'NHAP' && ghiNhapKho())
           || (request.resource.data.get('loai', '') == 'XUAT' && ghiXuatKho())
-        );
-      allow update, delete: if isOwner();
+        ));
+      allow update, delete: if pinMo() && isOwner();
     }
 
     // So anh doi truoc (anh_minh_chung): da chuyen het sang anh_chung_tu, giu
     // lai lam ban doi chieu. Chi admin doc, khong ai ghi.
     match /anh_minh_chung/{id} {
-      allow read: if isOwner();
+      allow read: if pinMo() && isOwner();
       allow write: if false;
     }
 
@@ -1258,42 +1390,42 @@ service cloud.firestore {
         && request.resource.data.thongDiep is string && request.resource.data.thongDiep.size() <= 600
         && request.resource.data.get('chiTiet', '').size() <= 1500
         && request.resource.data.get('daXuLy', false) == false;
-      allow read, delete: if isOwner();
-      allow update: if isOwner()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['daXuLy']);
+      allow read, delete: if pinMo() && isOwner();
+      allow update: if pinMo() && (isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['daXuLy']));
     }
     match /su_co/{id} {
-      allow read, write: if isOwner();
+      allow read, write: if pinMo() && isOwner();
     }
     match /so_tay/{id} {
-      allow read, write: if isOwner();
+      allow read, write: if pinMo() && isOwner();
     }
     // Dai thong bao cho bo phan: moi nguoi da duyet doc, admin ghi.
     match /thong_bao_app/{id} {
-      allow read: if isApproved();
-      allow write: if isOwner();
+      allow read: if pinMo() && isApproved();
+      allow write: if pinMo() && isOwner();
     }
 
     match /do_luong/{ngay} {
-      allow read: if isApproved();
-      allow create, update: if isApproved()
-        && request.resource.data.keys().hasOnly(['doc', 'ghi', 'xoa', 'capNhat', 'nguoi']);
-      allow delete: if isOwner();
+      allow read: if pinMo() && isApproved();
+      allow create, update: if pinMo() && (isApproved()
+        && request.resource.data.keys().hasOnly(['doc', 'ghi', 'xoa', 'capNhat', 'nguoi']));
+      allow delete: if pinMo() && isOwner();
     }
 
     match /partners/{partnerId} {
-      allow read: if isViewer();
+      allow read: if pinMo() && isViewer();
       // Them va sua don vi nhan hang la viec cua nguoi xuat kho.
       // RIENG diem ban BNC (AD0103-*) va ma kho dieu chuyen (plant / slog /
       // vietDC): chi admin + ke toan — gan sai ma kho la chuyen bia vao kho
       // quan khac.
-      allow create: if isAccountant() ||
+      allow create: if pinMo() && (isAccountant() ||
         (ghiXuatKho() && !partnerId.matches('AD0103-.*') &&
-         !request.resource.data.keys().hasAny(['plant', 'slog', 'vietDC']));
-      allow update: if isAccountant() ||
+         !request.resource.data.keys().hasAny(['plant', 'slog', 'vietDC'])));
+      allow update: if pinMo() && (isAccountant() ||
         (ghiXuatKho() &&
-         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['plant', 'slog', 'vietDC']));
-      allow delete: if isOwner();
+         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['plant', 'slog', 'vietDC'])));
+      allow delete: if pinMo() && isOwner();
     }
 
     // Phieu nhap kho — LUONG PAPERLESS 2 BUOC RAO (Xưởng -> QL Xưởng -> Kho Tổng).
@@ -1313,14 +1445,14 @@ service cloud.firestore {
     //   4. Phieu da ky (`signed`): CHI OWNER moi ha trang thai duoc.
     match /slips/{slipId} {
       // Phieu nhap la chuyen cua kho va xuong, DNC khong doc.
-      allow read: if xemKho();
+      allow read: if pinMo() && xemKho();
 
-      allow create: if quyenTaoPhieu(role(), slipId);
-      allow update: if quyenSuaPhieu(role(), slipId);
+      allow create: if pinMo() && quyenTaoPhieu(vaiTroR(), slipId);
+      allow update: if pinMo() && quyenSuaPhieu(vaiTroR(), slipId);
 
       // Phieu chua ky: nguoi ghi nhap kho xoa duoc (xem luat transactions).
-      allow delete: if isOwner()
-        || (ghiNhapKho() && resource.data.get('status', '') != 'signed');
+      allow delete: if pinMo() && (isOwner()
+        || (ghiNhapKho() && resource.data.get('status', '') != 'signed'));
     }
 
     // -------------------------------------------------------------------------
@@ -1328,41 +1460,41 @@ service cloud.firestore {
     // NV San Xuat va Dashboard doi chieu).
     // -------------------------------------------------------------------------
     match /ke_hoach_sx/{planId} {
-      allow read: if xemKho();
-      allow create: if duyetXuong() && isValidKeHoachSXCreate(request.resource.data);
-      allow update: if duyetXuong() && isValidKeHoachSXUpdate(request.resource.data);
-      allow delete: if duyetXuong();
+      allow read: if pinMo() && xemKho();
+      allow create: if pinMo() && duyetXuong() && isValidKeHoachSXCreate(request.resource.data);
+      allow update: if pinMo() && duyetXuong() && isValidKeHoachSXUpdate(request.resource.data);
+      allow delete: if pinMo() && duyetXuong();
     }
 
     // -------------------------------------------------------------------------
     // Danh gia san luong san xuat theo ca / ngay tai Xuong.
     // -------------------------------------------------------------------------
     match /danh_gia_sx/{evalId} {
-      allow read: if xemKho();
-      allow create: if coQuyenRaoXuong(role(), 'tao-dg');
-      allow update: if coQuyenRaoXuong(role(), 'sua-dg');
-      allow delete: if isOwner() || duyetXuong();
+      allow read: if pinMo() && xemKho();
+      allow create: if pinMo() && coQuyenRaoXuong(vaiTroR(), 'tao-dg');
+      allow update: if pinMo() && coQuyenRaoXuong(vaiTroR(), 'sua-dg');
+      allow delete: if pinMo() && (isOwner() || duyetXuong());
     }
 
     // -------------------------------------------------------------------------
     // Kiem ke thang bon len men (FST) va bon thanh pham (BBT).
     // -------------------------------------------------------------------------
     match /kiem_ke_bon/{invId} {
-      allow read: if xemKho();
-      allow create: if coQuyenRaoXuong(role(), 'tao-bon');
-      allow update: if coQuyenRaoXuong(role(), 'sua-bon');
-      allow delete: if isOwner() || duyetXuong();
+      allow read: if pinMo() && xemKho();
+      allow create: if pinMo() && coQuyenRaoXuong(vaiTroR(), 'tao-bon');
+      allow update: if pinMo() && coQuyenRaoXuong(vaiTroR(), 'sua-bon');
+      allow delete: if pinMo() && (isOwner() || duyetXuong());
     }
 
     // -------------------------------------------------------------------------
     // Kiem ke keg & lit tai Xuong (XUONG) va Kho Tong (KHO_TONG).
     // -------------------------------------------------------------------------
     match /kiem_ke_keg/{invId} {
-      allow read: if xemKho();
-      allow create: if coQuyenRaoXuong(role(), 'tao-keg');
-      allow update: if coQuyenRaoXuong(role(), 'sua-keg');
-      allow delete: if isOwner()
-        || (resource.data.get('location', '') == 'XUONG' && duyetXuong());
+      allow read: if pinMo() && xemKho();
+      allow create: if pinMo() && coQuyenRaoXuong(vaiTroR(), 'tao-keg');
+      allow update: if pinMo() && coQuyenRaoXuong(vaiTroR(), 'sua-keg');
+      allow delete: if pinMo() && (isOwner()
+        || (resource.data.get('location', '') == 'XUONG' && duyetXuong()));
     }
 
     /*
@@ -1384,26 +1516,32 @@ service cloud.firestore {
      * cung phai lam duoc. DNC khong doc - so phieu la chuyen noi bo cua kho.
      */
     match /so_phieu/{soPhieu} {
-      allow read: if xemKho();
+      allow read: if pinMo() && xemKho();
       // createdByUid (tu 23/12/2026): neu gui thi PHAI la uid cua chinh nguoi
       // ghi. Chua bat buoc co — tab dang mo ban JS cu van cap so duoc; phieu
       // thieu truong nay chi admin / ke toan huy duoc (khong mo them quyen).
-      allow create: if (ghiNhapKho() || ghiXuatKho())
-        && request.resource.data.get('createdByUid', request.auth.uid) == request.auth.uid;
+      allow create: if pinMo() && ((ghiNhapKho() || ghiXuatKho())
+        && request.resource.data.get('createdByUid', request.auth.uid) == request.auth.uid
+        // Phieu HUY (nhan theo CA loai LAN duoi so -HUY) chi sinh ra tu dung
+        // phieu goc cua no, boi nguoi huy duoc phieu goc do - khong thi ai cung
+        // chiem truoc so -HUY de chan viec huy cua nguoi khac.
+        && (
+          isAccountant()
+          || (request.resource.data.get('loai', '') in ['NHAP', 'XUAT']
+              && !soPhieu.matches('.*-HUY'))
+          || (request.resource.data.get('loai', '') in ['HUY_NHAP', 'HUY_XUAT']
+              && soPhieu == request.resource.data.huyCho + '-HUY'
+              && get(/databases/$(database)/documents/so_phieu/$(request.resource.data.huyCho))
+                   .data.get('createdByUid', '') == request.auth.uid)
+        ));
       // Chi duoc danh dau da huy. Moi truong khac phai giu nguyen.
       // HUY: admin + ke toan huy moi phieu; nguoi khac chi huy phieu CHINH MINH
       // lap (so theo uid, khong theo ten hien thi createdBy).
-      allow update: if (ghiNhapKho() || ghiXuatKho())
+      allow update: if pinMo() && ((ghiNhapKho() || ghiXuatKho())
         && (isAccountant()
             || resource.data.get('createdByUid', '') == request.auth.uid)
-        && request.resource.data.get('createdByUid', '') == resource.data.get('createdByUid', '')
-        && request.resource.data.soPhieu == resource.data.soPhieu
-        && request.resource.data.loai == resource.data.loai
-        && request.resource.data.documentDate == resource.data.documentDate
-        && request.resource.data.enteredOn == resource.data.enteredOn
-        && request.resource.data.nguon == resource.data.nguon
-        && request.resource.data.soLuong == resource.data.soLuong
-        && request.resource.data.trangThai == 'da_huy';
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trangThai', 'huyBoi'])
+        && request.resource.data.trangThai == 'da_huy');
 
       /*
        * XOA - CHI CHU SO HUU.
@@ -1414,7 +1552,7 @@ service cloud.firestore {
        *   1. DOI SO PHIEU NHAP KIEU CU sang dung ma phieu in ra giay.
        *   2. DON SACH HE THONG.
        */
-      allow delete: if isOwner();
+      allow delete: if pinMo() && isOwner();
     }
 
     /*
@@ -1427,8 +1565,8 @@ service cloud.firestore {
     // nhap), khong ai sua / xoa duoc — ke ca admin. Ai xem duoc chung tu kho
     // thi doc duoc mau de hien chu ky tren phieu.
     match /chu_ky_mau/{id} {
-      allow read: if xemKho() || (isSignedIn() && resource.data.uid == request.auth.uid);
-      allow create: if isSignedIn()
+      allow read: if pinMo() && (xemKho() || (isSignedIn() && resource.data.uid == request.auth.uid));
+      allow create: if pinMo() && (isSignedIn()
         && emailVerified()
         && id.matches(request.auth.uid + '_[0-9]{14}')
         && request.resource.data.keys().hasOnly(['uid', 'email', 'ten', 'net', 'rong', 'cao', 'bam', 'taoLuc'])
@@ -1440,15 +1578,15 @@ service cloud.firestore {
         && reqNum(request.resource.data, 'cao', 1, 4000)
         && request.resource.data.bam is string
         && request.resource.data.bam.matches('^[0-9a-f]{64}$')
-        && reqStr(request.resource.data, 'taoLuc', 1, 64);
+        && reqStr(request.resource.data, 'taoLuc', 1, 64));
       allow update, delete: if false;
     }
 
     // SO KEG: ton dau so huu / tai DVTV, mua them, hong mat — de can doi keg
     // rong (src/lib/soKeg.ts). Ghi: admin, ke toan. Xoa: chi admin. Khong sua.
     match /so_keg/{id} {
-      allow read: if xemKho();
-      allow create: if isToanQuyenKho()
+      allow read: if pinMo() && xemKho();
+      allow create: if pinMo() && (isToanQuyenKho()
         && request.resource.data.keys().hasOnly(['id', 'ngay', 'loai', 'soKeg', 'maDoiTac', 'tenDoiTac', 'ghiChu', 'createdBy', 'createdAt', 'uid'])
         && request.resource.data.get('id', '') == id
         && request.resource.data.ngay is string
@@ -1462,15 +1600,15 @@ service cloud.firestore {
         && optStr(request.resource.data, 'ghiChu', 500)
         && reqStr(request.resource.data, 'createdBy', 0, 150)
         && reqStr(request.resource.data, 'createdAt', 1, 64)
-        && request.resource.data.get('uid', '') == request.auth.uid;
+        && request.resource.data.get('uid', '') == request.auth.uid);
       allow update: if false;
-      allow delete: if isOwner();
+      allow delete: if pinMo() && isOwner();
     }
 
     match /bo_dem/{khoa} {
-      allow read: if xemKho();
-      allow create, update: if ghiNhapKho() || ghiXuatKho();
-      allow delete: if isOwner();
+      allow read: if pinMo() && xemKho();
+      allow create, update: if pinMo() && (ghiNhapKho() || ghiXuatKho());
+      allow delete: if pinMo() && isOwner();
     }
 
     // Tu choi mac dinh moi duong dan khong duoc khai bao o tren.

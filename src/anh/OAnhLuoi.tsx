@@ -3,15 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ImageOff } from "lucide-react";
 import {
   chuanHoaUrlAnh,
   duongThangBiChan,
-  ghiNhanThangBiChan,
   laQuaTrungChuyen,
   quaTrungChuyen,
+  theoDoiThangBiChan,
   thuTuNguonAnh,
+  xacMinhThangBiChan,
 } from "./duongDan";
 import { traLuot, xinLuot } from "./hangDoi";
 import { nhomCuaMa } from "./soat";
@@ -24,8 +25,9 @@ import { nhomCuaMa } from "./soat";
  *      Cloudinary trước, hỏng mới lùi sang trung chuyển `/api/anh/xem/…` — máy
  *      không bị chặn thì 0 lượt gọi Vercel. Đường thẳng không lên trong
  *      `HET_GIO_THANG` (tường lửa thả gói, không báo lỗi) cũng coi là hỏng.
- *      Thẳng hỏng mà qua app tải được → `ghiNhanThangBiChan()`: từ đó cả phiên
- *      đi trung chuyển trước (máy văn phòng). Giữa hai lần thử nghỉ 320ms.
+ *      Thẳng hỏng mà qua app tải được → `xacMinhThangBiChan()`: đúng là bị chặn
+ *      thì cả phiên đi trung chuyển trước, kể cả các ô đang chờ dở (máy văn
+ *      phòng). Giữa hai lần thử nghỉ 320ms.
  *   3. Ảnh không thuộc kho app (`blob:`, kho khác) chỉ có một đường.
  *   4. Thua hẳn mới hỏi HEAD 1 nhịp để báo rõ lý do: mất tệp 404, hết hạn mức
  *      Cloudinary (403/420), quá tải tạm (429), hay lỗi mạng — kèm nút Thử lại.
@@ -67,8 +69,9 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
   const urlNorm = useMemo(() => chuanHoaUrlAnh(url), [url]);
   const quaApp = useMemo(() => quaTrungChuyen(urlNorm), [urlNorm]);
   const [lan, setLan] = useState(0);
-  // Đọc "đã thấy chặn" lúc dựng danh sách: ô mở sau khi phiên đã thấy chặn
-  // đi trung chuyển trước. Bấm Thử lại (`lan` đổi) thì dựng lại.
+  const biChan = useSyncExternalStore(theoDoiThangBiChan, duongThangBiChan);
+  // Dựng danh sách theo "đã thấy chặn" LÚC BẮT ĐẦU lượt thử; ô đang chờ dở được
+  // bắt đầu lại ở effect bên dưới. Bấm Thử lại (`lan` đổi) thì dựng lại.
   const dsNguon = useMemo(
     () => thuTuNguonAnh(urlNorm, rong, duongThangBiChan()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,6 +86,8 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
 
   // Lượt thử này đã có đường THẲNG nào hỏng chưa (để ghi nhận máy bị chặn).
   const thangDaHong = useRef(false);
+  /** Ảnh đã lên hình — không khởi động lại nữa. */
+  const daLen = useRef(false);
   const giu = useRef(false);
   const dongHoQueueRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -126,14 +131,24 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
   const thuLai = () => {
     setLyDoLoi("");
     thangDaHong.current = false;
+    daLen.current = false;
     setBuoc(urlNorm ? 0 : HONG);
     setLan((n) => n + 1);
   };
+
+  // Tấm khác vừa phát hiện máy bị chặn: ô còn đang chờ đường thẳng thì chuyển
+  // sang trung chuyển ngay, khỏi ngồi chờ hết giờ từng ô.
+  useEffect(() => {
+    if (!biChan || daLen.current || buoc === HONG) return;
+    if (dsNguon[buoc] && !laQuaTrungChuyen(dsNguon[buoc]) && quaApp !== urlNorm) thuLai();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [biChan]);
 
   // Khi đường dẫn ảnh thay đổi thì đặt lại trạng thái thử từ đầu.
   useEffect(() => {
     setNguon("");
     thangDaHong.current = false;
+    daLen.current = false;
     setBuoc(urlNorm ? 0 : HONG);
     setLyDoLoi(urlNorm ? "" : "Thiếu đường dẫn ảnh");
   }, [urlNorm, rong]);
@@ -263,10 +278,11 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
       alt={alt}
       decoding="async"
       onLoad={() => {
+        daLen.current = true;
         huyHetGioThang();
         tra();
-        // Cùng một tấm: thẳng hỏng, qua app lên → máy này bị chặn Cloudinary.
-        if (thangDaHong.current && laQuaTrungChuyen(nguon)) ghiNhanThangBiChan();
+        // Cùng một tấm: thẳng hỏng, qua app lên → hỏi xem máy này có bị chặn.
+        if (thangDaHong.current && laQuaTrungChuyen(nguon)) void xacMinhThangBiChan(urlNorm);
       }}
       onError={() => sangDuongKe(buoc)}
       className={className}

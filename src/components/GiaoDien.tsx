@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, ExternalLink, Search, X } from "lucide-react";
 import OAnhLuoi from "../anh/OAnhLuoi";
-import { quaTrungChuyen } from "../anh/duongDan";
+import LienKetAnhGoc from "../anh/LienKetAnhGoc";
 import { cn, docSoGo, formatNumber } from "../lib/utils";
 
 /* ------------------------------ Nút ------------------------------ */
@@ -319,9 +319,9 @@ export function XemAnh({
         <p className="flex-1 min-w-0 truncate text-sm font-semibold">
           {tieuDe} <span className="opacity-70">ảnh {i + 1}/{anh.length}</span>
         </p>
-        <a href={quaTrungChuyen(a.url)} target="_blank" rel="noreferrer" className={nutTron} aria-label="Mở ảnh gốc ở thẻ mới">
+        <LienKetAnhGoc url={a.url} className={nutTron} aria-label="Mở ảnh gốc ở thẻ mới">
           <ExternalLink className="w-5 h-5" />
-        </a>
+        </LienKetAnhGoc>
         <button type="button" onClick={onDong} className={nutTron} aria-label="Đóng ảnh">
           <X className="w-5 h-5" />
         </button>

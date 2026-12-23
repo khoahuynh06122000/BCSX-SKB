@@ -27,7 +27,7 @@ import type {
 import type { AnhChungTu } from "../anh/moHinh";
 import ChonAnh, { taoTepCho, type TepCho } from "../anh/ChonAnh";
 import OAnhLuoi from "../anh/OAnhLuoi";
-import { quaTrungChuyen } from "../anh/duongDan";
+import LienKetAnhGoc from "../anh/LienKetAnhGoc";
 import KiemKeKegLitSection from "./KiemKeKegLitSection";
 import {
   DANH_SACH_BON_BIA,
@@ -1182,14 +1182,12 @@ export default function XuongSanXuatPanel({
                   className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm card-lift flex gap-4 items-center"
                 >
                   {anh[0] ? (
-                    <a
-                      href={quaTrungChuyen(anh[0].url)}
-                      target="_blank"
-                      rel="noreferrer"
+                    <LienKetAnhGoc
+                      url={anh[0].url}
                       className="w-28 h-24 rounded-xl overflow-hidden bg-slate-100 border border-slate-300 shrink-0"
                     >
                       <OAnhLuoi url={anh[0].url} alt={kk.tankId} rong={400} className="w-full h-full object-cover" />
-                    </a>
+                    </LienKetAnhGoc>
                   ) : null}
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-1">

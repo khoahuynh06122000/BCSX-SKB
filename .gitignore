@@ -18,4 +18,4 @@ sap-mau/
 
 # Nhat ky bot canh bao tren may admin
 agent/nhat_ky_canh_bao.txt
-agent/__pycache__/
+__pycache__/

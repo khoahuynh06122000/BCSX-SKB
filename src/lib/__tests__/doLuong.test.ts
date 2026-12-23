@@ -19,6 +19,8 @@ import {
   ngayHanMuc,
   phutDaQua,
   soDocCuaSnapshot,
+  tenBang,
+  xepBang,
   xepNguoi,
 } from "../doLuong";
 
@@ -114,6 +116,13 @@ eq(
   ["b", "a", "c"],
 );
 eq("truong thieu thanh 0", xepNguoi({ c: {} })[0].so, { doc: 0, ghi: 0, xoa: 0 });
+
+/* ---- Lượt đọc tách theo bảng ---- */
+eq("bang: ca bang", tenBang({ path: "transactions" }), "transactions");
+eq("bang: mot tai lieu", tenBang({ path: "users/abc" }), "users");
+eq("bang: truy van", tenBang({ _query: { path: { canonicalString: () => "nhan_su" } } }), "nhan_su");
+eq("bang: khong ro", tenBang(undefined), "khac");
+eq("bang: xep nhieu truoc", xepBang({ a: 1, c: 5, b: 5 }).map((x) => x.bang), ["b", "c", "a"]);
 
 console.log(`\n${pass} DUNG / ${fail} SAI`);
 process.exit(fail > 0 ? 1 : 0);

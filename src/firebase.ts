@@ -3,12 +3,14 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
-  reauthenticateWithPopup,
   signOut,
   onAuthStateChanged,
 } from 'firebase/auth';
 import {
+  clearIndexedDbPersistence,
   initializeFirestore,
+  terminate,
+  waitForPendingWrites,
   persistentLocalCache,
   persistentMultipleTabManager,
   collection,
@@ -17,6 +19,7 @@ import {
   deleteField,
   arrayUnion,
   increment,
+  serverTimestamp,
   query,
   where,
   orderBy,
@@ -72,6 +75,28 @@ export const db = initializeFirestore(app, {
   experimentalForceLongPolling: true,
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 }, firestoreDatabaseId);
+
+/** Mọi lệnh ghi đã lên máy chủ chưa (chờ tối đa 3 giây). Gọi TRƯỚC khi đăng xuất. */
+export function daGhiHet(): Promise<boolean> {
+  return Promise.race([
+    waitForPendingWrites(db).then(() => true, () => false),
+    new Promise<boolean>((r) => setTimeout(() => r(false), 3000)),
+  ]);
+}
+
+/**
+ * Xoá bộ đệm dữ liệu trên máy lúc đăng xuất — để lại thì người dùng máy sau đọc
+ * được mà không cần PIN. Gọi xong PHẢI tải lại trang: `db` đã tắt. Thẻ khác còn
+ * mở app thì trình duyệt không cho xoá, bỏ qua.
+ */
+export async function xoaBoDemMay(): Promise<void> {
+  try {
+    await terminate(db);
+    await clearIndexedDbPersistence(db);
+  } catch (e) {
+    console.warn('Chua xoa duoc bo dem tren may:', e);
+  }
+}
 
 export const firebaseProjectId = firebaseConfig.projectId as string;
 
@@ -169,6 +194,8 @@ export {
   deleteDoc,
   deleteField,
   arrayUnion,
+  increment,
+  serverTimestamp,
   query,
   where,
   onSnapshot,
@@ -176,7 +203,6 @@ export {
   runTransaction,
   writeBatch,
   signInWithPopup,
-  reauthenticateWithPopup,
   signOut,
   onAuthStateChanged,
 };

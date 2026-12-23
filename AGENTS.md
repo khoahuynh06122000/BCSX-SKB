@@ -31,8 +31,8 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
 1. **Sự cố ảnh chứng từ "LỖI MẠNG / BỊ CHẶN" trên máy văn phòng Sun World (Kế toán)**:
    - Dữ liệu Firestore vẫn tải đủ 100% nhưng ảnh không hiện. Nút `SOÁT ẢNH` trả về Mã 0 (*Không hỏi tới máy chủ được*).
    - Anh Khoa xác nhận (19/11/2026): máy kế toán và máy admin **cùng một mạng**, admin thấy ảnh còn user khác thì không. Luồng tải ảnh trong code **không phân biệt vai trò** (luật Firestore cho mọi vai trò đã duyệt trừ DNC đọc đủ `anh_chung_tu`; tệp ảnh tải bằng cùng một URL). Nên nghi chặn ở chính máy đó (diệt virus lọc web, chính sách trình duyệt, proxy trên máy) hoặc admin còn cache.
-   - ĐÃ LÀM (19/11/2026): ảnh hiển thị đi qua `/api/anh/xem/...` (luật `rewrites` trong `vercel.json`, `server.ts` khi chạy máy). Hàm `quaTrungChuyen` ở `src/anh/duongDan.ts`. Chỗ nào hiện/mở/tải ảnh mới đều phải bọc `quaTrungChuyen(url)`. Ô ảnh: thu nhỏ qua app → gốc qua app → gốc thẳng Cloudinary (dự phòng).
-   - `SOÁT ẢNH` có dòng **Kiểm luồng**: cùng một tấm hỏi thẳng Cloudinary và qua app, nói đường nào bị chặn trên máy đang dùng.
+   - ĐANG CHẠY (23/12/2026, thay cách làm 19/11): ảnh đi **thẳng Cloudinary trước**, hỏng mới qua trung chuyển `/api/anh/xem/...` (`rewrites` trong `vercel.json`, `server.ts` khi chạy máy). Đường thẳng hỏng mà trung chuyển được thì app hỏi Cloudinary một câu HEAD: không ai trả lời = máy bị chặn, cả phiên đi trung chuyển trước (`xacMinhThangBiChan` ở `src/anh/duongDan.ts`). Mạng chậm không bị coi là chặn.
+   - Chỗ hiện ảnh mới dùng `OAnhLuoi`; liên kết mở ảnh gốc dùng `LienKetAnhGoc`. Không tự ghép đường dẫn. Nút `SOÁT ẢNH` đã bỏ từ 21/11.
    - Chiều TẢI LÊN vẫn đi thẳng `api.cloudinary.com` — nếu máy văn phòng báo lỗi lúc lưu ảnh thì làm thêm trung chuyển cho chiều này.
 2. **Tải lại trang là app khoá, đòi PIN** — trợ lý không nhập PIN thay người dùng; muốn kiểm bản mới trên Vercel thì đọc tệp JS đã build (có mã build `xxxxxxx`).
 
@@ -230,3 +230,14 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
   - Chữ nhỏ nhất 13px, bỏ chữ in hoa; chế độ tối đảo sáng bậc màu 600–900 (`index.css`) để chữ đỏ / xanh / cam đọc được. **Bề mặt luôn tối phải dùng `text-[#fff]`**, không dùng `text-white` (bị đảo ở chế độ tối).
   - Hiệu ứng vào màn đổi `both` → `backwards`: `both` giữ `transform` làm khung `fixed` bám sai chỗ (bài học 27/11).
   - Kiểm bằng dữ liệu giả trên máy (đủ 15 màn, 375px và 1440px, sáng / tối; bấm thật trả lại phiếu và lưu phiếu xuất). CHƯA bấm trên app thật (khoá PIN); chưa thử bước ký bằng PIN và chụp ảnh. Biểu mẫu BM-SKB-01 trên điện thoại vẫn phải lướt ngang (giữ khổ A4 để in).
+- **Tối ưu backend** (phiên khác, `29f6a1c` · `e599117` · `058d574`): luật hủy số phiếu theo người lập, ảnh đi thẳng Cloudinary, đo lượt đọc theo từng bảng, bảng hóa đơn / xưởng chỉ vai trò cần mới nghe.
+- **Soát lại backend + PIN do máy chủ kiểm** (anh Khoa: "sửa đi và xong thì check lại 1 lần nữa để không có hở sườn, chỗ mã PIN lấy bài học từ Cost-master"):
+  - **PIN**: mã băm rời khỏi `users/{uid}` sang `pin_bi_mat/{uid}` (không ai đọc được, kể cả admin). Thử PIN = giành lượt ở `pin_thu` (tối đa 5, đếm TRƯỚC khi biết đúng sai) rồi mở phiên `users.pinPhien[auth_time]`, máy chủ chỉ nhận khi mã đúng. Phiên 12 giờ, app tự khoá màn trước 5 phút. Ký và đổi PIN cũng đi đường này. Code: `src/lib/pinMayChu.ts`, `src/lib/phienPin.ts`. Tài khoản cũ tự chuyển ở lần nhập đúng PIN đầu tiên.
+  - Tải lại trang, tự khoá, đăng xuất đều đóng phiên PIN trên máy chủ (thẻ khác còn mở app thì giữ). Phiên bị đóng từ nơi khác thì máy đó tự khoá màn. Đăng xuất xoá luôn bộ đệm IndexedDB, trừ khi còn lệnh ghi chưa lên máy chủ.
+  - **Còn hở, chờ anh Khoa quyết**: (1) "Quên PIN" chỉ cần đăng nhập lại Google — máy đang lưu sẵn Google thì ai cũng đặt lại được PIN; (2) tải lại trang mà không đăng xuất thì bộ đệm dữ liệu vẫn nằm trong máy (giữ để không tốn lượt đọc Firebase).
+  - `/api/anh/xoa` đòi lần đăng nhập đã nhập PIN. Admin đổi PIN của chính mình ở Hồ sơ cá nhân (phải nhập PIN cũ), không tự cấp lại ở danh sách tài khoản.
+  - **CỔNG PIN CHO DỮ LIỆU ĐANG TẮT**: `congPinBat()` trong `firestore.rules` trả `false`. Bật thành `true` (rồi đẩy luật) SAU KHI thấy có `pinPhien` thật trên máy chủ, tức bản app mới đã mở được phiên. Bật trước là mọi người bị từ chối dữ liệu. Trong lúc cổng tắt, luật còn nhận lối đặt PIN kiểu cũ cho tài khoản chưa chuyển (`nhanPinKieuCu`); bật cổng là lối này tự hết. Trước khi bật: soát lại vai trò các tài khoản và xem còn ai mang `pinHash` cũ.
+  - Luật: phiếu lập biên bản / trình phiếu đủ trường từng vượt trần 1.000 phép tính — các hàm kiểm nay đọc mỗi trường một lần, vai trò quy đổi một lần (`vaiTroR`). Phiếu `-HUY` chỉ người hủy được số gốc mới lập; lúc hủy chỉ đổi được `trangThai`, `huyBoi`.
+  - Ảnh: bỏ `Cache-Control` một năm ở `/api/anh/xem` (lỗi 404 cũng bị nhớ một năm); liên kết mở ảnh không còn tốn lượt Vercel.
+  - Xoá phiếu nhập do người khác lập bị chặn TRƯỚC khi xoá hàng. Đổi vai trò, mất quyền, khoá PIN, đăng xuất đều dọn sạch dữ liệu trên trang.
+  - **Bộ thử luật nằm trong repo**: `agent/thu_luat/pin.py`, `agent/thu_luat/nghiep_vu.py` — chạy trước mọi lần đổi `firestore.rules`.

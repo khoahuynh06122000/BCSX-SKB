@@ -20,7 +20,16 @@ import {
   type AnhChungTu,
 } from "../moHinh";
 import { HAN_VUA_TAI_MS, lyDoGiuTepVuaTai } from "../mayChu";
-import { anhThuNho, chuanHoaUrlAnh, GOC_TRUNG_CHUYEN, quaTrungChuyen } from "../duongDan";
+import {
+  GOC_TRUNG_CHUYEN,
+  anhThuNho,
+  chuanHoaUrlAnh,
+  duongThangBiChan,
+  quaTrungChuyen,
+  theoDoiThangBiChan,
+  thuTuNguonAnh,
+  xacMinhThangBiChan,
+} from "../duongDan";
 import { tenCaBo, tenGoc, taoZip } from "../taiVe";
 import { nhanDinh, nhanDinhLuong, nhomCuaMa, tomTatSoat } from "../soat";
 import { anhCuaHoaDon, boTepNhieuHoaDon, tenAnhTrongBo, tenGocHoaDon } from "../anhHoaDon";
@@ -250,6 +259,40 @@ eq("ma 0 khong hoi duoc", nhomCuaMa(0), "khong-hoi-duoc");
   eq("tra luot chuyen thang cho nguoi cho", trangThaiHangDoi(), { dangChay: SUC_CHUA, dangCho: 1 });
   eq("so da duoc chay", duoc, SUC_CHUA + 1);
   datLaiHangDoi();
+}
+
+/* ---- Thứ tự đường tải và nhận biết máy bị chặn (23/12/2026) ---- */
+{
+  const goc = `https://res.cloudinary.com/zjtjeyqd/image/upload/v1/a.jpg`;
+  const nho = anhThuNho(goc, 400);
+  eq("chua chan: thang truoc, qua app sau", thuTuNguonAnh(goc, 400, false), [
+    nho, quaTrungChuyen(nho), goc, quaTrungChuyen(goc),
+  ]);
+  eq("bi chan: qua app truoc", thuTuNguonAnh(goc, 400, true), [
+    quaTrungChuyen(nho), quaTrungChuyen(goc), nho, goc,
+  ]);
+  eq("anh goc: hai duong", thuTuNguonAnh(goc, 0, false), [goc, quaTrungChuyen(goc)]);
+  eq("kho khac chi mot duong", thuTuNguonAnh("blob:x", 400, false), ["blob:x"]);
+  eq("khong co url", thuTuNguonAnh("", 400), []);
+
+  const fetchThat = globalThis.fetch;
+  let hoi = 0;
+  let bao = 0;
+  const go = theoDoiThangBiChan(() => bao++);
+  globalThis.fetch = (async () => (hoi++, new Response(null, { status: 404 }))) as typeof fetch;
+  await Promise.all([xacMinhThangBiChan(goc), xacMinhThangBiChan(goc)]);
+  eq("may chu tra loi (ke ca 404) = khong bi chan", [duongThangBiChan(), hoi, bao], [false, 1, 0]);
+  globalThis.fetch = (async () => {
+    hoi++;
+    throw new TypeError("Failed to fetch");
+  }) as typeof fetch;
+  await xacMinhThangBiChan(goc);
+  eq("khong ai tra loi = bi chan, bao cho o anh", [duongThangBiChan(), hoi, bao], [true, 2, 1]);
+  await xacMinhThangBiChan(goc);
+  eq("da biet bi chan thi khong hoi nua", hoi, 2);
+  eq("tu do di trung chuyen truoc", thuTuNguonAnh(goc)[0], quaTrungChuyen(goc));
+  go();
+  globalThis.fetch = fetchThat;
 }
 
 console.log(`\n${pass} DUNG / ${fail} SAI`);

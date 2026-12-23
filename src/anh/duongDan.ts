@@ -71,31 +71,52 @@ export function laQuaTrungChuyen(url: string): boolean {
  * thông Vercel; gói miễn phí từng bị khoá (402, 29/11). Nay máy nào tải thẳng
  * được thì không chạm Vercel. Máy bị tường lửa chặn `res.cloudinary.com`
  * (máy kế toán văn phòng) hỏng tấm đầu ở đường thẳng, lùi sang trung chuyển —
- * và từ lúc trung chuyển chạy được mà đường thẳng không, cả phiên đó đi trung
- * chuyển trước luôn, không bắt mỗi tấm thử thẳng rồi chờ hỏng.
+ * lúc đó hỏi thẳng Cloudinary một câu ngắn (`xacMinhThangBiChan`): không ai trả
+ * lời thì cả phiên đi trung chuyển trước, không bắt mỗi tấm thử thẳng rồi chờ.
+ * Mạng CHẬM thì câu hỏi ngắn vẫn được trả lời, nên không bị coi là chặn.
  *
  * Chỉ nhớ trong bộ nhớ trang (tải lại trang là thử thẳng lại): máy xách tay đổi
  * mạng văn phòng ↔ 4G thì tự đúng lại.
  */
 let thangBiChan = false;
+const nguoiTheoDoi = new Set<() => void>();
 
 /** Phiên này đã thấy đường thẳng Cloudinary bị chặn chưa. */
 export function duongThangBiChan(): boolean {
   return thangBiChan;
 }
 
-/**
- * Ghi nhận: đường thẳng hỏng nhưng trung chuyển tải được → máy này bị chặn.
- * Chỉ gọi khi CẢ HAI điều kiện đúng với cùng một tấm, để một tấm mất tệp (404
- * ở cả hai đường) không đẩy cả phiên sang trung chuyển.
- */
-export function ghiNhanThangBiChan(): void {
-  thangBiChan = true;
+/** Báo cho các ô ảnh đang mở biết khi vừa phát hiện bị chặn. Trả hàm gỡ. */
+export function theoDoiThangBiChan(bao: () => void): () => void {
+  nguoiTheoDoi.add(bao);
+  return () => nguoiTheoDoi.delete(bao);
 }
 
-/** Cho test: đưa về trạng thái đầu phiên. */
-export function datLaiDuongTai(): void {
-  thangBiChan = false;
+const HET_GIO_HOI_THANG = 8000;
+let dangHoi: Promise<void> | null = null;
+
+/**
+ * Đường thẳng vừa hỏng mà trung chuyển tải được → hỏi thẳng Cloudinary bằng
+ * HEAD (không tải thân ảnh). Có câu trả lời, kể cả 404 → máy không bị chặn, chỉ
+ * là mạng chậm hoặc tấm đó lỗi. Không ai trả lời → bị chặn. Nhiều tấm cùng hỏng
+ * thì chỉ hỏi một lần.
+ */
+export function xacMinhThangBiChan(url: string): Promise<void> {
+  if (thangBiChan) return Promise.resolve();
+  dangHoi ??= (async () => {
+    const ngat = new AbortController();
+    const hen = setTimeout(() => ngat.abort(), HET_GIO_HOI_THANG);
+    try {
+      await fetch(chuanHoaUrlAnh(url), { method: "HEAD", cache: "no-store", signal: ngat.signal });
+    } catch {
+      thangBiChan = true;
+      nguoiTheoDoi.forEach((bao) => bao());
+    } finally {
+      clearTimeout(hen);
+      dangHoi = null;
+    }
+  })();
+  return dangHoi;
 }
 
 /**

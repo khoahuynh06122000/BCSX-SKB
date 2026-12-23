@@ -1,28 +1,20 @@
 import { type CSSProperties, type FormEvent, useState } from "react";
 import { Check, KeyRound, Lock } from "lucide-react";
 import type { UserProfile } from "../types";
-import {
-  generatePinSalt,
-  hashPin,
-  isValidPinFormat,
-  isWeakPin,
-  verifyPin,
-} from "../lib/pin";
+import { isValidPinFormat, isWeakPin } from "../lib/pin";
+import { daCoPin } from "../lib/pinMayChu";
 
 interface Props {
   profile: UserProfile;
-  onSaveNewPin: (
-    pinHash: string,
-    pinSalt: string,
-    pinUpdatedAt: string,
-  ) => Promise<void>;
+  /** Trả về câu lỗi, hoặc null khi đã đổi xong. */
+  onDoiPin: (pinCu: string, pinMoi: string) => Promise<string | null>;
 }
 
 /**
  * Thẻ đổi mã PIN cá nhân nằm trong modal "Thông tin tài khoản":
  * cho phép mọi tài khoản đang đăng nhập tự đổi PIN 6 số chủ động bất kỳ lúc nào.
  */
-export default function DoiPinCaNhanCard({ profile, onSaveNewPin }: Props) {
+export default function DoiPinCaNhanCard({ profile, onDoiPin }: Props) {
   const [open, setOpen] = useState(false);
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
@@ -44,21 +36,9 @@ export default function DoiPinCaNhanCard({ profile, onSaveNewPin }: Props) {
     setError("");
     setSavedOk(false);
 
-    if (profile.pinHash) {
-      if (!isValidPinFormat(currentPin)) {
-        setError("Nhập đúng 6 chữ số mã PIN hiện tại.");
-        return;
-      }
-      const match = await verifyPin(
-        currentPin,
-        profile.uid,
-        profile.pinHash,
-        profile.pinSalt,
-      );
-      if (!match) {
-        setError("Mã PIN hiện tại chưa đúng.");
-        return;
-      }
+    if (!isValidPinFormat(currentPin)) {
+      setError("Nhập đúng 6 chữ số mã PIN hiện tại.");
+      return;
     }
 
     if (!isValidPinFormat(newPin)) {
@@ -76,9 +56,11 @@ export default function DoiPinCaNhanCard({ profile, onSaveNewPin }: Props) {
 
     setBusy(true);
     try {
-      const salt = generatePinSalt();
-      const hash = await hashPin(newPin, profile.uid, salt);
-      await onSaveNewPin(hash, salt, new Date().toISOString());
+      const loi = await onDoiPin(currentPin, newPin);
+      if (loi) {
+        setError(loi);
+        return;
+      }
       resetFields();
       setOpen(false);
       setSavedOk(true);
@@ -105,8 +87,8 @@ export default function DoiPinCaNhanCard({ profile, onSaveNewPin }: Props) {
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   Đã cập nhật mã PIN mới thành công
                 </span>
-              ) : profile.pinHash ? (
-                "Đang bật bảo vệ 310k PBKDF2 — hỏi lại mỗi lần mở/F5"
+              ) : daCoPin(profile) ? (
+                "Đang bật — hỏi lại mỗi lần mở app hoặc tải lại trang"
               ) : (
                 "Chưa cài mã PIN"
               )}
@@ -122,13 +104,13 @@ export default function DoiPinCaNhanCard({ profile, onSaveNewPin }: Props) {
           className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-amber-200 hover:border-amber-400 text-[13px] font-black text-amber-800 transition-colors"
         >
           <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-          {open ? "Đóng" : profile.pinHash ? "Đổi mã PIN" : "Đặt mã PIN"}
+          {open ? "Đóng" : daCoPin(profile) ? "Đổi mã PIN" : "Đặt mã PIN"}
         </button>
       </div>
 
       {open && (
         <form onSubmit={handleSubmit} className="space-y-2.5 pt-2 border-t border-amber-200/70">
-          {profile.pinHash && (
+          {daCoPin(profile) && (
             <div>
               <label
                 htmlFor="self-pin-old"

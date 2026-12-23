@@ -14,7 +14,7 @@ import type { AnhChungTu } from "../anh/moHinh";
 import ChonAnh, { taoTepCho, type TepCho } from "../anh/ChonAnh";
 import { useHoiLyDo } from "./GiaoDien";
 import OAnhLuoi from "../anh/OAnhLuoi";
-import { quaTrungChuyen } from "../anh/duongDan";
+import LienKetAnhGoc from "../anh/LienKetAnhGoc";
 import {
   banChotThangKiemKe,
   KIEM_KE_CHOT_THANG,
@@ -875,11 +875,9 @@ export default function KiemKeKegLitSection({
                   {anh.length > 0 && (
                     <div className="flex flex-wrap gap-2.5 pt-1">
                       {anh.map((a, idx) => (
-                        <a
+                        <LienKetAnhGoc
                           key={a.id}
-                          href={quaTrungChuyen(a.url)}
-                          target="_blank"
-                          rel="noreferrer"
+                          url={a.url}
                           className="group relative w-32 h-24 rounded-xl overflow-hidden border border-slate-300 bg-slate-950 shrink-0"
                           title={`Mở ảnh hiện trường ${idx + 1} (tải lúc ${formatStampView(a.taiLuc)})`}
                         >
@@ -893,7 +891,7 @@ export default function KiemKeKegLitSection({
                             <CheckCircle2 className="w-2.5 h-2.5" />
                             #{idx + 1}
                           </span>
-                        </a>
+                        </LienKetAnhGoc>
                       ))}
                     </div>
                   )}

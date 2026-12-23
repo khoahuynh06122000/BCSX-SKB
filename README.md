@@ -99,6 +99,9 @@ thêm ảnh; sửa, xoá chỉ admin. Xoá chứng từ thì xoá luôn ảnh c�
 - **Dải cảnh báo nguồn dữ liệu** (mọi người dùng thấy): hết hạn mức Firebase,
   mất mạng, lệnh lưu treo chưa lên máy chủ, lưu hỏng, Cloudinary từ chối ảnh.
   Hết chuyện thì tự tắt. Xem [`src/lib/sucKhoe.ts`](src/lib/sucKhoe.ts).
+- **Mã PIN do máy chủ kiểm**: mã băm nằm ở `pin_bi_mat` (không ai đọc được),
+  sai 5 lần là khoá, đúng thì mở phiên 12 giờ. Xem [`src/lib/pinMayChu.ts`](src/lib/pinMayChu.ts)
+  và phần PIN trong `firestore.rules`. Đổi luật thì chạy `agent/thu_luat/` trước khi đẩy.
 - **Lượt gọi Firebase · đo thật** (Cài đặt, admin): đếm lượt đọc / ghi / xoá
   như Firestore tính, theo ngày hạn mức (giờ Mỹ — đặt lại 14h–15h giờ Việt Nam).
   Cao thì có dải cảnh báo. Xem [`src/lib/doLuong.ts`](src/lib/doLuong.ts).
@@ -107,8 +110,8 @@ thêm ảnh; sửa, xoá chỉ admin. Xoá chứng từ thì xoá luôn ảnh c�
 - **Sự cố ảnh báo "LỖI MẠNG / BỊ CHẶN" (Máy Kế toán / Văn phòng)**:
   - *Hiện tượng*: Danh sách 15/15 chứng từ vẫn tải đủ từ Firestore, nhưng toàn bộ khung ảnh hiện "Lỗi mạng / bị chặn" kèm nút Thử lại.
   - *Nguyên nhân cốt lõi*: Mạng nội bộ văn phòng Sun World / Ba Na Hills (Fortinet, Palo Alto) có chính sách chặn các domain lưu trữ media đám mây bên thứ ba (`res.cloudinary.com`). Tài khoản Admin dùng 4G hoặc máy đã cache ảnh từ trước nên thấy bình thường.
-  - *Cách kiểm tra*: Bấm nút **`SOÁT ẢNH`** góc trên — nếu ra Mã 0 (*Không hỏi tới máy chủ được*), hoặc mở link ảnh Cloudinary trên tab mới bị chặn kết nối ➔ 100% do tường lửa mạng công ty.
-  - *Đã xử lý (19/11/2026)*: mọi ảnh trong app tải qua **đường trung chuyển** `/api/anh/xem/<đường sau /image/upload/>` trên chính domain app. Trên Vercel do luật `rewrites` trong [`vercel.json`](vercel.json) làm, chạy tại máy do `server.ts` làm. Ô ảnh thử trung chuyển trước, hỏng mới thử thẳng Cloudinary. Nút `SOÁT ẢNH` cũng soát qua trung chuyển. Xem [`src/anh/duongDan.ts`](src/anh/duongDan.ts) (`quaTrungChuyen`).
+  - *Cách kiểm tra*: mở thẳng một link ảnh `res.cloudinary.com` trên thẻ mới của máy đó — không lên là mạng hoặc máy chặn.
+  - *Đã xử lý*: ảnh đi **thẳng Cloudinary trước** (không tốn lượt Vercel); máy nào bị chặn thì app tự nhận ra và chuyển cả phiên sang **đường trung chuyển** `/api/anh/xem/…` trên domain app (luật `rewrites` trong [`vercel.json`](vercel.json), chạy tại máy do `server.ts`). Ô ảnh dùng [`OAnhLuoi`](src/anh/OAnhLuoi.tsx), liên kết mở ảnh dùng [`LienKetAnhGoc`](src/anh/LienKetAnhGoc.tsx); thứ tự đường ở [`src/anh/duongDan.ts`](src/anh/duongDan.ts).
   - *Lưu ý*: tên kho `zjtjeyqd` viết cứng ở `vercel.json` và `KHO_ANH` — đổi kho Cloudinary thì sửa cả hai (`moHinh.test.ts` canh). Tải ảnh LÊN vẫn đi thẳng `api.cloudinary.com`; nếu mạng văn phòng chặn cả chiều tải lên thì phải làm thêm.
 
 ---

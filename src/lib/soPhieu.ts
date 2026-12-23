@@ -296,6 +296,18 @@ export function thuTuKeTiep(ds: GhiSoPhieu[], kyDem: string): number {
   return max + 1;
 }
 
+/**
+ * Ai hủy được số phiếu này — khớp luật `so_phieu` trong firestore.rules: kế toán,
+ * admin, hoặc chính người lập. Phiếu cũ không ghi người lập thì chỉ kế toán / admin.
+ */
+export function duocHuySoPhieu(
+  g: { createdByUid?: string },
+  uid: string | undefined,
+  vaiTro: string,
+): boolean {
+  return vaiTro === "OWNER" || vaiTro === "KE_TOAN" || (!!uid && g.createdByUid === uid);
+}
+
 /** Vì sao phiếu này chưa hủy được. Chuỗi rỗng = hủy được. */
 export function canTroHuy(g: GhiSoPhieu | undefined | null): string {
   if (!g) return "Không tìm thấy phiếu này trong sổ.";

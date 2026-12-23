@@ -21,6 +21,8 @@
  * — chấp nhận được với thao tác xoá ảnh vốn hiếm.
  */
 
+import { authTimeCuaToken, phienPinMoTuRest } from "../src/lib/phienPin.js";
+
 interface VerifiedUser {
   uid: string;
   email: string;
@@ -121,29 +123,25 @@ export function gocFirestore(): string {
 const EMAIL_CHU_SO_HUU = "khoa.huynh.06.12.2000@gmail.com";
 
 /**
- * Đọc vai trò của người gọi trong `users/{uid}`, BẰNG CHÍNH TOKEN CỦA HỌ.
+ * Vai trò của người gọi trong `users/{uid}` — đọc BẰNG CHÍNH TOKEN CỦA HỌ, và
+ * chỉ khi lần đăng nhập này ĐÃ NHẬP ĐÚNG MÃ PIN (12 giờ, như `pinMo()` trong
+ * firestore.rules). Chưa mở PIN, đọc hỏng, thiếu gì cũng trả rỗng = không có
+ * quyền: không suy ra quyền từ một lần mạng hỏng.
  *
- * Gọi Firestore REST với token của người dùng thì luật Firestore áp nguyên
- * cho lượt đọc này — máy chủ không cần khoá tài khoản dịch vụ, và không thể
- * đọc được thứ người gọi không được đọc. Hỏng gì cũng trả rỗng: không suy ra
- * quyền từ một lần mạng hỏng.
+ * Gọi Firestore REST với token của người dùng thì luật Firestore áp nguyên cho
+ * lượt đọc này — máy chủ không cần khoá tài khoản dịch vụ.
  */
-async function docVaiTro(uid: string, idToken: string): Promise<string> {
-  const project =
-    process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID;
-  const db =
-    process.env.VITE_FIREBASE_DATABASE_ID ||
-    process.env.FIREBASE_DATABASE_ID ||
-    "(default)";
-  if (!project || !uid) return "";
+async function docVaiTroDaMoPin(user: VerifiedUser, idToken: string): Promise<string> {
+  if (!user.uid) return "";
   try {
-    const r = await fetch(
-      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(project)}` +
-        `/databases/${encodeURIComponent(db)}/documents/users/${encodeURIComponent(uid)}`,
-      { headers: { Authorization: `Bearer ${idToken}` } },
-    );
+    const r = await fetch(`${gocFirestore()}/users/${encodeURIComponent(user.uid)}`, {
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
     if (!r.ok) return "";
     const d: any = await r.json().catch(() => null);
+    if (!phienPinMoTuRest(d?.fields, authTimeCuaToken(idToken), Date.now())) return "";
+    // Chủ sở hữu gốc nhận diện bằng email (hồ sơ có thể ghi PENDING).
+    if (user.email.toLowerCase() === EMAIL_CHU_SO_HUU) return "OWNER";
     return String(d?.fields?.role?.stringValue || "");
   } catch {
     return "";
@@ -157,8 +155,7 @@ async function docVaiTro(uid: string, idToken: string): Promise<string> {
  * duyệt, không được gọi.
  */
 export async function laNguoiDaDuyet(user: VerifiedUser, token: string): Promise<boolean> {
-  if (user.email.toLowerCase() === EMAIL_CHU_SO_HUU) return true;
-  const vt = await docVaiTro(user.uid, token);
+  const vt = await docVaiTroDaMoPin(user, token);
   return !!vt && vt !== "PENDING";
 }
 
@@ -169,40 +166,18 @@ export async function laNguoiDaDuyet(user: VerifiedUser, token: string): Promise
  * Admin = chủ sở hữu gốc (theo email trong token Google cấp, không giả được),
  * HOẶC người mang vai trò OWNER trong `users/{uid}` — đúng y như `isOwner()`
  * trong firestore.rules. Hai bên phải khớp: luật chặn xoá sổ ảnh, cửa này
- * chặn xoá tệp; lệch một bên là mở một nửa cánh cửa.
- *
+ * chặn xoá tệp; lệch một bên là mở một nửa cánh cửa. Cũng như luật, cửa này đòi
+ * lần đăng nhập đã nhập đúng mã PIN.
  */
 export async function requireOwner(
   req: any,
   res: any,
 ): Promise<VerifiedUser | null> {
-  const token = readBearer(req);
-  if (!token) {
-    res.status(401).json({ error: "Thiếu thông tin đăng nhập. Hãy đăng nhập lại rồi thử lại." });
+  const xm = await xacMinhDangNhap(req, res);
+  if (!xm) return null;
+  if ((await docVaiTroDaMoPin(xm.user, xm.token)) !== "OWNER") {
+    res.status(403).json({ error: "Chỉ admin (chủ sở hữu) đã nhập mã PIN mới được làm việc này." });
     return null;
   }
-  let user: VerifiedUser | null;
-  try {
-    user = await verifyIdToken(token);
-  } catch (e: any) {
-    console.error("Lỗi xác minh token:", e?.message || e);
-    res.status(500).json({ error: "Máy chủ chưa cấu hình đủ để xác minh." });
-    return null;
-  }
-  if (!user) {
-    res.status(401).json({ error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." });
-    return null;
-  }
-  if (!user.emailVerified) {
-    res.status(403).json({ error: "Email chưa được xác minh." });
-    return null;
-  }
-
-  const laChuGoc = user.email.toLowerCase() === EMAIL_CHU_SO_HUU;
-  const laOwner = laChuGoc || (await docVaiTro(user.uid, token)) === "OWNER";
-  if (!laOwner) {
-    res.status(403).json({ error: "Chỉ admin (chủ sở hữu) mới được làm việc này." });
-    return null;
-  }
-  return user;
+  return xm.user;
 }

@@ -20,7 +20,14 @@ app.post("/api/anh/xoa", (req, res) => xoaAnhHandler(req, res));
 // thi hoi Cloudinary thay trinh duyet. Chi kho cua app (KHO_ANH).
 app.get(/^\/api\/anh\/xem\/(.+)$/, async (req, res) => {
   const duong = req.path.slice(GOC_TRUNG_CHUYEN.length);
-  if (!duong || duong.includes("..")) return res.status(400).end();
+  // Bỏ mã hoá trước khi xét: `%2e%2e` cũng là "..", lách ra kho Cloudinary khác.
+  let ro = duong;
+  try {
+    ro = decodeURIComponent(duong);
+  } catch {
+    return res.status(400).end();
+  }
+  if (!duong || /\.\.|%2e|%2f|\\/i.test(ro)) return res.status(400).end();
   try {
     const r = await fetch(`https://res.cloudinary.com/${KHO_ANH}/image/upload/${duong}`, {
       method: req.method === "HEAD" ? "HEAD" : "GET",

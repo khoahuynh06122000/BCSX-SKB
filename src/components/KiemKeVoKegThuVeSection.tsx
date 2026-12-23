@@ -18,7 +18,7 @@ import type {
 import type { AnhChungTu } from "../anh/moHinh";
 import ChonAnh, { taoTepCho, type TepCho } from "../anh/ChonAnh";
 import OAnhLuoi from "../anh/OAnhLuoi";
-import { quaTrungChuyen } from "../anh/duongDan";
+import LienKetAnhGoc from "../anh/LienKetAnhGoc";
 import {
   KEG_THU_VE_PREFIX,
   MA_KHO_TONG_THU_VE,
@@ -672,11 +672,9 @@ export default function KiemKeVoKegThuVeSection({
                   {anh.length > 0 && (
                     <div className="flex flex-wrap gap-2.5 pt-1">
                       {anh.map((a, idx) => (
-                        <a
+                        <LienKetAnhGoc
                           key={a.id}
-                          href={quaTrungChuyen(a.url)}
-                          target="_blank"
-                          rel="noreferrer"
+                          url={a.url}
                           className="group relative w-32 h-24 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0"
                         >
                           <OAnhLuoi
@@ -689,7 +687,7 @@ export default function KiemKeVoKegThuVeSection({
                             <CheckCircle2 className="w-2.5 h-2.5" />
                             #{idx + 1}
                           </span>
-                        </a>
+                        </LienKetAnhGoc>
                       ))}
                     </div>
                   )}

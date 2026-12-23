@@ -23,7 +23,7 @@ import type {
 import type { AnhChungTu } from "../anh/moHinh";
 import type { TepCho } from "../anh/ChonAnh";
 import OAnhLuoi from "../anh/OAnhLuoi";
-import { quaTrungChuyen } from "../anh/duongDan";
+import LienKetAnhGoc from "../anh/LienKetAnhGoc";
 import KiemKeKegLitSection from "./KiemKeKegLitSection";
 import {
   DANH_SACH_BON_BIA,
@@ -916,14 +916,12 @@ export default function QuanLyXuongPanel({
                   >
                     <div className="flex gap-4 items-center">
                       {anh[0] && (
-                        <a
-                          href={quaTrungChuyen(anh[0].url)}
-                          target="_blank"
-                          rel="noreferrer"
+                        <LienKetAnhGoc
+                          url={anh[0].url}
                           className="w-32 h-24 rounded-xl overflow-hidden bg-slate-100 border border-slate-300 shrink-0"
                         >
                           <OAnhLuoi url={anh[0].url} alt={kk.tankId} rong={400} className="w-full h-full object-cover" />
-                        </a>
+                        </LienKetAnhGoc>
                       )}
                       <div className="space-y-1 text-xs min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-1">

@@ -5,12 +5,12 @@
 
 /**
  * TẢI MỘT BỘ ẢNH VỀ MÁY — theo `thuTuNguonAnh` (23/12/2026): thẳng Cloudinary
- * trước, hỏng mới qua trung chuyển của app; thẳng hỏng mà trung chuyển được thì
- * `ghiNhanThangBiChan()` để các tấm sau (và ô ảnh) đi trung chuyển trước. Một
+ * trước, hỏng mới qua trung chuyển của app; máy bị chặn đường thẳng thì các tấm
+ * sau (và ô ảnh) đi trung chuyển trước — xem `xacMinhThangBiChan`. Một
  * tấm lưu thẳng; nhiều tấm gói ZIP xếp nguyên (`taoZip`).
  */
 
-import { ghiNhanThangBiChan, laQuaTrungChuyen, thuTuNguonAnh } from "./duongDan";
+import { laQuaTrungChuyen, thuTuNguonAnh, xacMinhThangBiChan } from "./duongDan";
 import { taoZip } from "./taiVe";
 
 export interface KetQuaTaiBo {
@@ -37,10 +37,9 @@ async function layByte(url: string): Promise<Uint8Array> {
       if (hen) clearTimeout(hen);
       if (r.ok) {
         const du = new Uint8Array(await r.arrayBuffer());
-        if (quaApp && thangHong) ghiNhanThangBiChan();
+        if (quaApp && thangHong) void xacMinhThangBiChan(url);
         return du;
       }
-      if (!quaApp) thangHong = true;
     } catch {
       if (!quaApp) thangHong = true;
     } finally {

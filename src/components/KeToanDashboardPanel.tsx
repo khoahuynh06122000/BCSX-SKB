@@ -9,7 +9,7 @@ import type {
 } from "../types";
 import type { AnhChungTu } from "../anh/moHinh";
 import OAnhLuoi from "../anh/OAnhLuoi";
-import { quaTrungChuyen } from "../anh/duongDan";
+import LienKetAnhGoc from "../anh/LienKetAnhGoc";
 import {
   kiemKeBonCuaThang,
   soBonChoDuyet,
@@ -425,14 +425,12 @@ export default function KeToanDashboardPanel({
                       className="p-3.5 rounded-2xl border border-slate-200 flex gap-3.5 items-center"
                     >
                       {anh[0] && (
-                        <a
-                          href={quaTrungChuyen(anh[0].url)}
-                          target="_blank"
-                          rel="noreferrer"
+                        <LienKetAnhGoc
+                          url={anh[0].url}
                           className="w-28 h-20 rounded-xl overflow-hidden bg-slate-100 border border-slate-300 shrink-0"
                         >
                           <OAnhLuoi url={anh[0].url} alt={kk.tankId} rong={400} className="w-full h-full object-cover" />
-                        </a>
+                        </LienKetAnhGoc>
                       )}
                       <div className="text-xs space-y-1 min-w-0">
                         <div>

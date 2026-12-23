@@ -59,10 +59,14 @@ export interface UserProfile {
   /** Email của người đã duyệt tài khoản này. */
   approvedBy?: string;
   /**
-   * Mã PIN đã băm bằng PBKDF2 (xem src/lib/pin.ts) — KHÔNG lưu số thật.
-   * Đây là lớp khoá màn hình cho máy dùng chung, không thay thế đăng nhập.
+   * KIỂU CŨ, đang gỡ dần: mã băm PIN từng nằm ngay trong hồ sơ. Nay ở
+   * `pin_bi_mat` (không ai đọc được) — nhập đúng PIN một lần là chuyển.
    */
   pinHash?: string | null;
+  /** Đã đặt PIN (bí mật nằm ở `pin_bi_mat`). */
+  pinCo?: boolean;
+  /** Phiên đã nhập đúng PIN: khoá = `auth_time`, giá trị = giờ máy chủ. */
+  pinPhien?: Record<string, { toMillis(): number }>;
   /** Muối ngẫu nhiên theo người dùng (16 bytes hex) dùng cùng PBKDF2-310k. */
   pinSalt?: string | null;
   pinUpdatedAt?: string | null;

@@ -55,7 +55,7 @@ export default async function handler(req: any, res: any) {
     // Tài khoản chờ duyệt không tải được ảnh (luật Firestore) nên cũng không
     // có tệp "vừa tải" nào để dọn — chặn hẳn để khỏi đốt hạn mức Admin API.
     if (!(await laNguoiDaDuyet(xm.user, xm.token)))
-      return res.status(403).json({ error: "Tài khoản chưa được duyệt." });
+      return res.status(403).json({ error: "Tài khoản chưa được duyệt hoặc chưa nhập mã PIN." });
     nguoiGoi = xm.user;
     token = xm.token;
   } else {
