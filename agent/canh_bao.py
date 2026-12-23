@@ -218,13 +218,20 @@ def gop_loi(ds):
 
 
 def khop_bai_hoc(cau='', ma_su_co='', so_tay=()):
+    """Bài học ĐÃ SỬA khớp dấu hiệu này → lỗi quay lại. Lấy chuỗi khớp DÀI nhất (sát nhất).
+
+    Mục hướng dẫn chung không tính: khớp "insufficient permissions" không có nghĩa một lỗi cũ tái phát.
+    """
     cau, ma = (cau or '').lower(), (ma_su_co or '').lower()
+    tot, dai = None, 3
     for b in so_tay:
+        if b.get('loai') != 'bai_hoc':
+            continue
         for x in str(b.get('khoaNhanDien') or '').split('|'):
             x = x.strip().lower()
-            if len(x) >= 4 and ((cau and x in cau) or (ma and ma.startswith(x))):
-                return b
-    return None
+            if len(x) > dai and ((cau and x in cau) or (ma and ma.startswith(x))):
+                tot, dai = b, len(x)
+    return tot
 
 
 def bam(s):
@@ -306,12 +313,12 @@ def kiem_du_lieu(dau_hieu, moc, so_tay, tom):
     for n in nhom:
         b = khop_bai_hoc(n['thongDiep'], '', so_tay)
         muc = n['muc']
-        if b and muc == 'S3':
-            muc = 'S2'  # lỗi đã từng sửa mà quay lại — không để chìm
+        if muc == 'S3' and (b or n['ma'] == 'permission-denied'):
+            muc = 'S2'  # lỗi đã từng sửa mà quay lại, hoặc luật chặn người dùng — không để chìm
         if muc == 'S3':
             continue
         dau_hieu.append(dict(
-            id=('taiphat|' + b['_id']) if b and n['muc'] == 'S3' else 'loi|' + bam(n['khoa']), muc=muc,
+            id='loi|' + bam(n['khoa']), muc=muc,
             tieuDe='Người dùng gặp lỗi: ' + n['thongDiep'][:90],
             dauHieu=f"{len(n['nguoi'])} người · {n['lan']} lần · màn {', '.join(sorted(n['man'])) or '—'} · bản {', '.join(sorted(n['ban'])) or '—'}",
             lyDo=[x for x in [n['ma'] and f"Mã lỗi: {n['ma']}", n['loai'] and f"Loại: {n['loai']}"] if x],
@@ -471,7 +478,7 @@ def xuat_so_tay(so_tay, su_co):
                 out.append(f'- **{n}:** {v}')
         if x.get('banSua') or x.get('ngaySua'):
             out.append(f"- **Sửa ở:** {x.get('banSua') or ''} {x.get('ngaySua') or ''}".rstrip())
-        if x.get('taiPhatLan'):
+        if x.get('taiPhatLan') and x.get('loai') == 'bai_hoc':
             out.append(f"- **♻️ Tái phát:** {x['taiPhatLan']} lần")
         return out + ['']
 

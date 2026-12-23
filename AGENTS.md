@@ -275,3 +275,7 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
   - Đo 24/12: lượt đọc cao nhất 8 ngày là 23.468 / 50.000 (18/12), Google không ghi lỗi máy chủ nào; ảnh thật tải được cả đường thẳng lẫn trung chuyển. Chưa xem được mức dùng Vercel và Cloudinary (phải đăng nhập tài khoản).
   - Sửa báo động giả "sắp vượt hạn mức": chỉ dự báo khi ngày hạn mức đã chạy đủ 6 tiếng (`duBaoCuoiNgay`, `muc_han_muc`); lúc còn sớm bot xét ngày trọn vẹn liền trước. Thử: `python agent/thu_canh_bao.py`.
   - Dự án Vercel thừa `bcsx-skb-3mjc` vẫn tự build theo mỗi lần đẩy code, không ai đăng nhập được ở đó (không có trong danh sách tên miền Firebase). **Chờ anh Khoa** xoá.
+- **Rà bảng Sự cố hệ thống** (anh Khoa: lỗi nào còn thì sửa, hết rồi thì xoá thông báo và đưa vào bài học):
+  - 4 sự cố, không cái nào còn: DNC bị từ chối đọc `so_phieu` (2 dòng cho cùng một lỗi, 23 lần 8–21/12, đã sửa ở `663cde9` nhưng chưa ghi bài học), báo giả hạn mức đọc (sửa ở `5c61bd5`), hóa đơn chờ điền số (kế toán đã điền). Đã ghi bài học, xoá 4 dòng sự cố, đánh dấu 23 dòng `loi_app` là đã xử lý (không xoá).
+  - **Vai trò nào nghe bảng nào nằm ở `src/lib/bangNghe.ts`**, App.tsx hỏi `nghe(...)` trước khi mở trình nghe. Bộ thử mới `python agent/thu_luat/doc_bang.py` đem danh sách đó thử với luật cho cả 7 vai trò. Thêm trình nghe mới là phải chạy.
+  - Bot chỉ báo "TÁI PHÁT" khi khớp một BÀI HỌC đã sửa (chuỗi khớp dài nhất), không tính mục hướng dẫn chung; một lỗi chỉ mở một sự cố (`loi|<băm>`).

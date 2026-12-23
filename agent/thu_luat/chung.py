@@ -4,6 +4,7 @@ dung vao du lieu that. Chay truoc MOI lan doi luat:
 
     python agent/thu_luat/pin.py        ma PIN: do, khoa, dat, cap, cong du lieu
     python agent/thu_luat/nghiep_vu.py  phieu, bien ban, huy so phieu (ca nang nhat)
+    python agent/thu_luat/doc_bang.py   vai tro nao nghe bang nao thi luat phai cho doc
 
 Dung phien Firebase CLI cua may (nhu agent/canh_bao.py). Luu y: API nay tu doi
 chuoi ngay gio ISO thanh kieu timestamp, nen truong CHUOI phai dung dang khac.

@@ -10,14 +10,15 @@
  * Bốn khối:
  *   1. App tự ghi lỗi người dùng gặp → bảng `loi_app` (src/lib/ghiLoi.ts).
  *   2. Bot trên máy anh Khoa (agent/canh_bao.py, 17h hằng ngày) kiểm app + dữ liệu,
- *      mở sự cố ở bảng `su_co`, nhắn Telegram theo mức S1/S2/S3.
+ *      mở sự cố ở bảng `su_co` theo mức S1/S2/S3, ghi nhật ký.
  *   3. Tab "Sự cố hệ thống" (admin): sự cố đang mở, lỗi 24 giờ, thông báo cho
  *      bộ phận (`thong_bao_app`), sổ tay & bài học (`so_tay`).
  *   4. Sổ tay bài học: commit sửa lỗi có dòng `Sua-loi:` → bot sinh bài học,
  *      canh TÁI PHÁT theo `khoaNhanDien`, xuất docs/SO-TAY-SU-CO.md.
  *
- * File này chỉ chứa phép tính thuần (gộp lỗi, phân mức, che dữ liệu nhạy cảm,
- * nhận diện tái phát) để test được và để bot Python làm y hệt.
+ * File này chỉ chứa phép tính thuần (gộp lỗi, phân mức, che dữ liệu nhạy cảm)
+ * để test được và để bot Python làm y hệt. Nhận diện tái phát: chỉ bot làm
+ * (`khop_bai_hoc` trong agent/canh_bao.py).
  */
 
 export type MucSuCo = "S1" | "S2" | "S3";
@@ -215,38 +216,6 @@ export function mucNhomLoi(n: Pick<NhomLoi, "soNguoi" | "soLan" | "ma">): MucSuC
   if (n.soNguoi >= 4 || n.soLan >= 30 || (tuChoi && n.soNguoi >= 2)) return "S1";
   if (n.soNguoi >= 2 || n.soLan >= 8 || (tuChoi && n.soLan >= 3)) return "S2";
   return "S3";
-}
-
-/** Mức hạn mức lượt đọc Firestore trong ngày (50.000 lượt / ngày). */
-export function mucHanMuc(daDung: number, duBao: number, moc: number): MucSuCo | null {
-  if (daDung >= moc) return "S1";
-  if (duBao >= moc || daDung >= moc * 0.8) return "S2";
-  return null;
-}
-
-/* ------------------------------------------------------------------ */
-/*  Tái phát                                                           */
-/* ------------------------------------------------------------------ */
-
-/**
- * Bài học nào khớp dấu hiệu này? `khoaNhanDien` có thể chứa nhiều chuỗi cách
- * nhau bằng "|"; khớp khi câu lỗi CHỨA một chuỗi (không phân biệt hoa thường)
- * hoặc mã sự cố BẮT ĐẦU bằng chuỗi đó. Chuỗi < 4 ký tự bỏ qua (khớp bừa).
- */
-export function khopBaiHoc(
-  dauHieu: { thongDiep?: string; maSuCo?: string },
-  soTay: readonly MucSoTay[],
-): MucSoTay | null {
-  const cau = String(dauHieu.thongDiep || "").toLowerCase();
-  const ma = String(dauHieu.maSuCo || "").toLowerCase();
-  for (const b of soTay) {
-    const ds = String(b.khoaNhanDien || "")
-      .split("|")
-      .map((x) => x.trim().toLowerCase())
-      .filter((x) => x.length >= 4);
-    if (ds.some((x) => (cau && cau.includes(x)) || (ma && ma.startsWith(x)))) return b;
-  }
-  return null;
 }
 
 /* ------------------------------------------------------------------ */

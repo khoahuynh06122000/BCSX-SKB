@@ -211,6 +211,7 @@ import {
   TEN_LOAI,
 } from "./lib/napTonKho";
 import { DANH_SACH_VAI_TRO, canChuKy, quyenCua, tenVaiTro, vaiTroDeChon } from "./lib/quyen";
+import { bangNghe } from "./lib/bangNghe";
 import { dauCuaLoai } from "./lib/tonKho";
 import type { TkhoNhapDraft } from "./lib/tkhoXuat";
 import { ganKhoaBbgn, type BbgnDraft, dongCuNgoaiTep, tachDongLech } from "./lib/bbgn";
@@ -1001,6 +1002,9 @@ export default function App() {
      * không đáng kể.
      */
     const chiXemChieuXuat = quyenCua(userRole).xemXuat && !quyenCua(userRole).xemKho;
+    /** Vai trò này được nghe (mọi) bảng nêu tên không — danh sách ở lib/bangNghe.ts. */
+    const bangCuaToi = bangNghe(userRole);
+    const nghe = (...bang: string[]) => bang.every((b) => bangCuaToi.has(b));
     const qTransactions = chiXemChieuXuat
       ? query(collection(db, "transactions"), where("type", "in", ["OUT", "LOSS"]))
       : query(collection(db, "transactions"), orderBy("date", "desc"));
@@ -1057,7 +1061,7 @@ export default function App() {
      * ký cũng chỉ sinh lỗi permission-denied trong console chứ không được gì.
      */
     let unsubSlips = () => {};
-    if (!chiXemChieuXuat) {
+    if (nghe("slips")) {
     unsubSlips = onSnapshot(
       collection(db, "slips"),
       (snapshot) => {
@@ -1105,7 +1109,7 @@ export default function App() {
      * xoá xuất kho (admin). Xưởng, nhập kho, xuất kho không dùng → khỏi tốn
      * lượt đọc. Luật vẫn cho mọi người đã duyệt đọc — đây chỉ là bớt tải.
      */
-    const unsubHoaDon = quyenCua(userRole).xemXuat
+    const unsubHoaDon = nghe("hoa_don")
       ? onSnapshot(
           collection(db, "hoa_don"),
           (snapshot) => {
@@ -1155,7 +1159,7 @@ export default function App() {
      * S2). DNC không nghe thì sổ rỗng — y như trước, vì trước đó lần đọc
      * cũng hỏng nên `soPhieu` vẫn rỗng.
      */
-    const unsubSoPhieu = quyenCua(userRole).xemKho
+    const unsubSoPhieu = nghe("so_phieu")
       ? onSnapshot(
           collection(db, KHO_SO_PHIEU),
           (snapshot) => {
@@ -1175,7 +1179,7 @@ export default function App() {
 
     // Sync User Configs (Only for OWNER)
     let unsubUsers = () => {};
-    if (userRole === "OWNER") {
+    if (nghe("users")) {
       unsubUsers = onSnapshot(
         collection(db, "users"),
         (snapshot) => {
@@ -1199,7 +1203,7 @@ export default function App() {
     let unsubDanhGia = () => {};
     let unsubKiemKeBon = () => {};
     let unsubKiemKeKeg = () => {};
-    if (!chiXemChieuXuat) {
+    if (nghe("so_keg", "chu_ky_mau", "kiem_ke_keg")) {
       unsubSoKeg = onSnapshot(
         collection(db, "so_keg"),
         (snapshot) => {
@@ -1232,8 +1236,7 @@ export default function App() {
        * (vẫn nghe ở dưới). `chu_ky_mau` giữ cho mọi vai trò xem kho = đúng
        * nhóm phải ký (`VAI_TRO_CAN_CHU_KY`).
        */
-      const qx = quyenCua(userRole);
-      if (qx.lapPhieuXuong || qx.duyetXuong || qx.xemKeHoachDashboard) {
+      if (nghe("ke_hoach_sx", "danh_gia_sx", "kiem_ke_bon")) {
         unsubKeHoach = onSnapshot(
           collection(db, "ke_hoach_sx"),
           (snapshot) => {

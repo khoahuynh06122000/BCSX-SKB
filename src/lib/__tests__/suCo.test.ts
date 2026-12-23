@@ -5,7 +5,7 @@
 
 /** Hệ báo sự cố: che dữ liệu, gộp lỗi, phân mức, tái phát. */
 
-import { cheLoi, gopLoi, khoaGop, khopBaiHoc, laLoiMang, mucHanMuc, mucNhomLoi, soanThongBao, type LoiApp } from "../suCo";
+import { cheLoi, gopLoi, khoaGop, laLoiMang, mucNhomLoi, soanThongBao, type LoiApp } from "../suCo";
 
 let pass = 0;
 let fail = 0;
@@ -43,18 +43,7 @@ eq("muc S2 hai nguoi", mucNhomLoi({ soNguoi: 2, soLan: 2, ma: "" }), "S2");
 eq("muc S1 bon nguoi", mucNhomLoi({ soNguoi: 4, soLan: 4, ma: "" }), "S1");
 eq("muc S1 tu choi 2 nguoi", mucNhomLoi({ soNguoi: 2, soLan: 2, ma: "permission-denied" }), "S1");
 eq("muc S2 tu choi 3 lan 1 nguoi", mucNhomLoi({ soNguoi: 1, soLan: 3, ma: "permission-denied" }), "S2");
-eq("han muc an toan", mucHanMuc(10000, 30000, 50000), null);
-eq("han muc du bao vuot", mucHanMuc(20000, 60000, 50000), "S2");
-eq("han muc da vuot", mucHanMuc(50001, 90000, 50000), "S1");
 
-const st = [
-  { id: "b1", loai: "bai_hoc" as const, tieuDe: "Luật vượt 1.000", muc: "S1" as const, khoaNhanDien: "evaluation limit|1000 expressions" },
-  { id: "b2", loai: "bai_hoc" as const, tieuDe: "Đợt lệch", muc: "S2" as const, khoaNhanDien: "hd_cho_so" },
-  { id: "b3", loai: "bai_hoc" as const, tieuDe: "ngắn", muc: "S3" as const, khoaNhanDien: "ab" },
-];
-eq("tai phat theo cau loi", khopBaiHoc({ thongDiep: "Rules: Evaluation limit exceeded" }, st)?.id, "b1");
-eq("tai phat theo ma su co", khopBaiHoc({ maSuCo: "hd_cho_so|2026" }, st)?.id, "b2");
-eq("khoa ngan khong khop bua", khopBaiHoc({ thongDiep: "abc" }, st), null);
 eq("soan thong bao dang loi co cau lam tam", soanThongBao("dang_loi", "Ký điện tử", "14h").includes("Chưa ký lại"), true);
 
 console.log(`\n${pass} DUNG / ${fail} SAI`);

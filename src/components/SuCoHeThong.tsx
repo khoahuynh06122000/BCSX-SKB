@@ -196,7 +196,7 @@ export default function SuCoHeThong({ email, bao }: { email: string; bao: (m: st
             <Siren className="w-6 h-6 text-rose-600" /> Sự cố hệ thống
           </h3>
           <p className="text-[12px] font-bold text-slate-500 mt-1">
-            Bot kiểm 17h hằng ngày trên máy admin, báo Telegram. Lỗi người dùng gặp được app tự ghi.
+            Bot kiểm 17h hằng ngày trên máy admin và ghi kết quả vào đây. Lỗi người dùng gặp được app tự ghi.
           </p>
         </div>
         <button onClick={() => void tai()} className={cn(nut, "inline-flex items-center gap-1.5")} disabled={dangTai}>
@@ -357,7 +357,7 @@ export default function SuCoHeThong({ email, bao }: { email: string; bao: (m: st
                 <span className={cn("mr-2 px-2 py-0.5 rounded-full border text-xs", mauMuc[x.muc] || mauMuc.S3)}>{TEN_MUC[x.muc] || x.muc}</span>
                 {x.loai === "huong_dan" ? "📘 " : "🧠 "}
                 {x.tieuDe}
-                {x.taiPhatLan ? <span className="ml-2 text-[13px] text-rose-600">♻️ tái phát {x.taiPhatLan} lần</span> : null}
+                {x.taiPhatLan && x.loai === "bai_hoc" ? <span className="ml-2 text-[13px] text-rose-600">♻️ tái phát {x.taiPhatLan} lần</span> : null}
               </summary>
               <div className="mt-2 space-y-1 text-[12px] text-slate-700">
                 {x.trieuChung && <p><b>Triệu chứng:</b> {x.trieuChung}</p>}
