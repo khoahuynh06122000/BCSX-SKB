@@ -26,7 +26,7 @@
   /* Chữ phụ: bản gốc #94a3b8 trên nền trắng chỉ 2,6:1, khó đọc ngoài kho. */
   --color-slate-400: #66758a;
 
-  --color-bg-main: #faf8f4;      /* nen kem am    */
+  --color-bg-main: #f6f2ea;      /* nen mach nha am (Warm Malt) */
 
   /* Khong doi thang bo goc toan cuc: se lam cac huy hieu/nhan nho bi tron
      qua muc. Do mem goc duoc chinh rieng o tung component (Button/Input/...). */
@@ -134,6 +134,20 @@
   /* Doi mau nen/chu muot khi bam nut chuyen sang/toi */
   html {
     transition: background-color 0.25s ease;
+    /* Bỏ ô xám nháy lên khi chạm nút trên điện thoại; khung tự vẽ trạng thái bấm. */
+    -webkit-tap-highlight-color: transparent;
+    /* Không phóng chữ khi xoay ngang iPhone. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Máy có tai thỏ / cạnh cong khi xoay ngang: chừa lề hai bên an toàn.
+     Đầu/đáy đã chừa trong KhungApp (thanh trên, cột menu, thanh nút đáy). */
+  @supports (padding: max(0px)) {
+    body {
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
   }
 }
 

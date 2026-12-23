@@ -20,14 +20,19 @@ import { cn, docSoGo, formatNumber } from "../lib/utils";
 /* ------------------------------ Nút ------------------------------ */
 
 const NEN_NUT =
-  "inline-flex items-center justify-center gap-2 rounded-xl px-4 min-h-11 text-sm font-bold whitespace-nowrap transition-colors " +
-  "disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex items-center justify-center gap-2 rounded-xl px-4 min-h-11 text-sm font-bold whitespace-nowrap transition-all " +
+  "active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
-/** Mỗi khung chỉ MỘT nút `chinh`: việc phải làm. Còn lại là `phu` / `nguy`. */
+/**
+ * Mỗi khung chỉ MỘT nút `chinh`: việc phải làm. Còn lại là `phu` / `nguy`.
+ * Nút chính dùng amber-700→800 chứ không 600→700: chữ trắng trên amber-600 chỉ ~3,2:1.
+ * Ở chế độ tối hai bậc này được đảo sáng, `text-white` đảo tối — vẫn đọc rõ.
+ */
 export const nut = {
-  chinh: `${NEN_NUT} bg-primary text-white hover:brightness-110`,
-  phu: `${NEN_NUT} border border-slate-300 bg-white text-slate-700 hover:bg-slate-50`,
-  nguy: `${NEN_NUT} border border-rose-300 bg-white text-rose-700 hover:bg-rose-50`,
+  chinh: `${NEN_NUT} bg-linear-to-b from-amber-700 to-amber-800 text-white shadow-[0_1px_2px_rgba(120,53,15,0.3),inset_0_1px_0_rgba(255,255,255,0.15)] hover:brightness-110 hover:shadow-md`,
+  phu: `${NEN_NUT} border border-slate-300 bg-white text-slate-700 shadow-sm hover:border-amber-500 hover:bg-amber-50 hover:text-slate-900`,
+  nguy: `${NEN_NUT} border border-rose-300 bg-white text-rose-700 shadow-sm hover:border-rose-500 hover:bg-rose-50`,
 };
 
 /* ------------------------------ Thanh thẻ ------------------------------ */
@@ -42,7 +47,10 @@ export function ThanhThe<T extends string>({
   onChon: (id: NoInfer<T>) => void;
 }) {
   return (
-    <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 [scrollbar-width:none]" role="tablist">
+    <div
+      className="flex w-fit max-w-full gap-1 p-1 rounded-2xl bg-slate-100 ring-1 ring-slate-200 overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+      role="tablist"
+    >
       {the.map((t) => (
         <button
           key={t.id}
@@ -51,11 +59,11 @@ export function ThanhThe<T extends string>({
           aria-selected={dang === t.id}
           onClick={() => onChon(t.id)}
           className={cn(
-            "relative shrink-0 px-3 sm:px-4 min-h-11 text-sm whitespace-nowrap transition-colors flex items-center gap-2",
+            "relative shrink-0 px-3 sm:px-4 min-h-10 rounded-xl text-sm whitespace-nowrap transition-all flex items-center gap-2",
             "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
             dang === t.id
-              ? "font-bold text-slate-900 after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-full after:bg-primary"
-              : "font-semibold text-slate-500 hover:text-slate-900",
+              ? "font-bold text-slate-900 bg-white shadow-sm ring-1 ring-slate-200"
+              : "font-semibold text-slate-500 hover:text-slate-900 hover:bg-white/60",
           )}
         >
           {t.nhan}
@@ -92,7 +100,7 @@ export function OTim({
         onChange={(e) => onChange(e.target.value)}
         placeholder={goiY}
         aria-label={goiY}
-        className="w-full h-11 pl-9 pr-9 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-900 outline-none focus:border-primary"
+        className="w-full h-11 pl-9 pr-9 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-900 shadow-sm outline-none transition-shadow placeholder:text-slate-400 focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15"
       />
       {value && (
         <button
@@ -147,7 +155,7 @@ export function OSo({
           onChange(n);
         }}
         className={cn(
-          "w-full h-13 px-4 rounded-xl border border-slate-300 bg-white text-xl font-bold text-slate-900 tabular-nums outline-none focus:border-primary",
+          "w-full h-13 px-4 rounded-xl border border-slate-300 bg-white text-xl font-bold text-slate-900 tabular-nums shadow-sm outline-none transition-shadow focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15",
           className,
         )}
       />
