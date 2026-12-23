@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ClipboardList,
   Database,
-  FileText,
   RotateCcw,
   Trash2,
 } from "lucide-react";
@@ -44,13 +43,25 @@ import { isoSangVn } from "../lib/oNgay";
 import { KhoiKyBienBan } from "./ChuKy";
 import { noiDungKiemKeBon } from "../lib/chuKy";
 import ONgay from "./ONgay";
+import DuyetPhieu from "./DuyetPhieu";
+import { ThanhThe, useHoiLyDo } from "./GiaoDien";
 
 export type QuanLyXuongSubTab =
-  | "duyet-nhat-ky"
+  | "duyet"
+  | "nhat-ky"
   | "ke-hoach"
   | "kiem-ke";
 
+/** Lý do trả lại hay gặp — bấm là điền sẵn, sửa tiếp được. */
+const LY_DO_TRA_XUONG = [
+  "Số lượng trên ảnh hiện trạng không khớp phiếu",
+  "Ảnh mờ hoặc không đếm được keg",
+  "Sai mặt hàng hoặc mã lô",
+];
+
 interface Props {
+  /** Mục mở sẵn khi vào từ màn Việc của tôi. */
+  mucDau?: string;
   products: Product[];
   transactions: Transaction[];
   slips: ImportSlip[];
@@ -91,6 +102,7 @@ interface Props {
 }
 
 export default function QuanLyXuongPanel({
+  mucDau,
   products,
   transactions,
   slips,
@@ -117,9 +129,14 @@ export default function QuanLyXuongPanel({
   nhatKyPhieuContent,
   laGiamSatXuong = false,
 }: Props) {
-  const [subTab, setSubTab] = useState<QuanLyXuongSubTab>("duyet-nhat-ky");
+  const [subTab, setSubTab] = useState<QuanLyXuongSubTab>(() =>
+    mucDau === "kiem-ke-bon"
+      ? "kiem-ke"
+      : (["duyet", "nhat-ky", "ke-hoach", "kiem-ke"] as const).find((m) => m === mucDau) || "duyet",
+  );
+  const [hoiLyDo, hopLyDo] = useHoiLyDo();
   const [nhatKyView, setNhatKyView] = useState<"bang" | "phieu">("bang");
-  const [kkSubView, setKkSubView] = useState<"keg-lit" | "bon">("keg-lit");
+  const [kkSubView, setKkSubView] = useState<"keg-lit" | "bon">(mucDau === "kiem-ke-bon" ? "bon" : "keg-lit");
 
   const kegXuongRecords = useMemo(
     () => kiemKeKeg.filter((r) => r.location === "XUONG"),
@@ -302,201 +319,47 @@ export default function QuanLyXuongPanel({
 
   return (
     <div className="space-y-6 anim-view-enter">
-      {/* Sub-header & 3 tab */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-black text-slate-900">
-            Quản Lý Xưởng · Phê Duyệt Rào 1 & Kế Hoạch Sản Xuất
-          </p>
-          <p className="text-xs font-medium text-slate-500 mt-0.5">
-            Đối chiếu ảnh chụp Keg trước khi cho xuất xưởng và phát hành kế hoạch kế thừa xuống NV Sản xuất.
-          </p>
-        </div>
+      {hopLyDo}
+      <ThanhThe
+        dang={subTab}
+        onChon={setSubTab}
+        the={[
+          { id: "duyet", nhan: "Duyệt phiếu", so: pendingRao1.length },
+          { id: "nhat-ky", nhan: "Nhật ký phiếu" },
+          { id: "ke-hoach", nhan: "Kế hoạch, đánh giá", so: pendingDanhGiaCount },
+          { id: "kiem-ke", nhan: "Kiểm kê", so: pendingKiemKeCount },
+        ]}
+      />
 
-        <div className="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
-          {(
-            [
-              {
-                id: "duyet-nhat-ky" as const,
-                label: `1. Duyệt Rào 1 & Nhật ký (${pendingRao1.length})`,
-              },
-              {
-                id: "ke-hoach" as const,
-                label:
-                  pendingDanhGiaCount > 0
-                    ? `2. Kế hoạch & Đánh giá SX (${pendingDanhGiaCount})`
-                    : "2. Kế hoạch & Đánh giá SX",
-              },
-              {
-                id: "kiem-ke" as const,
-                label:
-                  pendingKiemKeCount > 0
-                    ? `3. Duyệt Kiểm kê (${pendingKiemKeCount})`
-                    : `3. Kiểm kê Keg & Bồn (${kegXuongRecords.length + kiemKeBon.length})`,
-              },
-            ]
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setSubTab(t.id)}
-              className={cn(
-                "px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all",
-                subTab === t.id
-                  ? "bg-[#141A23] text-amber-300 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/80",
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      {/* ================= DUYỆT XUẤT XƯỞNG (RÀO 1) ================= */}
+      {subTab === "duyet" && (
+        <DuyetPhieu
+          ds={pendingRao1}
+          products={products}
+          anhTheoChungTu={anhTheoChungTu}
+          busy={busy}
+          nhanDuyet="Duyệt xuất xưởng"
+          duocDuyet
+          onDuyet={onDuyetRao1}
+          onTraLai={onTraLaiPhieu}
+          onMoBieuMau={onMoBieuMau}
+          onKyNhay={onKyNhay}
+          coKyNhay
+          lyDoHayGap={LY_DO_TRA_XUONG}
+          chuRong="Phiếu giao bia mới của xưởng sẽ hiện ở đây để đối chiếu ảnh và ký."
+        />
+      )}
 
-      {/* ================= TAB 1: DUYỆT RÀO 1 & NHẬT KÝ ================= */}
-      {subTab === "duyet-nhat-ky" && (
-        <div className="space-y-6 anim-view-enter">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 bg-[#141A23] text-white flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
-                  RÀO KIỂM SOÁT SỐ 1 · QUẢN LÝ XƯỞNG
-                </span>
-                <h2 className="text-base font-extrabold">
-                  Phiếu Bàn Giao Chờ Duyệt Xuất Xưởng
-                </h2>
-              </div>
-              <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-mono text-xs font-black">
-                {pendingRao1.length} phiếu chờ
-              </span>
-            </div>
-
-            <div className="p-5 sm:p-6 space-y-4">
-              {pendingRao1.length === 0 ? (
-                <p className="py-8 text-center text-xs font-bold text-slate-400">
-                  ✓ Không có phiếu nào tồn đọng chờ Quản lý xưởng duyệt.
-                </p>
-              ) : (
-                pendingRao1.map(({ code, slip, txs }) => {
-                  const photos = anhTheoChungTu.get(code) || [];
-                  return (
-                    <div
-                      key={code}
-                      className="p-4 sm:p-5 rounded-2xl border border-amber-200 bg-amber-50/40 grid grid-cols-1 md:grid-cols-12 gap-4 items-center card-lift"
-                    >
-                      <div className="md:col-span-7 space-y-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-sm font-black px-2.5 py-0.5 rounded-lg bg-[#141A23] text-amber-300">
-                            {code}
-                          </span>
-                          <span className="text-xs font-bold text-slate-500">
-                            Người lập: {slip?.creatorSig?.name || txs[0]?.createdBy}
-                          </span>
-                          {slip?.nhaySig ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
-                              ✓ {slip.nhaySig.name} đã ký nháy xác nhận số
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">
-                              Chưa có ký nháy của admin
-                            </span>
-                          )}
-                        </div>
-                        <div className="space-y-1.5">
-                          {txs.map((t) => {
-                            const p = products.find((x) => x.id === t.productId);
-                            return (
-                              <div
-                                key={t.id}
-                                className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs"
-                              >
-                                <div>
-                                  <span className="font-extrabold text-slate-900">
-                                    {t.productName}
-                                  </span>
-                                  {t.batchNumber && (
-                                    <span className="ml-2 font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900">
-                                      Lô: {t.batchNumber}
-                                    </span>
-                                  )}
-                                </div>
-                                <span className="font-mono font-black text-slate-900 shrink-0 tabular-nums">
-                                  {formatNumber(t.quantity)} {p?.unit} ({quyDoiHienTrang(p, t.quantity)})
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <div className="pt-1 flex flex-wrap gap-2">
-                          {onKyNhay && !slip?.nhaySig && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void onKyNhay(code)}
-                              className="px-4 py-2 rounded-xl border border-emerald-400 bg-white text-emerald-700 hover:bg-emerald-50 text-xs font-extrabold flex items-center gap-1.5"
-                              title="Admin ký nháy: đã đối chiếu số trên phiếu"
-                            >
-                              ✍ Ký nháy xác nhận số
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void onDuyetRao1(code)}
-                            className="px-4 py-2 rounded-xl bg-[#141A23] hover:bg-slate-800 text-amber-300 text-xs font-extrabold transition shadow flex items-center gap-1.5"
-                          >
-                            <CheckCircle2 className="w-4 h-4" /> Duyệt Xuất Xưởng (Rào 1)
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => {
-                              const lyDo = window.prompt(
-                                `Lý do trả lại phiếu ${code}:`,
-                                "Số lượng trên ảnh hiện trạng không khớp phiếu",
-                              );
-                              if (lyDo?.trim()) void onTraLaiPhieu(code, lyDo.trim());
-                            }}
-                            className="px-3.5 py-2 rounded-xl border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 text-xs font-extrabold flex items-center gap-1.5"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" /> Trả lại
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onMoBieuMau(code)}
-                            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5"
-                          >
-                            <FileText className="w-3.5 h-3.5" /> BM-SKB-01
-                          </button>
-                        </div>
-                      </div>
-                      <div className="md:col-span-5 grid grid-cols-2 gap-2">
-                        {photos.map((ph) => (
-                          <a
-                            key={ph.id}
-                            href={quaTrungChuyen(ph.url)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-xl overflow-hidden border border-slate-300 bg-slate-100 block"
-                          >
-                            <OAnhLuoi url={ph.url} alt={code} rong={400} className="w-full h-28 object-cover" />
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
+      {/* ================= NHẬT KÝ PHIẾU ================= */}
+      {subTab === "nhat-ky" && (
+        <div className="space-y-5 anim-view-enter">
           {/* Nhật ký xuất xưởng / bàn giao kho tổng & Toàn bộ chứng từ phiếu nhập */}
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <ClipboardList className="w-4 h-4 text-slate-500" />
                 <h3 className="text-sm font-extrabold text-slate-900">
-                  Nhật Ký Xuất Xưởng, Phiếu Nhập &amp; Trạng Thái 2 Bước Rào
+                  Mọi phiếu đã lập và trạng thái ký
                 </h3>
               </div>
               <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-bold">
@@ -512,7 +375,7 @@ export default function QuanLyXuongPanel({
                       type="button"
                       onClick={() => setNhatKyView("bang")}
                       className={cn(
-                        "px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all",
+                        "px-2.5 py-1 rounded-lg text-[13px] font-extrabold transition-all",
                         nhatKyView === "bang"
                           ? "bg-[#141A23] text-amber-300 shadow-sm"
                           : "text-slate-600 hover:text-slate-900",
@@ -524,7 +387,7 @@ export default function QuanLyXuongPanel({
                       type="button"
                       onClick={() => setNhatKyView("phieu")}
                       className={cn(
-                        "px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all",
+                        "px-2.5 py-1 rounded-lg text-[13px] font-extrabold transition-all",
                         nhatKyView === "phieu"
                           ? "bg-[#141A23] text-amber-300 shadow-sm"
                           : "text-slate-600 hover:text-slate-900",
@@ -539,9 +402,45 @@ export default function QuanLyXuongPanel({
             {nhatKyPhieuContent && nhatKyView === "phieu" ? (
               <div className="p-4 sm:p-6">{nhatKyPhieuContent}</div>
             ) : (
-            <div className="overflow-x-auto">
+            <>
+            {/* Điện thoại: mỗi phiếu một dòng xếp dọc, không phải lướt ngang bảng 6 cột. */}
+            <ul className="md:hidden divide-y divide-slate-200">
+              {slipsWithRows.map(({ code, slip, txs }) => (
+                <li key={code}>
+                  <button
+                    type="button"
+                    onClick={() => onMoBieuMau(code)}
+                    className="w-full text-left px-4 py-3 active:bg-slate-50"
+                  >
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="text-[15px] font-bold text-slate-900">{code}</span>
+                      <span className="text-sm text-slate-600">
+                        {approvedSlips.has(code)
+                          ? "Đã vào kho"
+                          : slip?.status === "cho_ql_xuong"
+                            ? "Chờ xưởng duyệt"
+                            : slip?.status === "cho_kho_tong"
+                              ? "Chờ kho nhận"
+                              : slip?.status === "tra_lai"
+                                ? "Đã trả lại"
+                                : "Chờ ký"}
+                      </span>
+                    </span>
+                    {txs.map((t) => (
+                      <span key={t.id} className="mt-0.5 flex justify-between gap-3 text-sm text-slate-600">
+                        <span className="min-w-0 truncate">{t.productName}</span>
+                        <span className="shrink-0 font-semibold text-slate-900 tabular-nums">
+                          {formatNumber(t.quantity)} {products.find((x) => x.id === t.productId)?.unit}
+                        </span>
+                      </span>
+                    ))}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-extrabold uppercase text-[10px]">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-extrabold text-xs">
                   <tr>
                     <th className="py-3 px-4">Số phiếu / Ngày</th>
                     <th className="py-3 px-3">Mặt hàng &amp; Mã lô</th>
@@ -556,23 +455,23 @@ export default function QuanLyXuongPanel({
                     const photos = anhTheoChungTu.get(code) || [];
                     const vaoTon = approvedSlips.has(code);
                     const stBadge = vaoTon ? (
-                      <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-bold text-[11px]">
+                      <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-bold text-[13px]">
                         ✓ Đã vào tồn kho
                       </span>
                     ) : slip?.status === "cho_ql_xuong" ? (
-                      <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-bold text-[11px]">
+                      <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-bold text-[13px]">
                         1/2 · Chờ QL Xưởng
                       </span>
                     ) : slip?.status === "cho_kho_tong" ? (
-                      <span className="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 font-bold text-[11px]">
+                      <span className="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 font-bold text-[13px]">
                         2/2 · Chờ Kho Tổng
                       </span>
                     ) : slip?.status === "tra_lai" ? (
-                      <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-bold text-[11px]">
+                      <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-bold text-[13px]">
                         Đã trả lại
                       </span>
                     ) : (
-                      <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-bold text-[11px]">
+                      <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-bold text-[13px]">
                         Chờ ký
                       </span>
                     );
@@ -581,7 +480,7 @@ export default function QuanLyXuongPanel({
                       <tr key={code} className="hover:bg-slate-50/80">
                         <td className="py-3 px-4 font-mono">
                           <span className="font-black text-slate-900 block">{code}</span>
-                          <span className="text-[11px] text-slate-400">
+                          <span className="text-[13px] text-slate-400">
                             {slip?.date || String(txs[0]?.date).slice(0, 10)}
                           </span>
                         </td>
@@ -590,7 +489,7 @@ export default function QuanLyXuongPanel({
                             <div key={t.id} className="mb-1 last:mb-0">
                               <span className="font-bold text-slate-900">{t.productName}</span>
                               {t.batchNumber && (
-                                <span className="ml-1.5 font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">
+                                <span className="ml-1.5 font-mono text-xs px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">
                                   {t.batchNumber}
                                 </span>
                               )}
@@ -617,7 +516,7 @@ export default function QuanLyXuongPanel({
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5 flex-wrap">
                             {slip?.nhaySig && (
-                              <span className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[10px] font-black" title={`Ký nháy: ${slip.nhaySig.name}`}>
+                              <span className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-black" title={`Ký nháy: ${slip.nhaySig.name}`}>
                                 ✓ Đã ký nháy
                               </span>
                             )}
@@ -626,7 +525,7 @@ export default function QuanLyXuongPanel({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void onKyNhay(code)}
-                                className="px-2.5 py-1.5 rounded-lg border border-emerald-400 text-emerald-700 hover:bg-emerald-50 text-[11px] font-extrabold"
+                                className="px-2.5 py-1.5 rounded-lg border border-emerald-400 text-emerald-700 hover:bg-emerald-50 text-[13px] font-extrabold"
                                 title="Admin ký nháy xác nhận số"
                               >
                                 ✍ Ký nháy
@@ -638,7 +537,7 @@ export default function QuanLyXuongPanel({
                                   type="button"
                                   disabled={busy}
                                   onClick={() => void onDuyetRao1(code)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-[#141A23] hover:bg-slate-800 text-amber-300 text-[11px] font-extrabold flex items-center gap-1"
+                                  className="px-2.5 py-1.5 rounded-lg bg-[#141A23] hover:bg-[#243044] text-amber-300 text-[13px] font-extrabold flex items-center gap-1"
                                   title="Duyệt Rào 1 (Xuất xưởng sang Kho tổng)"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt Rào 1
@@ -647,14 +546,11 @@ export default function QuanLyXuongPanel({
                                   <button
                                     type="button"
                                     disabled={busy}
-                                    onClick={() => {
-                                      const lyDo = window.prompt(
-                                        `Lý do trả lại phiếu ${code}:`,
-                                        "Số lượng trên ảnh hiện trạng không khớp phiếu",
-                                      );
-                                      if (lyDo?.trim()) void onTraLaiPhieu(code, lyDo.trim());
+                                    onClick={async () => {
+                                      const lyDo = await hoiLyDo({ tieuDe: `Trả lại phiếu ${code}`, goiY: LY_DO_TRA_XUONG });
+                                      if (lyDo) void onTraLaiPhieu(code, lyDo);
                                     }}
-                                    className="px-2.5 py-1.5 rounded-lg border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 text-[11px] font-extrabold"
+                                    className="px-2.5 py-1.5 rounded-lg border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 text-[13px] font-extrabold"
                                   >
                                     Trả lại
                                   </button>
@@ -664,7 +560,7 @@ export default function QuanLyXuongPanel({
                             <button
                               type="button"
                               onClick={() => onMoBieuMau(code)}
-                              className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-slate-800"
+                              className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-[13px] font-bold hover:bg-slate-800"
                             >
                               BM-SKB-01
                             </button>
@@ -676,6 +572,7 @@ export default function QuanLyXuongPanel({
                 </tbody>
               </table>
             </div>
+            </>
             )}
           </div>
         </div>
@@ -685,12 +582,9 @@ export default function QuanLyXuongPanel({
       {subTab === "ke-hoach" && (
         <div className="space-y-6 anim-view-enter">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 bg-[#141A23] text-white flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-4 border-b border-slate-200 text-slate-900 flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
-                  KẾ THỪA TỰ ĐỘNG SANG NV SẢN XUẤT & DASHBOARD KẾ TOÁN
-                </span>
-                <h2 className="text-base font-extrabold">Kế Hoạch Sản Xuất Theo Mã Bia</h2>
+                <h2 className="text-base font-extrabold">Kế hoạch sản xuất theo mã bia</h2>
               </div>
               <CalendarPlus className="w-5 h-5 text-amber-400" />
             </div>
@@ -698,7 +592,7 @@ export default function QuanLyXuongPanel({
             <div className="p-6 space-y-4">
               <div className="flex flex-wrap items-end gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
                 <div className="space-y-1">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Ngày kế hoạch</p>
+                  <p className="text-xs font-black text-slate-400">Ngày kế hoạch</p>
                   <div className="w-44">
                     <ONgay
                       aria-label="Ngày kế hoạch"
@@ -748,7 +642,7 @@ export default function QuanLyXuongPanel({
 
               <div className="rounded-2xl border border-slate-200 overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-extrabold uppercase text-[10px]">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-extrabold text-xs">
                     <tr>
                       <th className="py-3 px-4">Mã bia</th>
                       <th className="py-3 px-2">ĐVT</th>
@@ -770,7 +664,7 @@ export default function QuanLyXuongPanel({
                           <td className="py-2 px-4">
                             <p className={cn("font-bold", coKH ? "text-slate-900" : "text-slate-500")}>{p.name}</p>
                             {p.materialCode && (
-                              <p className="text-[10px] font-mono text-slate-400">{p.materialCode}</p>
+                              <p className="text-xs font-mono text-slate-400">{p.materialCode}</p>
                             )}
                           </td>
                           <td className="py-2 px-2 font-bold">{p.unit}</td>
@@ -813,10 +707,10 @@ export default function QuanLyXuongPanel({
                                     style={{ width: `${Math.min(100, td.pctBrewery)}%` }}
                                   />
                                 </div>
-                                <span className="font-mono text-[11px] font-bold w-10 text-right">{td.pctBrewery}%</span>
+                                <span className="font-mono text-[13px] font-bold w-10 text-right">{td.pctBrewery}%</span>
                               </div>
                             ) : (
-                              <span className="text-[10px]">—</span>
+                              <span className="text-xs">—</span>
                             )}
                           </td>
                         </tr>
@@ -825,7 +719,7 @@ export default function QuanLyXuongPanel({
                   </tbody>
                 </table>
               </div>
-              <p className="text-[11px] font-semibold text-slate-500">
+              <p className="text-[13px] font-semibold text-slate-500">
                 Điền sản lượng cho mã bia cần sản xuất ngày {isoSangVn(planDate)} (dòng đổi tô vàng), rồi bấm Phát hành.
                 Xoá trống / ghi 0 một dòng đã phát hành = bỏ kế hoạch mã bia đó. Nhiều ngày một lúc: tải file mẫu, điền, nạp lại.
               </p>
@@ -834,13 +728,10 @@ export default function QuanLyXuongPanel({
 
           {/* Duyệt & Quản lý Đánh giá Sản lượng Ngày từ NV Sản xuất */}
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 bg-[#141A23] text-white flex flex-wrap items-center justify-between gap-2">
+            <div className="px-4 sm:px-5 py-4 border-b border-slate-200 text-slate-900 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
-                  GIÁM SÁT XƯỞNG · ĐÁNH GIÁ SẢN LƯỢNG THEO CA / NGÀY
-                </span>
                 <h3 className="text-base font-extrabold">
-                  Duyệt &amp; Quản Lý Dữ Liệu Đánh Giá Sản Lượng ({danhGia.length})
+                  Đánh giá sản lượng ({danhGia.length})
                 </h3>
               </div>
               <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-mono text-xs font-black">
@@ -865,7 +756,7 @@ export default function QuanLyXuongPanel({
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={cn(
-                              "px-2.5 py-0.5 rounded-full text-[11px] font-extrabold",
+                              "px-2.5 py-0.5 rounded-full text-[13px] font-extrabold",
                               ev.rating.includes("Chậm")
                                 ? "bg-rose-100 text-rose-800"
                                 : "bg-emerald-100 text-emerald-800",
@@ -874,15 +765,15 @@ export default function QuanLyXuongPanel({
                             {ev.rating}
                           </span>
                           {ev.approvalStatus === "approved" ? (
-                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-black">
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">
                               ✓ QL Xưởng đã duyệt{ev.approvedBy ? ` · ${ev.approvedBy}` : ""}
                             </span>
                           ) : ev.approvalStatus === "returned" ? (
-                            <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black">
+                            <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black">
                               ⚠ Đã trả lại{ev.rejectedReason ? `: ${ev.rejectedReason}` : ""}
                             </span>
                           ) : (
-                            <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black">
+                            <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-black">
                               ⏳ Chờ duyệt
                             </span>
                           )}
@@ -899,13 +790,13 @@ export default function QuanLyXuongPanel({
                       <div className="flex flex-wrap items-center gap-3 shrink-0">
                         <div className="flex items-center gap-4 font-mono pr-2">
                           <div className="text-right">
-                            <span className="text-[10px] text-slate-400 block">KẾ HOẠCH</span>
+                            <span className="text-xs text-slate-400 block">KẾ HOẠCH</span>
                             <span className="text-sm font-bold text-slate-700 tabular-nums">
                               {formatNumber(ev.plannedQty)} {p?.unit}
                             </span>
                           </div>
                           <div className="text-right">
-                            <span className="text-[10px] text-slate-400 block">THỰC CHIẾT</span>
+                            <span className="text-xs text-slate-400 block">THỰC CHIẾT</span>
                             <span className="text-sm font-black text-amber-700 tabular-nums">
                               {formatNumber(ev.actualBrewedQty)} {p?.unit}
                             </span>
@@ -916,7 +807,7 @@ export default function QuanLyXuongPanel({
                             type="button"
                             disabled={busy}
                             onClick={() => void onDuyetDanhGia(ev.id, "approved")}
-                            className="px-3 py-1.5 rounded-xl bg-[#141A23] hover:bg-slate-800 text-amber-300 text-xs font-extrabold flex items-center gap-1"
+                            className="px-3 py-1.5 rounded-xl bg-[#141A23] hover:bg-[#243044] text-amber-300 text-xs font-extrabold flex items-center gap-1"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt
                           </button>
@@ -925,12 +816,9 @@ export default function QuanLyXuongPanel({
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => {
-                              const lyDo = window.prompt(
-                                "Lý do trả lại / yêu cầu sửa đánh giá sản lượng:",
-                                "Số liệu sản lượng hoặc ghi chú ca chưa khớp",
-                              );
-                              if (lyDo?.trim()) void onDuyetDanhGia(ev.id, "returned", lyDo.trim());
+                            onClick={async () => {
+                              const lyDo = await hoiLyDo({ tieuDe: "Trả lại đánh giá sản lượng", goiY: ["Số liệu sản lượng hoặc ghi chú ca chưa khớp"] });
+                              if (lyDo) void onDuyetDanhGia(ev.id, "returned", lyDo);
                             }}
                             className="px-3 py-1.5 rounded-xl border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 text-xs font-extrabold flex items-center gap-1"
                           >
@@ -1003,13 +891,10 @@ export default function QuanLyXuongPanel({
             />
           ) : (
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 bg-[#141A23] text-white flex items-center justify-between">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-200 text-slate-900 flex items-center justify-between">
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-sky-400">
-                GIÁM SÁT TỒN BỒN CUỐI THÁNG · DUYỆT &amp; QUẢN LÝ DỮ LIỆU
-              </span>
               <h2 className="text-base font-extrabold">
-                Duyệt Kiểm Kê Bồn FST &amp; BBT ({kiemKeBon.length})
+                Kiểm kê bồn FST, BBT ({kiemKeBon.length})
               </h2>
             </div>
             <Database className="w-5 h-5 text-sky-400" />
@@ -1046,18 +931,18 @@ export default function QuanLyXuongPanel({
                             {kk.tankId} · {kk.month}
                           </span>
                           {kk.approvalStatus === "approved" ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">
                               ✍ Đã ký duyệt{kk.approvedBy ? ` · ${kk.approvedBy}` : ""}
                               {kiemKeBonCuaThang(kiemKeBon, kk.month).some((x) => x.id === kk.id)
                                 ? ` · 📌 Chốt T${kk.month.slice(5, 7)}/${kk.month.slice(0, 4)}`
                                 : ""}
                             </span>
                           ) : kk.approvalStatus === "returned" ? (
-                            <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black">
+                            <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black">
                               ⚠ Trả lại{kk.rejectedReason ? `: ${kk.rejectedReason}` : ""}
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black">
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-black">
                               ⏳ Chờ giám sát xưởng ký duyệt
                             </span>
                           )}
@@ -1080,7 +965,7 @@ export default function QuanLyXuongPanel({
                       ]}
                     />
                     <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-slate-400">
+                      <span className="text-[13px] font-semibold text-slate-400">
                         Người nhập: {kk.createdBy || "—"}
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -1097,7 +982,7 @@ export default function QuanLyXuongPanel({
                                 : `Ký duyệt và CHỐT bồn ${kk.tankId} tháng ${kk.month}: ${kk.liters} L?`;
                               if (window.confirm(hoi)) void onDuyetKiemKeBon(kk.id, "approved");
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-[#141A23] hover:bg-slate-800 text-amber-300 text-[11px] font-extrabold flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-lg bg-[#141A23] hover:bg-[#243044] text-amber-300 text-[13px] font-extrabold flex items-center gap-1"
                           >
                             <CheckCircle2 className="w-3 h-3" /> Ký duyệt & chốt tháng
                           </button>
@@ -1106,14 +991,11 @@ export default function QuanLyXuongPanel({
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => {
-                              const lyDo = window.prompt(
-                                `Lý do trả lại kiểm kê bồn ${kk.tankId}:`,
-                                "Số đo lít bồn hoặc ảnh thước đo chưa rõ",
-                              );
-                              if (lyDo?.trim()) void onDuyetKiemKeBon(kk.id, "returned", lyDo.trim());
+                            onClick={async () => {
+                              const lyDo = await hoiLyDo({ tieuDe: `Trả lại kiểm kê bồn ${kk.tankId}`, goiY: ["Số đo lít bồn hoặc ảnh thước đo chưa rõ"] });
+                              if (lyDo) void onDuyetKiemKeBon(kk.id, "returned", lyDo);
                             }}
-                            className="px-2.5 py-1 rounded-lg border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 text-[11px] font-extrabold flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-lg border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 text-[13px] font-extrabold flex items-center gap-1"
                           >
                             <RotateCcw className="w-3 h-3" /> Trả lại
                           </button>

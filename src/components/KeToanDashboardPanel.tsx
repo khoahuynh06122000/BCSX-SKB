@@ -19,6 +19,7 @@ import {
 } from "../lib/loBia";
 import { cn, formatNumber, homNayDiaPhuong } from "../lib/utils";
 import ONgay from "./ONgay";
+import { ThanhThe } from "./GiaoDien";
 
 interface Props {
   products: Product[];
@@ -122,97 +123,67 @@ export default function KeToanDashboardPanel({
 
   return (
     <div className="space-y-6 anim-view-enter">
-      {/* Sub-header & Tabs */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-black text-slate-900">
-            Dashboard Kế Toán · Kế Hoạch Sản Xuất vs Thực Xuất & Truy Xuất Lô
-          </p>
-          <p className="text-xs font-medium text-slate-500 mt-0.5">
-            Theo dõi realtime sản lượng kế hoạch, thực nhập 2 rào, thực xuất đi các nhà hàng/đối tác và tồn bồn FST/BBT.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
-          <button
-            type="button"
-            onClick={() => setSubTab("tong-quan")}
-            className={cn(
-              "px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all",
-              subTab === "tong-quan"
-                ? "bg-[#141A23] text-amber-300 shadow-sm"
-                : "text-slate-600 hover:text-slate-900 hover:bg-white/80",
-            )}
-          >
-            1. Dashboard Kế hoạch vs Thực xuất
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubTab("truy-xuat")}
-            className={cn(
-              "px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all",
-              subTab === "truy-xuat"
-                ? "bg-[#141A23] text-amber-300 shadow-sm"
-                : "text-slate-600 hover:text-slate-900 hover:bg-white/80",
-            )}
-          >
-            2. Truy xuất Lô & Kiểm kê FST/BBT
-          </button>
-        </div>
-      </div>
+      <ThanhThe
+        dang={subTab}
+        onChon={setSubTab}
+        the={[
+          { id: "tong-quan", nhan: "Kế hoạch và thực xuất" },
+          { id: "truy-xuat", nhan: "Truy xuất lô, tồn bồn" },
+        ]}
+      />
 
       {/* ================= TAB 1: DASHBOARD KẾ HOẠCH VS THỰC XUẤT ================= */}
       {subTab === "tong-quan" && (
         <div className="space-y-6 anim-view-enter">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-5 rounded-3xl bg-[#141A23] text-white shadow-lg card-lift">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">
-                KẾ HOẠCH SẢN XUẤT
+            <div className="p-5 rounded-3xl bg-white border border-slate-200 shadow-sm card-lift">
+              <span className="text-xs font-extrabold text-slate-600">
+                Kế hoạch sản xuất
               </span>
-              <p className="text-2xl font-black font-mono mt-1 tabular-nums">
+              <p className="text-2xl font-black font-mono text-slate-900 mt-1 tabular-nums">
                 {formatNumber(Math.round(kpi.totalPlanL * 10) / 10)}{" "}
                 <span className="text-sm font-bold text-slate-400">Lít</span>
               </p>
-              <p className="text-[11px] text-slate-300 mt-1">
+              <p className="text-[13px] text-slate-500 mt-1">
                 Xưởng đã giao: <strong>{formatNumber(Math.round(kpi.totalSentL * 10) / 10)} L</strong>
               </p>
             </div>
 
             <div className="p-5 rounded-3xl bg-white border border-emerald-200 shadow-sm card-lift">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">
-                THỰC NHẬP KHO TỔNG (2 RÀO)
+              <span className="text-xs font-extrabold text-emerald-700">
+                Thực nhập kho tổng
               </span>
               <p className="text-2xl font-black font-mono text-emerald-700 mt-1 tabular-nums">
                 {formatNumber(Math.round(kpi.totalRecL * 10) / 10)}{" "}
                 <span className="text-sm font-bold">Lít</span>
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-[13px] text-slate-500 mt-1">
                 Hoàn thành <strong className="text-emerald-700">{kpi.rate}%</strong> kế hoạch
               </p>
             </div>
 
             <div className="p-5 rounded-3xl bg-white border border-sky-200 shadow-sm card-lift">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-sky-700">
-                THỰC XUẤT BÁN & NỘI BỘ
+              <span className="text-xs font-extrabold text-sky-700">
+                Thực xuất bán và nội bộ
               </span>
               <p className="text-2xl font-black font-mono text-sky-700 mt-1 tabular-nums">
                 {formatNumber(Math.round(kpi.totalSoldL * 10) / 10)}{" "}
                 <span className="text-sm font-bold">Lít</span>
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-[13px] text-slate-500 mt-1">
                 Tổng sản lượng ra khỏi kho
               </p>
             </div>
 
             <div className="p-5 rounded-3xl bg-white border border-amber-200 shadow-sm card-lift">
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-700">
-                TỒN KHO + BỒN FST/BBT
+              <span className="text-xs font-extrabold text-amber-700">
+                Tồn kho và bồn FST/BBT
               </span>
               <p className="text-2xl font-black font-mono text-slate-900 mt-1 tabular-nums">
                 {formatNumber(Math.round((kpi.totalClosingL + kpi.totalTankL) * 10) / 10)}{" "}
                 <span className="text-sm font-bold text-slate-400">Lít</span>
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-[13px] text-slate-500 mt-1">
                 Kho: <strong>{formatNumber(Math.round(kpi.totalClosingL))}L</strong> · Bồn chốt T{nhanThang}:{" "}
                 {bonThang.length ? (
                   <strong>{formatNumber(kpi.totalTankL)}L</strong>
@@ -229,7 +200,7 @@ export default function KeToanDashboardPanel({
                 <BarChart3 className="w-5 h-5 text-amber-600" />
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900">
-                    Đối Chiếu Kế Hoạch Sản Xuất & Thực Xuất Theo Mặt Hàng
+                    Kế hoạch và thực xuất theo mặt hàng
                   </h2>
                   <p className="text-xs text-slate-500">
                     Để trống ngày để xem toàn bộ, hoặc chọn 1 ngày để soi kế hoạch ngày đó.
@@ -296,7 +267,7 @@ export default function KeToanDashboardPanel({
                         </span>
                       </div>
 
-                      <div className="space-y-1.5 text-[11px] font-mono">
+                      <div className="space-y-1.5 text-[13px] font-mono">
                         {[
                           { label: "Kế hoạch", w: wPlan, val: r.plannedQty, cls: "bg-slate-800", txt: "text-slate-700" },
                           { label: "Xưởng giao", w: wSent, val: r.sentFromBrewery, cls: "bg-amber-500", txt: "text-amber-800" },
@@ -332,13 +303,10 @@ export default function KeToanDashboardPanel({
       {subTab === "truy-xuat" && (
         <div className="space-y-6 anim-view-enter">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 bg-[#141A23] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="px-4 sm:px-5 py-4 border-b border-slate-200 text-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
-                  BATCH TRACEABILITY · TRUY XUẤT REALTIME
-                </span>
                 <h2 className="text-base font-extrabold">
-                  Truy Xuất Hành Trình Từng Lô Bia (Nhập ➔ Điểm Bán / Nhà Hàng)
+                  Truy xuất từng lô bia, từ lúc nhập tới nơi bán
                 </h2>
               </div>
               <div className="relative w-full sm:w-64">
@@ -348,7 +316,7 @@ export default function KeToanDashboardPanel({
                   value={lotQuery}
                   onChange={(e) => setLotQuery(e.target.value)}
                   placeholder="Gõ mã lô cần truy xuất..."
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-bold text-white placeholder-slate-400 outline-none focus:border-amber-400"
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-medium text-slate-900 outline-none focus:border-primary"
                 />
               </div>
             </div>
@@ -373,7 +341,7 @@ export default function KeToanDashboardPanel({
                           {tr.productName}
                         </span>
                         {tr.sourceSlips.length > 0 && (
-                          <span className="text-[11px] font-mono text-slate-500">
+                          <span className="text-[13px] font-mono text-slate-500">
                             (Nguồn: {tr.sourceSlips.join(", ")})
                           </span>
                         )}
@@ -407,7 +375,7 @@ export default function KeToanDashboardPanel({
                               {formatNumber(d.quantity)} {tr.unit}
                             </strong>
                             {d.inTransitQty > 0 && (
-                              <span className="ml-1 text-[10px] text-amber-600">
+                              <span className="ml-1 text-xs text-amber-600">
                                 (đang giao {formatNumber(d.inTransitQty)})
                               </span>
                             )}

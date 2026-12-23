@@ -96,7 +96,7 @@ function KhungVe({ onDoi }: { onDoi: (cacNet: Diem[][]) => void }) {
           />
         </svg>
         {!cacNet.length && (
-          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-bold text-slate-300">
+          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-bold text-slate-500">
             Ký vào đây
           </p>
         )}
@@ -104,7 +104,7 @@ function KhungVe({ onDoi }: { onDoi: (cacNet: Diem[][]) => void }) {
       <button
         type="button"
         onClick={() => doi([])}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-[11px] font-extrabold text-slate-600 hover:bg-slate-50"
+        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-[13px] font-extrabold text-slate-600 hover:bg-slate-50"
       >
         <Eraser className="h-3.5 w-3.5" /> Xoá, ký lại
       </button>
@@ -139,9 +139,9 @@ export function DangKyChuKy({
   return createPortal(
     <div className="fixed inset-0 z-[400] flex items-start sm:items-center justify-center overflow-y-auto bg-slate-900/70 p-3 backdrop-blur-sm">
       <div className="w-full max-w-xl rounded-3xl bg-white shadow-2xl anim-modal-enter">
-        <div className="flex items-start justify-between gap-3 rounded-t-3xl bg-[#141A23] px-5 py-4 text-white">
+        <div className="flex items-start justify-between gap-3 rounded-t-3xl bg-[#141A23] px-5 py-4 text-[#fff]">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+            <p className="text-xs font-black text-amber-400">
               Chữ ký điện tử · {laDoiMau ? "đổi mẫu" : "đăng ký lần đầu"}
             </p>
             <h2 className="text-base font-extrabold">Đăng ký chữ ký của anh/chị</h2>
@@ -160,7 +160,7 @@ export function DangKyChuKy({
           <KhungVe onDoi={setCacNet} />
           <div className="rounded-2xl bg-slate-50 px-4 py-3 text-xs">
             <p className="font-black text-slate-900">{ten || "(chưa có họ tên)"}</p>
-            <p className="font-mono text-[11px] text-slate-500">{email}</p>
+            <p className="font-mono text-[13px] text-slate-500">{email}</p>
           </div>
           <label className="flex items-start gap-2.5 text-xs font-semibold leading-relaxed text-slate-700">
             <input
@@ -176,7 +176,7 @@ export function DangKyChuKy({
             </span>
           </label>
           {!du && cacNet.length > 0 && (
-            <p className="text-[11px] font-bold text-amber-700">Chữ ký quá ngắn — ký đầy đủ như trên giấy.</p>
+            <p className="text-[13px] font-bold text-amber-700">Chữ ký quá ngắn — ký đầy đủ như trên giấy.</p>
           )}
           <button
             type="button"
@@ -193,7 +193,7 @@ export function DangKyChuKy({
             Lưu chữ ký
           </button>
           {!ten && (
-            <p className="text-center text-[11px] font-bold text-rose-600">
+            <p className="text-center text-[13px] font-bold text-rose-600">
               Tài khoản chưa có họ tên — nhờ admin điền họ tên trước khi đăng ký chữ ký.
             </p>
           )}
@@ -254,9 +254,9 @@ export function HopKy({
   return createPortal(
     <div className="fixed inset-0 z-[400] flex items-start sm:items-center justify-center overflow-y-auto bg-slate-900/70 p-3 backdrop-blur-sm">
       <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl anim-modal-enter">
-        <div className="flex items-start justify-between gap-3 rounded-t-3xl bg-[#141A23] px-5 py-4 text-white">
+        <div className="flex items-start justify-between gap-3 rounded-t-3xl bg-[#141A23] px-5 py-4 text-[#fff]">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">Ký điện tử</p>
+            <p className="text-xs font-black text-amber-400">Ký điện tử</p>
             <h2 className="text-sm font-extrabold">{yeuCau.tieuDe}</h2>
           </div>
           <button type="button" onClick={onHuy} className="rounded-xl bg-white/10 p-2 hover:bg-white/20" aria-label="Huỷ">
@@ -278,11 +278,11 @@ export function HopKy({
           ) : (
             <>
               <div className="rounded-2xl border border-slate-200 px-4 py-3 text-center">
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{yeuCau.vaiTro}</p>
+                <p className="text-xs font-black text-slate-400">{yeuCau.vaiTro}</p>
                 <HinhChuKy mau={mau} className="mx-auto h-20 w-full max-w-[260px]" />
                 <p className="text-sm font-black text-slate-900">{ten}</p>
               </div>
-              <p className="text-[11px] font-semibold leading-relaxed text-slate-600">
+              <p className="text-[13px] font-semibold leading-relaxed text-slate-600">
                 Tôi đã kiểm tra và xác nhận nội dung chứng từ trên. Nhập mã PIN để ký.
               </p>
               <input
@@ -344,13 +344,13 @@ export function KhoiKyBienBan({
     };
   }, [noiDung]);
   return (
-    <div className="grid grid-cols-2 gap-2 text-[11px]">
+    <div className="grid grid-cols-2 gap-2 text-[13px]">
       {cot.map(({ nhan, sig }) => {
         if (!sig) {
           return (
             <div key={nhan} className="rounded-xl border border-dashed border-slate-300 bg-white p-2 text-center">
-              <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">{nhan}</p>
-              <p className="py-3 text-[10px] font-bold text-slate-300">Chưa ký</p>
+              <p className="text-xs font-black text-slate-400">{nhan}</p>
+              <p className="py-3 text-xs font-bold text-slate-500">Chưa ký</p>
             </div>
           );
         }
@@ -364,19 +364,19 @@ export function KhoiKyBienBan({
               khop === false ? "border-rose-400 bg-rose-50/50" : "border-emerald-300",
             )}
           >
-            <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">{nhan}</p>
+            <p className="text-xs font-black text-slate-500">{nhan}</p>
             {mau ? (
               <HinhChuKy mau={mau} className="mx-auto h-12 w-full max-w-[200px]" />
             ) : (
               <p className="py-3 font-black text-emerald-700">✓ Đã ký</p>
             )}
             <p className="font-black text-slate-900">{sig.name}</p>
-            {sig.maNv && <p className="text-[10px] font-bold text-slate-700">Mã NV: {sig.maNv}</p>}
-            <p className="text-[10px] font-bold text-slate-700">Ký lúc: {gioKy(sig.signedAt)}</p>
-            {sig.emailCty && <p className="text-[9px] text-slate-500 break-all">{sig.emailCty}</p>}
-            {sig.xacThuc === XAC_THUC_KY && <p className="font-mono text-[9px] text-slate-500">Google + PIN</p>}
-            {khop === true && <p className="text-[9px] font-bold text-emerald-700">✓ Nội dung nguyên vẹn từ lúc ký</p>}
-            {khop === false && <p className="text-[9px] font-black text-rose-700">⚠ Nội dung ĐÃ ĐỔI sau khi ký</p>}
+            {sig.maNv && <p className="text-xs font-bold text-slate-700">Mã NV: {sig.maNv}</p>}
+            <p className="text-xs font-bold text-slate-700">Ký lúc: {gioKy(sig.signedAt)}</p>
+            {sig.emailCty && <p className="text-xs text-slate-500 break-all">{sig.emailCty}</p>}
+            {sig.xacThuc === XAC_THUC_KY && <p className="font-mono text-xs text-slate-500">Google + PIN</p>}
+            {khop === true && <p className="text-xs font-bold text-emerald-700">✓ Nội dung nguyên vẹn từ lúc ký</p>}
+            {khop === false && <p className="text-xs font-black text-rose-700">⚠ Nội dung ĐÃ ĐỔI sau khi ký</p>}
           </div>
         );
       })}

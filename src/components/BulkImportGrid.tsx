@@ -238,12 +238,12 @@ export default function BulkImportGrid({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={downloadTemplate}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-[10px] font-black uppercase tracking-widest hover:border-primary transition-all flex items-center gap-1.5"
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-black hover:border-primary transition-all flex items-center gap-1.5"
           >
             <FileDown className="w-3.5 h-3.5" /> Tải mẫu Excel
           </button>
 
-          <label className="px-3 py-2 rounded-xl bg-primary/10 text-primary border border-primary/20 text-[10px] font-black uppercase tracking-widest hover:bg-primary/20 transition-all flex items-center gap-1.5 cursor-pointer">
+          <label className="px-3 py-2 rounded-xl bg-primary/10 text-primary border border-primary/20 text-xs font-black hover:bg-primary/20 transition-all flex items-center gap-1.5 cursor-pointer">
             <FileUp className="w-3.5 h-3.5" /> Nạp Excel
             <input
               ref={fileRef}
@@ -256,7 +256,7 @@ export default function BulkImportGrid({
 
           <button
             onClick={clearAll}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-rose-500 hover:border-rose-200 transition-all flex items-center gap-1.5"
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-black text-slate-500 hover:text-rose-500 hover:border-rose-200 transition-all flex items-center gap-1.5"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Xoá hết
           </button>
@@ -264,7 +264,7 @@ export default function BulkImportGrid({
       </div>
 
       {importNote && (
-        <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] font-bold text-blue-700">
+        <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[13px] font-bold text-blue-700">
           {importNote}
         </div>
       )}
@@ -274,7 +274,7 @@ export default function BulkImportGrid({
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <div className="flex items-center gap-2 shrink-0">
             <Layers className="w-4 h-4 text-amber-600" />
-            <span className="text-[10px] font-black text-amber-800 uppercase tracking-widest">
+            <span className="text-xs font-black text-amber-800">
               Mã lô chung
             </span>
           </div>
@@ -285,7 +285,7 @@ export default function BulkImportGrid({
             className="flex-1 px-3 py-2 bg-white border border-amber-200 rounded-xl text-sm font-bold outline-none focus:border-amber-500 transition-all"
           />
         </div>
-        <p className="text-[10px] font-bold text-amber-700 leading-relaxed">
+        <p className="text-xs font-bold text-amber-700 leading-relaxed">
           Tự điền cho mọi dòng chưa có mã lô riêng. Dòng nào khác lô thì gõ thẳng
           vào ô Mã lô của dòng đó. Không bắt buộc — để trống vẫn lưu được.
         </p>
@@ -297,16 +297,16 @@ export default function BulkImportGrid({
           <table className="w-full text-left">
             <thead className="bg-slate-50">
               <tr>
-                <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                <th className="py-3 px-4 text-xs font-black text-slate-400">
                   Loại bia
                 </th>
-                <th className="py-3 px-3 text-[9px] font-black text-slate-400 uppercase tracking-widest text-right whitespace-nowrap">
+                <th className="py-3 px-3 text-xs font-black text-slate-400 text-right whitespace-nowrap">
                   Tồn hiện tại
                 </th>
-                <th className="py-3 px-3 text-[9px] font-black text-slate-400 uppercase tracking-widest w-[130px]">
+                <th className="py-3 px-3 text-xs font-black text-slate-400 w-[130px]">
                   Số lượng
                 </th>
-                <th className="py-3 px-3 text-[9px] font-black text-slate-400 uppercase tracking-widest w-[160px]">
+                <th className="py-3 px-3 text-xs font-black text-slate-400 w-[160px]">
                   Mã lô
                 </th>
               </tr>
@@ -335,7 +335,7 @@ export default function BulkImportGrid({
                           <p className="text-[13px] font-bold text-slate-900 truncate">
                             {p.name}
                           </p>
-                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                          <p className="text-xs font-bold text-slate-400">
                             {p.category} · {p.unit}
                           </p>
                         </div>
@@ -385,11 +385,11 @@ export default function BulkImportGrid({
 
       {/* Tổng kết */}
       <div className="flex items-center justify-between px-1">
-        <p className="text-[11px] font-bold text-slate-500">
+        <p className="text-[13px] font-bold text-slate-500">
           Đã điền <strong className="text-slate-900">{filledCount}</strong> /{" "}
           {products.length} loại
         </p>
-        <p className="text-[11px] font-bold text-slate-500">
+        <p className="text-[13px] font-bold text-slate-500">
           Tổng quy đổi:{" "}
           <strong className="text-slate-900">{formatNumber(totalLiters)} L</strong>
         </p>

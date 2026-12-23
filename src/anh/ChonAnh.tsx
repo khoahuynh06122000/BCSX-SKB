@@ -84,7 +84,7 @@ export default function ChonAnh({ ds, onDoi }: Props) {
       {ds.map((t, i) => (
         <div key={t.id} className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
           <img src={t.du} alt={`Ảnh ${i + 1}`} className="w-full max-h-[60vh] object-contain" />
-          <span className="absolute top-2 left-2 px-2 py-1 rounded-lg bg-slate-900/70 text-white text-[9px] font-black uppercase tracking-widest">
+          <span className="absolute top-2 left-2 px-2 py-1 rounded-lg bg-slate-900/70 text-white text-xs font-black">
             Ảnh {i + 1}/{ds.length} · chưa lưu
           </span>
           <button

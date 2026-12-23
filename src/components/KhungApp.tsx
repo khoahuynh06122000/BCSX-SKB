@@ -1,0 +1,230 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
+ * KHUNG APP: cột menu, thanh tiêu đề, thanh nút dưới đáy điện thoại (23/12/2026)
+ *
+ * Tên màn chỉ ghi MỘT lần, ở thanh tiêu đề — các phân hệ không tự vẽ thêm thẻ
+ * tiêu đề của mình nữa, để dữ liệu nằm ngay dưới thanh.
+ */
+
+import type { ReactNode } from "react";
+import { Beer, LogOut, Menu, Moon, Sun, X, type LucideIcon } from "lucide-react";
+import { cn } from "../lib/utils";
+
+export interface MucMenu {
+  id: string;
+  label: string;
+  /** Nhãn ngắn cho thanh nút dưới đáy điện thoại. */
+  ngan?: string;
+  icon: LucideIcon;
+  badge: number;
+}
+export interface NhomMenu {
+  id: string;
+  title: string;
+  items: MucMenu[];
+}
+
+const VIEN_FOCUS = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary";
+
+export function ThanhBen({
+  mo,
+  onDong,
+  nhom,
+  dang,
+  onMo,
+  ten,
+  vaiTro,
+  onHoSo,
+  onDangXuat,
+  maBuild,
+}: {
+  mo: boolean;
+  onDong: () => void;
+  nhom: NhomMenu[];
+  dang: string;
+  onMo: (id: string) => void;
+  ten: string;
+  vaiTro: string;
+  onHoSo: () => void;
+  onDangXuat: () => void;
+  maBuild: string;
+}) {
+  return (
+    <>
+      {mo && <div onClick={onDong} className="fixed inset-0 bg-slate-950/50 dark:bg-black/60 z-40 lg:hidden" />}
+      <aside
+        className={cn(
+          "sidebar-vao fixed inset-y-0 left-0 z-50 w-72 lg:w-60 bg-white border-r border-slate-200 shrink-0 flex flex-col",
+          "transition-transform duration-200 lg:relative lg:translate-x-0",
+          !mo && "-translate-x-full lg:hidden",
+        )}
+      >
+        <div className="flex items-center gap-3 px-4 pt-[calc(14px+env(safe-area-inset-top))] pb-3">
+          <div className="w-9 h-9 bg-amber-500 rounded-lg flex items-center justify-center text-[#141A23] shrink-0">
+            <Beer className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-bold text-slate-900 font-serif italic leading-tight">Bia Bà Nà</p>
+            {/* Mã commit của bản đang chạy — đối chiếu là biết app đã lên bản mới chưa. */}
+            <p className="text-xs text-slate-400" title="Mã commit của bản đang chạy">
+              build {maBuild}
+            </p>
+          </div>
+          <button type="button" onClick={onDong} aria-label="Đóng menu" className="lg:hidden w-11 h-11 -mr-2 flex items-center justify-center text-slate-500">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto custom-scrollbar px-2 pb-3" aria-label="Menu chính">
+          {nhom.map((g, k) => (
+            <div key={g.id} className={k ? "mt-4" : ""}>
+              {g.title && <p className="px-3 mb-1 text-[13px] font-semibold text-slate-400">{g.title}</p>}
+              {g.items.map((m) => {
+                const chon = m.id === dang;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-current={chon ? "page" : undefined}
+                    onClick={() => onMo(m.id)}
+                    className={cn(
+                      "w-full flex items-center gap-3 px-3 min-h-11 lg:min-h-10 rounded-lg text-left text-sm transition-colors",
+                      VIEN_FOCUS,
+                      chon ? "bg-amber-100 text-slate-900 font-bold" : "text-slate-700 font-medium hover:bg-slate-100",
+                    )}
+                  >
+                    <m.icon className={cn("w-[18px] h-[18px] shrink-0", chon ? "text-primary" : "text-slate-400")} />
+                    <span className="flex-1 min-w-0 truncate">{m.label}</span>
+                    {m.badge > 0 && (
+                      <span className="text-[13px] font-bold tabular-nums text-primary">{m.badge}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="border-t border-slate-200 p-2 pb-[calc(8px+env(safe-area-inset-bottom))] flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onHoSo}
+            title="Hồ sơ và chữ ký của tôi"
+            className={cn("flex-1 min-w-0 flex items-center gap-2.5 p-2 rounded-lg hover:bg-slate-100 text-left", VIEN_FOCUS)}
+          >
+            <span className="w-9 h-9 shrink-0 rounded-full bg-amber-100 text-primary flex items-center justify-center font-bold">
+              {ten.charAt(0).toUpperCase()}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-slate-900 truncate">{ten}</span>
+              <span className="block text-xs text-slate-500 truncate">{vaiTro}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onDangXuat}
+            aria-label="Đăng xuất"
+            title="Đăng xuất"
+            className={cn("w-11 h-11 shrink-0 flex items-center justify-center rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50", VIEN_FOCUS)}
+          >
+            <LogOut className="w-[18px] h-[18px]" />
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+export function ThanhTren({
+  tieuDe,
+  onMenu,
+  soViec,
+  onViec,
+  toi,
+  onDoiNen,
+  children,
+}: {
+  tieuDe: string;
+  onMenu: () => void;
+  /** Số việc đang chờ; 0 hoặc đang đứng ở màn Việc thì không hiện. */
+  soViec: number;
+  onViec: () => void;
+  toi: boolean;
+  onDoiNen: () => void;
+  /** Ô "Xem như" của admin. */
+  children?: ReactNode;
+}) {
+  const nutVuong =
+    "w-11 h-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-amber-400";
+  return (
+    <header className="topbar-vao bg-[#141A23] text-[#fff] flex items-center gap-1 sm:gap-2 px-2 sm:px-4 pt-[env(safe-area-inset-top)] sticky top-0 z-30">
+      <button type="button" onClick={onMenu} aria-label="Đóng / mở menu" className={nutVuong}>
+        <Menu className="w-5 h-5" />
+      </button>
+      <h1 className="flex-1 min-w-0 truncate text-base sm:text-lg font-bold py-3">{tieuDe}</h1>
+      {soViec > 0 && (
+        <button
+          type="button"
+          onClick={onViec}
+          className="hidden sm:inline-flex items-center min-h-10 px-3 rounded-lg text-sm font-semibold text-amber-300 hover:bg-white/10"
+        >
+          {soViec} việc đang chờ
+        </button>
+      )}
+      {children}
+      <button type="button" onClick={onDoiNen} aria-label={toi ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"} className={nutVuong}>
+        {toi ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5" />}
+      </button>
+    </header>
+  );
+}
+
+/** Thanh nút dưới đáy, chỉ điện thoại / máy bảng đứng. Nằm TRONG dòng chảy nên không đè nội dung. */
+export function ThanhDuoi({
+  muc,
+  dang,
+  onMo,
+  onMenu,
+}: {
+  muc: MucMenu[];
+  dang: string;
+  onMo: (id: string) => void;
+  onMenu: () => void;
+}) {
+  const o =
+    "relative flex-1 min-w-0 min-h-14 flex flex-col items-center justify-center gap-0.5 px-1 text-xs leading-tight focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary";
+  return (
+    <nav
+      aria-label="Màn hay dùng"
+      className="lg:hidden shrink-0 flex bg-white border-t border-slate-200 pb-[env(safe-area-inset-bottom)] relative z-30"
+    >
+      {muc.map((m) => (
+        <button
+          key={m.id}
+          type="button"
+          aria-current={m.id === dang ? "page" : undefined}
+          onClick={() => onMo(m.id)}
+          className={cn(o, m.id === dang ? "text-primary font-bold" : "text-slate-600 font-medium")}
+        >
+          <span className="relative">
+            <m.icon className="w-5 h-5" />
+            {m.badge > 0 && (
+              <span className="absolute -top-1.5 left-3 min-w-4 px-1 rounded-full bg-[#e11d48] text-[#fff] text-[13px] leading-4 font-bold tabular-nums text-center">
+                {m.badge}
+              </span>
+            )}
+          </span>
+          <span className="truncate max-w-full">{m.ngan || m.label}</span>
+        </button>
+      ))}
+      <button type="button" onClick={onMenu} className={cn(o, "text-slate-600 font-medium")}>
+        <Menu className="w-5 h-5" />
+        Menu
+      </button>
+    </nav>
+  );
+}

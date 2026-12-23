@@ -191,15 +191,15 @@ export default function DieuChinhCongNo({
           <Scale className="w-4 h-4 text-primary" />
           Điều chỉnh công nợ · xuất nhầm đơn vị
           {daGhi.length > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] text-slate-500">
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-xs text-slate-500">
               {daGhi.length} lần
             </span>
           )}
         </span>
-        <span className="text-[11px] font-black uppercase tracking-widest text-slate-400 group-open:hidden">
+        <span className="text-[13px] font-black text-slate-400 group-open:hidden">
           Bung ra
         </span>
-        <span className="text-[11px] font-black uppercase tracking-widest text-slate-400 hidden group-open:inline">
+        <span className="text-[13px] font-black text-slate-400 hidden group-open:inline">
           Thu lại
         </span>
       </summary>
@@ -222,13 +222,13 @@ export default function DieuChinhCongNo({
           <div className="space-y-3">
             <div className="grid sm:grid-cols-2 gap-3">
               <label className="space-y-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <span className="text-xs font-black text-slate-400">
                   Ngày giao gốc (đơn bị nhầm)
                 </span>
                 <ONgay value={yc.ngayGoc} onChange={(v) => sua({ ngayGoc: v })} className={O} />
               </label>
               <div className="space-y-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <span className="text-xs font-black text-slate-400">
                   Vào tệp TEMPLATE của đợt
                 </span>
                 {dotMo.length > 1 ? (
@@ -255,7 +255,7 @@ export default function DieuChinhCongNo({
 
             <div className="grid sm:grid-cols-[1fr_auto_1fr] gap-3 items-end">
               <label className="space-y-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-rose-500">
+                <span className="text-xs font-black text-rose-500">
                   Đơn vị đã xuất nhầm · giảm
                 </span>
                 <select value={yc.tuDoiTac} onChange={(e) => sua({ tuDoiTac: e.target.value })} className={O}>
@@ -270,7 +270,7 @@ export default function DieuChinhCongNo({
               </label>
               <ArrowRight className="hidden sm:block w-5 h-5 text-slate-300 mb-3" />
               <label className="space-y-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">
+                <span className="text-xs font-black text-emerald-600">
                   Đơn vị đúng · tăng
                 </span>
                 <select value={yc.sangDoiTac} onChange={(e) => sua({ sangDoiTac: e.target.value })} className={O}>
@@ -288,7 +288,7 @@ export default function DieuChinhCongNo({
               yc.sangDoiTac &&
               maBpCua(yc.tuDoiTac) &&
               maBpCua(yc.tuDoiTac) === maBpCua(yc.sangDoiTac) && (
-                <p className="text-[11px] font-bold text-amber-600">
+                <p className="text-[13px] font-bold text-amber-600">
                   Hai đơn vị cùng mã BP {maBpCua(yc.tuDoiTac)} — hóa đơn không đổi, chỉ sửa
                   số theo dõi từng bộ phận.
                 </p>
@@ -296,7 +296,7 @@ export default function DieuChinhCongNo({
 
             {donGoc.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold text-slate-400">
+                <span className="text-[13px] font-bold text-slate-400">
                   Đã xuất cho đơn vị này ngày {ngayCham(yc.ngayGoc)}:
                 </span>
                 {donGoc.map((g) => (
@@ -311,7 +311,7 @@ export default function DieuChinhCongNo({
                         ],
                       })
                     }
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-black text-slate-600 hover:border-primary hover:text-primary"
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-[13px] font-black text-slate-600 hover:border-primary hover:text-primary"
                   >
                     + {g.ten} · {formatNumber(g.soLuong)}
                   </button>
@@ -364,14 +364,14 @@ export default function DieuChinhCongNo({
               <button
                 type="button"
                 onClick={() => sua({ dong: [...yc.dong, { productId: "", soLuong: 0 }] })}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-widest text-slate-500 hover:bg-slate-100"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[13px] font-black text-slate-500 hover:bg-slate-100"
               >
                 <Plus className="w-3.5 h-3.5" /> Thêm mặt hàng
               </button>
             </div>
 
             <label className="block space-y-1">
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+              <span className="text-xs font-black text-slate-400">
                 Lý do
               </span>
               <input
@@ -383,11 +383,11 @@ export default function DieuChinhCongNo({
             </label>
 
             <div className="flex flex-wrap items-center gap-3 justify-end">
-              {loi && <p className="mr-auto text-[11px] font-bold text-rose-600">{loi}</p>}
+              {loi && <p className="mr-auto text-[13px] font-bold text-rose-600">{loi}</p>}
               <button
                 onClick={ghi}
                 disabled={!!loi || dangGhi}
-                className="px-4 py-2.5 rounded-lg bg-slate-900 text-white text-[11px] font-black uppercase tracking-widest hover:brightness-125 disabled:opacity-40"
+                className="px-4 py-2.5 rounded-lg bg-slate-900 text-white text-[13px] font-black hover:brightness-125 disabled:opacity-40"
               >
                 {dangGhi ? "Đang ghi..." : "Ghi điều chỉnh"}
               </button>
@@ -401,7 +401,7 @@ export default function DieuChinhCongNo({
               <thead className="bg-slate-50">
                 <tr>
                   {["Ngày ghi", "Giao gốc", "Giảm", "Tăng", "Mặt hàng", "Lý do", ""].map((h, i) => (
-                    <th key={i} className="px-3 py-2 text-[10px] font-black uppercase tracking-wide text-slate-400">
+                    <th key={i} className="px-3 py-2 text-xs font-black text-slate-400">
                       {h}
                     </th>
                   ))}
@@ -428,7 +428,7 @@ export default function DieuChinhCongNo({
                       <td className="px-3 py-2 text-slate-500 whitespace-normal min-w-[180px]">{g.dau.lyDo}</td>
                       <td className="px-3 py-2 text-right">
                         {khoa ? (
-                          <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                          <span className="text-xs font-black text-slate-400">
                             Đã vào hóa đơn
                           </span>
                         ) : (

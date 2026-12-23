@@ -43,7 +43,7 @@ export function formatNumber(num: number | string | null | undefined) {
   const parsed = typeof num === 'string' ? parseFloat(num) : num;
   if (isNaN(parsed)) return "0";
   // Round to at most 4 decimal places to discard double precision floating point noise, e.g. 5728.800000000001 -> 5728.8
-  const rounded = Math.round(parsed * 10000) / 10000;
+  const rounded = Math.round(parsed * 10000) / 10000 || 0; // `|| 0`: bỏ dấu của "-0"
   return new Intl.NumberFormat('vi-VN', {
     maximumFractionDigits: 4,
   }).format(rounded);
@@ -68,4 +68,14 @@ export function ngayGioDiaPhuong(ngay?: string, luc: Date = new Date()): string 
 /** Ngày hôm nay theo giờ máy, `yyyy-MM-dd` (không qua UTC). */
 export function homNayDiaPhuong(luc: Date = new Date()): string {
   return ngayGioDiaPhuong(undefined, luc).slice(0, 10);
+}
+
+/**
+ * Đọc số người Việt gõ: "12,5" và "12.5" đều là mười hai phẩy năm. Trả `null`
+ * khi chuỗi không phải một số — không đoán.
+ */
+export function docSoGo(chu: string): number | null {
+  const s = chu.trim().replace(/\s/g, "").replace(",", ".");
+  if (s === "") return 0;
+  return /^\d+(\.\d*)?$|^\.\d+$/.test(s) ? Number(s) : null;
 }

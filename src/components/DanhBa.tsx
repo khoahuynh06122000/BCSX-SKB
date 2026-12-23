@@ -271,7 +271,7 @@ export default function DanhBa({ laAdmin, uid, email, taiKhoan, bao }: Props) {
                   setSoHien(60);
                 }}
                 className={cn(
-                  "px-3 py-2 rounded-full text-[11px] font-black uppercase tracking-wide border transition-all",
+                  "px-3 py-2 rounded-full text-[13px] font-black border transition-all",
                   loc === k
                     ? "bg-slate-900 text-white border-slate-900"
                     : "bg-white text-slate-500 border-slate-200 hover:text-slate-900",
@@ -299,14 +299,14 @@ export default function DanhBa({ laAdmin, uid, email, taiKhoan, bao }: Props) {
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-black text-slate-900 truncate">{r.ho_ten}</p>
               {r.chuc_danh && <p className="text-[12px] font-bold text-slate-600 truncate">{r.chuc_danh}</p>}
-              {r.bo_phan && <p className="text-[11px] font-medium text-slate-400 truncate">{r.bo_phan}</p>}
+              {r.bo_phan && <p className="text-[13px] font-medium text-slate-400 truncate">{r.bo_phan}</p>}
               {laAdmin && r.coTaiKhoan && (
-                <p className="text-[11px] font-black text-emerald-700 mt-0.5">👤 Có tài khoản app</p>
+                <p className="text-[13px] font-black text-emerald-700 mt-0.5">👤 Có tài khoản app</p>
               )}
-              {r.dang_lam === false && <p className="text-[11px] font-black text-rose-600">Đã nghỉ việc</p>}
+              {r.dang_lam === false && <p className="text-[13px] font-black text-rose-600">Đã nghỉ việc</p>}
             </div>
             {r.cap_do && (
-              <span className="shrink-0 px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-black text-slate-600">
+              <span className="shrink-0 px-2 py-0.5 rounded-full bg-slate-100 text-xs font-black text-slate-600">
                 Cấp {r.cap_do}
               </span>
             )}
@@ -430,16 +430,16 @@ function HoSoNhanVien({
       title={`${p.ho_ten}${p.chuc_danh ? ` — ${p.chuc_danh}` : ""}`}
     >
       <div
-        className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-white text-[11px] font-black"
+        className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-white text-[13px] font-black"
         style={{ background: mauTen(p.ho_ten) }}
       >
         {chuCaiDau(p.ho_ten)}
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-[12px] font-black text-slate-900 truncate">{p.ho_ten}</p>
-        {p.chuc_danh && <p className="text-[11px] font-medium text-slate-500 truncate">{p.chuc_danh}</p>}
+        {p.chuc_danh && <p className="text-[13px] font-medium text-slate-500 truncate">{p.chuc_danh}</p>}
       </div>
-      <span className="shrink-0 min-w-7 px-1.5 py-0.5 rounded-full bg-slate-100 text-[11px] font-black text-slate-600 text-center">
+      <span className="shrink-0 min-w-7 px-1.5 py-0.5 rounded-full bg-slate-100 text-[13px] font-black text-slate-600 text-center">
         {p.so_duoi || 0}
       </span>
     </div>
@@ -470,7 +470,7 @@ function HoSoNhanVien({
             {r.cap_do &&
               dong(
                 "Cấp",
-                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-black">Cấp {r.cap_do}</span>,
+                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[13px] font-black">Cấp {r.cap_do}</span>,
               )}
             {dong("Mã nhân viên", r.ma_nv)}
             {dong("Đơn vị", r.bo_phan)}
@@ -519,7 +519,7 @@ function HoSoNhanVien({
           )}
         </div>
         <div className="p-6 bg-slate-50/70 space-y-3 md:border-l border-slate-100">
-          <h3 className="text-[12px] font-black uppercase tracking-widest text-slate-500">Sơ đồ vị trí</h3>
+          <h3 className="text-[12px] font-black text-slate-500">Sơ đồ vị trí</h3>
           <div className="space-y-2">
             {ql.map((p, i) => nut({ ...p, so_duoi: soDuoiQuyen(p.ma_nv, p.so_duoi, ds) }, i, false))}
             {nut(
@@ -528,7 +528,7 @@ function HoSoNhanVien({
               true,
             )}
           </div>
-          <p className="text-[11px] font-bold text-slate-400">
+          <p className="text-[13px] font-bold text-slate-400">
             {ql.length
               ? "Số bên phải = số người quản lý trực tiếp."
               : "Chưa có sơ đồ quản lý — danh bạ sẽ cập nhật ở lần đồng bộ tới."}
@@ -598,7 +598,7 @@ function KhungGan({
         return (
           <div key={t.uid} className="space-y-1.5">
             {dauNhom && (
-              <p className="pt-2 text-[11px] font-black uppercase tracking-widest text-slate-400">
+              <p className="pt-2 text-[13px] font-black text-slate-400">
                 {nhom} ({chua.filter((x) => tenVaiTro(x.role) === nhom).length})
               </p>
             )}
@@ -692,7 +692,7 @@ function KhaiTay({
   const qlTT = ql && ql.length ? ql[ql.length - 1] : null;
   const o = (k: keyof typeof v, nhan: string, kieu = "text") => (
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">{nhan}</span>
+      <span className="text-[13px] font-black text-slate-400">{nhan}</span>
       <input
         type={kieu}
         value={v[k]}

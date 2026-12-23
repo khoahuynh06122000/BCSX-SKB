@@ -164,7 +164,7 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
     return (
       <div className={`${className} flex flex-col items-center justify-center gap-1.5 px-2.5 text-center bg-slate-100`}>
         <ImageOff className="w-5 h-5 text-rose-400 shrink-0" />
-        <span className="text-[9px] font-black uppercase tracking-wider text-slate-600 leading-tight">
+        <span className="text-xs font-black text-slate-600 leading-tight">
           {lyDoLoi || "Chưa tải được ảnh"}
         </span>
         <span
@@ -186,7 +186,7 @@ export default function OAnhLuoi({ url, alt, className = "", rong = 400, onHong 
               setLan((n) => n + 1);
             }
           }}
-          className="mt-0.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[9px] font-black uppercase tracking-widest text-slate-600 hover:bg-slate-50 cursor-pointer"
+          className="mt-0.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-black text-slate-600 hover:bg-slate-50 cursor-pointer"
         >
           Thử lại
         </span>

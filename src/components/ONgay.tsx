@@ -161,7 +161,7 @@ export default function ONgay({
     <div className="w-full space-y-1.5 sm:space-y-2">
       <label
         htmlFor={id}
-        className="ml-1 text-[10px] font-black uppercase tracking-widest text-slate-500 sm:text-xs"
+        className="ml-1 text-xs font-black text-slate-500 sm:text-xs"
       >
         {label}
       </label>

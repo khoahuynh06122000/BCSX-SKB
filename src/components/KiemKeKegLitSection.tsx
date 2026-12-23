@@ -12,6 +12,7 @@ import {
 import type { KiemKeKegItem, KiemKeKegLit, Product } from "../types";
 import type { AnhChungTu } from "../anh/moHinh";
 import ChonAnh, { taoTepCho, type TepCho } from "../anh/ChonAnh";
+import { useHoiLyDo } from "./GiaoDien";
 import OAnhLuoi from "../anh/OAnhLuoi";
 import { quaTrungChuyen } from "../anh/duongDan";
 import {
@@ -92,6 +93,7 @@ export default function KiemKeKegLitSection({
   onApprove,
   onDelete,
 }: Props) {
+  const [hoiLyDo, hopLyDo] = useHoiLyDo();
   const [date, setDate] = useState(todayStr);
   const bookStockByProduct = useMemo(
     () => (tonSoDenNgay && date ? tonSoDenNgay(date) : undefined),
@@ -284,6 +286,7 @@ export default function KiemKeKegLitSection({
 
   return (
     <div className="space-y-6">
+      {hopLyDo}
       {canWrite && (
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
           <div
@@ -295,7 +298,7 @@ export default function KiemKeKegLitSection({
             <div>
               <span
                 className={cn(
-                  "text-[10px] font-bold uppercase tracking-widest",
+                  "text-xs font-bold",
                   isXuong ? "text-amber-400" : "text-emerald-400",
                 )}
               >
@@ -316,7 +319,7 @@ export default function KiemKeKegLitSection({
                     type="button"
                     onClick={() => doiLoai("CHOT_THANG")}
                     className={cn(
-                      "px-3 py-1 rounded-lg text-[11px] font-extrabold border",
+                      "px-3 py-1 rounded-lg text-[13px] font-extrabold border",
                       !laDotXuat ? "bg-emerald-400 text-slate-900 border-emerald-400" : "border-white/20 text-white/70 hover:bg-white/10",
                     )}
                   >
@@ -327,7 +330,7 @@ export default function KiemKeKegLitSection({
                       type="button"
                       onClick={() => doiLoai("DOT_XUAT")}
                       className={cn(
-                        "px-3 py-1 rounded-lg text-[11px] font-extrabold border",
+                        "px-3 py-1 rounded-lg text-[13px] font-extrabold border",
                         laDotXuat ? "bg-rose-400 text-slate-900 border-rose-400" : "border-white/20 text-white/70 hover:bg-white/10",
                       )}
                     >
@@ -356,7 +359,7 @@ export default function KiemKeKegLitSection({
           <div className="p-5 sm:p-6 space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
               <div className="sm:col-span-3">
-                <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                   Ngày kiểm kê *
                 </label>
                 <input
@@ -368,7 +371,7 @@ export default function KiemKeKegLitSection({
               </div>
               {isXuong && (
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                   Số keg đếm thực tế
                 </label>
                 <input
@@ -385,7 +388,7 @@ export default function KiemKeKegLitSection({
               </div>
               )}
               <div className={isXuong ? "sm:col-span-3" : "sm:col-span-4"}>
-                <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                   Đợt / Ca kiểm kê
                 </label>
                 <input
@@ -397,7 +400,7 @@ export default function KiemKeKegLitSection({
                 />
               </div>
               <div className={isXuong ? "sm:col-span-4" : "sm:col-span-5"}>
-                <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                   Ghi chú hiện trường
                 </label>
                 <input
@@ -413,7 +416,7 @@ export default function KiemKeKegLitSection({
             {isKho && (
               <div
                 className={cn(
-                  "px-4 py-3 rounded-2xl border text-[11px] font-semibold leading-relaxed",
+                  "px-4 py-3 rounded-2xl border text-[13px] font-semibold leading-relaxed",
                   laDotXuat ? "bg-rose-50 border-rose-200 text-rose-800" : "bg-emerald-50 border-emerald-200 text-emerald-900",
                 )}
               >
@@ -436,7 +439,7 @@ export default function KiemKeKegLitSection({
             {/* Bảng nhập số lượng Keg / Lít thực tế */}
             <div className="rounded-2xl border border-slate-200 overflow-hidden">
               <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                <span className="text-[13px] font-black text-slate-600 flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-amber-600" />
                   Nhập số lượng đếm thực tế từng mặt hàng
                 </span>
@@ -444,7 +447,7 @@ export default function KiemKeKegLitSection({
                   <button
                     type="button"
                     onClick={handlePrefillBookStock}
-                    className="px-3 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 text-[11px] font-extrabold text-emerald-700 transition-colors"
+                    className="px-3 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 text-[13px] font-extrabold text-emerald-700 transition-colors"
                   >
                     Điền nhanh theo số sổ sách
                   </button>
@@ -453,7 +456,7 @@ export default function KiemKeKegLitSection({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-400 bg-white">
+                    <tr className="border-b border-slate-100 text-xs font-black text-slate-400 bg-white">
                       <th className="py-2.5 px-4">Sản phẩm</th>
                       <th className="py-2.5 px-3">ĐVT</th>
                       {hienTonApp && (
@@ -475,7 +478,7 @@ export default function KiemKeKegLitSection({
                           <p className="font-extrabold text-slate-900">
                             {row.product.name}
                           </p>
-                          <p className="text-[10px] font-mono text-slate-400">
+                          <p className="text-xs font-mono text-slate-400">
                             {row.capLiters} L/{row.product.unit}
                           </p>
                         </td>
@@ -502,7 +505,7 @@ export default function KiemKeKegLitSection({
                                 title={row.product.category === "Lon" ? "Số thùng nguyên (24 lon)" : "Số keg đầy (20,6 L)"}
                                 className="w-20 px-2 py-1.5 rounded-lg border border-slate-300 focus:border-amber-500 text-right font-mono font-black tabular-nums outline-none bg-white"
                               />
-                              <span className="text-[10px] font-bold text-slate-400">+</span>
+                              <span className="text-xs font-bold text-slate-400">+</span>
                               <input
                                 type="number"
                                 min="0"
@@ -520,7 +523,7 @@ export default function KiemKeKegLitSection({
                             </div>
                           ) : null}
                           {isKho && row.product.category === "Lít" && (row.kien > 0 || row.le > 0) && (
-                            <p className="mt-1 text-[10px] font-bold text-slate-500 tabular-nums">
+                            <p className="mt-1 text-xs font-bold text-slate-500 tabular-nums">
                               {leDuMotKien(row.product.category, row.le) ? (
                                 <span className="text-rose-600">
                                   Lẻ từ 20,6 L trở lên là keg đầy — ghi vào ô keg
@@ -539,7 +542,7 @@ export default function KiemKeKegLitSection({
                             </p>
                           )}
                           {isKho && row.product.category === "Lon" && leDuMotKien(row.product.category, row.le) && (
-                            <p className="mt-1 text-[10px] font-bold text-rose-600">
+                            <p className="mt-1 text-xs font-bold text-rose-600">
                               Lẻ từ 24 lon trở lên là thùng đầy — ghi vào ô thùng
                             </p>
                           )}
@@ -610,7 +613,7 @@ export default function KiemKeKegLitSection({
                   <p className="text-xs font-extrabold text-slate-900">
                     📸 Ảnh bằng chứng hiện trường Keg &amp; Lít (Bắt buộc)
                   </p>
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-[13px] text-slate-600">
                     Hệ thống tự động đóng dấu <strong className="text-amber-800">ngày &amp; giờ thực tế</strong> lên góc ảnh để đối chiếu kiểm kê minh bạch.
                   </p>
                 </div>
@@ -664,7 +667,7 @@ export default function KiemKeKegLitSection({
                 disabled={!canSave}
                 onClick={() => void handleSubmit()}
                 className={cn(
-                  "px-6 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider transition",
+                  "px-6 py-3 rounded-xl font-extrabold text-xs transition",
                   canSave
                     ? "bg-amber-600 hover:bg-amber-700 text-white shadow-lg shadow-amber-600/25 cursor-pointer"
                     : "bg-slate-200 text-slate-400 cursor-not-allowed",
@@ -688,7 +691,7 @@ export default function KiemKeKegLitSection({
               Lịch sử kiểm kê Keg &amp; Lít — {isXuong ? "Xưởng sản xuất" : "Kho tổng"}
             </h3>
           </div>
-          <span className="text-[11px] font-mono font-bold text-slate-400">
+          <span className="text-[13px] font-mono font-bold text-slate-400">
             {scopedRecords.length} phiếu
           </span>
         </div>
@@ -708,40 +711,40 @@ export default function KiemKeKegLitSection({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-mono text-[11px] font-black">
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-mono text-[13px] font-black">
                         {rec.date}
                       </span>
                       {rec.shiftOrPeriod && (
-                        <span className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 text-[11px] font-black">
+                        <span className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 text-[13px] font-black">
                           {rec.shiftOrPeriod}
                         </span>
                       )}
                       {laKiemKeDotXuat(rec) ? (
-                        <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black">
+                        <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black">
                           🕵 KIỂM KÊ ĐỘT XUẤT · không thay bản chốt tháng
                         </span>
                       ) : rec.approvalStatus === "approved" ? (
                         <>
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">
                             ✍ Đã ký duyệt{rec.approvedBy ? ` · ${rec.approvedBy}` : ""}
                             {rec.approvedAt ? ` · ${formatStampView(rec.approvedAt)}` : ""}
                           </span>
                           {chotThang.has(rec.id) && (
-                            <span className="px-2.5 py-0.5 rounded-full bg-[#141A23] text-amber-300 text-[10px] font-black">
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#141A23] text-amber-300 text-xs font-black">
                               📌 CHỐT KIỂM KÊ THÁNG {nhanThang(chotThang.get(rec.id) || "")}
                             </span>
                           )}
                         </>
                       ) : rec.approvalStatus === "returned" ? (
-                        <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black">
+                        <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black">
                           ⚠ Trả lại{rec.rejectedReason ? `: ${rec.rejectedReason}` : ""}
                         </span>
                       ) : (
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
                           ⏳ Chờ {tenNguoiDuyet} ký duyệt
                         </span>
                       )}
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                      <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-slate-500">
                         <Clock className="w-3 h-3" />
                         {formatStampView(rec.createdAt)} · {rec.createdBy}
                       </span>
@@ -772,7 +775,7 @@ export default function KiemKeKegLitSection({
                               type="button"
                               disabled={busy}
                               onClick={() => kyDuyet(rec)}
-                              className="px-2.5 py-1 rounded-lg bg-[#141A23] hover:bg-slate-800 text-amber-300 font-sans text-[11px] font-extrabold flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg bg-[#141A23] hover:bg-[#243044] text-amber-300 font-sans text-[13px] font-extrabold flex items-center gap-1"
                             >
                               <CheckCircle2 className="w-3 h-3" /> Ký duyệt & chốt tháng
                             </button>
@@ -781,11 +784,14 @@ export default function KiemKeKegLitSection({
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => {
-                                const lyDo = window.prompt("Lý do trả lại / yêu cầu kiểm đếm lại:", "Số lượng Keg hoặc ảnh chưa khớp");
-                                if (lyDo?.trim()) void onApprove(rec.id, "returned", lyDo.trim());
+                              onClick={async () => {
+                                const lyDo = await hoiLyDo({
+                                  tieuDe: "Trả lại biên bản kiểm kê",
+                                  goiY: ["Số keg đếm không khớp ảnh", "Ảnh mờ hoặc thiếu ảnh", "Cần đếm lại"],
+                                });
+                                if (lyDo) void onApprove(rec.id, "returned", lyDo);
                               }}
-                              className="px-2.5 py-1 rounded-lg border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 font-sans text-[11px] font-extrabold flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 font-sans text-[13px] font-extrabold flex items-center gap-1"
                             >
                               <RotateCcw className="w-3 h-3" /> Trả lại
                             </button>
@@ -828,7 +834,7 @@ export default function KiemKeKegLitSection({
                       .map((it) => (
                         <div
                           key={it.productId}
-                          className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] flex items-center gap-2"
+                          className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[13px] flex items-center gap-2"
                         >
                           <span className="font-bold text-slate-700">
                             {it.productName}:
@@ -851,7 +857,7 @@ export default function KiemKeKegLitSection({
                           {typeof it.bookQuantity === "number" && (
                             <span
                               className={cn(
-                                "font-mono text-[10px] font-black",
+                                "font-mono text-xs font-black",
                                 Math.abs(it.quantity - it.bookQuantity) < 0.01
                                   ? "text-emerald-600"
                                   : "text-rose-600",
@@ -883,7 +889,7 @@ export default function KiemKeKegLitSection({
                             rong={400}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                           />
-                          <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-slate-900/80 text-amber-300 font-mono text-[9px] font-bold flex items-center gap-0.5">
+                          <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-slate-900/80 text-amber-300 font-mono text-xs font-bold flex items-center gap-0.5">
                             <CheckCircle2 className="w-2.5 h-2.5" />
                             #{idx + 1}
                           </span>

@@ -12,7 +12,6 @@ import {
   MinusCircle,
   Users,
   Search,
-  Calendar,
   Clock,
   User,
   Download,
@@ -21,13 +20,11 @@ import {
   TrendingUp,
   AlertCircle,
   Info,
-  Menu,
   X,
   CheckCircle,
   Truck,
   Camera,
   Image as ImageIcon,
-  Layers,
   FileText,
   AlertTriangle,
   Trash2,
@@ -36,15 +33,12 @@ import {
   RotateCcw,
   FileUp,
   Beer,
-  Sun,
-  Moon,
   Lock,
   Unlock,
   KeyRound,
   FlaskConical,
   Receipt,
   Loader2,
-  Calculator,
   Factory,
   Warehouse,
   ClipboardList,
@@ -52,6 +46,7 @@ import {
   PieChart,
   Contact,
   Siren,
+  ListTodo,
 } from "lucide-react";
 import {
   isValid,
@@ -79,7 +74,7 @@ import {
   KiemKeKegLit,
 } from "./types";
 import { INITIAL_PRODUCTS, INITIAL_PARTNERS } from "./constants";
-import { cn, formatDate, formatNumber, ngayGioDiaPhuong } from "./lib/utils";
+import { cn, formatDate, formatNumber, homNayDiaPhuong, ngayGioDiaPhuong } from "./lib/utils";
 import { useTheme } from "./lib/useTheme";
 import {
   nextSlipCode,
@@ -241,6 +236,12 @@ import {
 
 import ONgay from "./components/ONgay";
 import { DaiSucKhoe } from "./components/DaiSucKhoe";
+import { ThanhBen, ThanhDuoi, ThanhTren } from "./components/KhungApp";
+import ViecCuaToi from "./components/ViecCuaToi";
+import { OSo, ThanhThe } from "./components/GiaoDien";
+import ChonMatHang from "./components/ChonMatHang";
+import { phieuODang, tabChinhCua, viecChoLam } from "./lib/viecCuaToi";
+import { chuyenChuaXuat, dongTheoHoaDon } from "./lib/hoaDonTheoChuyen";
 import { nguonMoCoi, soPhieuMoCoi } from "./lib/nguonMoCoi";
 import type { KetQuaThayThe } from "./lib/hoaDonThayThe";
 
@@ -271,6 +272,8 @@ import { chuanTen, ghiChuHienThi } from "./lib/ghiChu";
  * Gia tri nay phai trung voi ownerEmail() trong firestore.rules - do moi la
  * noi thuc su chan quyen; khai bao o day chi de giao dien hien dung.
  */
+/** Phân hệ được bày thành nút "Mở nhanh" ở màn Việc của tôi (theo quyền từng vai). */
+const LOI_TAT_VIEC = ["xuong", "ql-xuong", "kho-tong", "export", "in-transit", "reports", "debt", "bnc", "ketoan-dashboard"];
 const OWNER_EMAIL = "khoa.huynh.06.12.2000@gmail.com";
 
 enum OperationType {
@@ -340,13 +343,14 @@ const Card = ({
       // Dung mot ban kinh bo goc duy nhat (16px) cho moi khung the, de khop
       // voi the tai khoan va cac muc menu ben trai (12px) - khung to bo goc
       // to hon muc nho ben trong, giu thu bac ro rang.
-      "bg-white/80 backdrop-blur-md border border-slate-200/60 rounded-2xl overflow-hidden premium-shadow transition-none",
+      // KHÔNG backdrop-blur: nó biến thẻ thành mốc toạ độ của khung `fixed` bên trong.
+      "bg-white border border-slate-200 rounded-2xl overflow-hidden",
       className,
     )}
   >
     {title && (
       <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/40">
-        <h3 className="text-[10px] sm:text-[11px] font-black text-slate-400 uppercase tracking-[0.14em]">
+        <h3 className="text-base font-bold text-slate-900">
           {title}
         </h3>
       </div>
@@ -397,7 +401,7 @@ const Button = ({
 const Input = ({ label, ...props }: any) => (
   <div className="space-y-1.5 sm:space-y-2 w-full">
     {label && (
-      <label className="text-[10px] sm:text-xs font-black text-slate-500 uppercase tracking-widest ml-1">
+      <label className="text-xs sm:text-xs font-black text-slate-500 ml-1">
         {label}
       </label>
     )}
@@ -411,7 +415,7 @@ const Input = ({ label, ...props }: any) => (
 const Select = ({ label, options, ...props }: any) => (
   <div className="space-y-1.5 sm:space-y-2 w-full">
     {label && (
-      <label className="text-[10px] sm:text-xs font-black text-slate-500 uppercase tracking-widest ml-1">
+      <label className="text-xs sm:text-xs font-black text-slate-500 ml-1">
         {label}
       </label>
     )}
@@ -2221,7 +2225,7 @@ export default function App() {
    * trót tích nhầm giữa việc lặp lại ấy là một lựa chọn sẽ có ngày bị tích
    * nhầm, và số gốc của cả kho thì không có đường lấy lại.
    *
-   * Muốn xoá cả tồn đầu kỳ thì dùng "Dọn sạch" ở thanh bên — chỗ đó nói rõ là
+   * Muốn xoá cả tồn đầu kỳ thì dùng "Dọn sạch dữ liệu" ở Cài đặt — chỗ đó nói rõ là
    * xoá sạch mọi thứ, nên không ai bấm nhầm mà không biết mình đang làm gì.
    *
    * Bộ đếm bên NHẬP xoá theo được: mã phiếu nhập do `nextSlipCode` sinh từ các
@@ -3419,7 +3423,10 @@ export default function App() {
     }
   };
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Điện thoại mở app ra là thấy việc, không phải thấy menu che kín màn hình.
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
+  /** Mục con cần mở sẵn khi đi từ màn "Việc của tôi" sang một phân hệ. */
+  const [mucDau, setMucDau] = useState<string | undefined>(undefined);
   /*
    * Xuất báo cáo ra Excel — dùng `taoSheetDep` để có kẻ ô, tô màu, bề rộng cột
    * và dòng tổng. Trước đây dùng `json_to_sheet` trơn nên tệp tải về trắng
@@ -4030,7 +4037,7 @@ export default function App() {
     notes: "",
     date: format(new Date(), "yyyy-MM-dd"),
     isInTransit: false,
-    items: [{ productId: products[0]?.id || "", quantity: 0 }],
+    items: [{ productId: "", quantity: 0 }],
   });
 
   /**
@@ -5822,7 +5829,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         date: format(new Date(), "yyyy-MM-dd"),
         isInTransit: false,
         items: [
-          { productId: products[0]?.id || "", quantity: 0 },
+          { productId: "", quantity: 0 },
         ],
       });
 
@@ -7035,13 +7042,54 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
   const canWrite = quyen.ghiNhap || quyen.ghiXuat;
 
 
+  /**
+   * Chuyến chưa xuất hóa đơn — cùng phép tính với thẻ "Chưa xuất hóa đơn", nên
+   * con số ở màn Việc và danh sách trong thẻ không lệch nhau.
+   */
+  const chuyenChoHoaDon = useMemo(() => {
+    if (vaiTroXem !== "OWNER" && vaiTroXem !== "KE_TOAN") return [];
+    const hd = hoaDon.filter((h) => !h.biThayTheBoi);
+    const { phanBo } = dongTheoHoaDon({
+      transactions: giaoDichConHieuLuc,
+      products,
+      partners: donVi,
+      hoaDon: hd,
+    });
+    return chuyenChuaXuat(phanBo.chuaXuat, products, donVi, hd);
+  }, [vaiTroXem, giaoDichConHieuLuc, products, donVi, hoaDon]);
+
+  /** Việc đang chờ vai trò đang xem — màn mở đầu của app. */
+  const viecCho = useMemo(
+    () =>
+      viecChoLam({
+        homNay: homNayDiaPhuong(),
+        vaiTro: vaiTroXem,
+        quyen,
+        slips,
+        transactions: giaoDichConHieuLuc,
+        danhGia,
+        kiemKeBon,
+        kiemKeKeg,
+        hoaDon,
+        donDiDuong: inTransitGroups.map((g) => ({ ngay: g.group[0].date })),
+        chuyenChuaXuat: chuyenChoHoaDon,
+        soTaiKhoanChoDuyet: allUserProfiles.filter(
+          (u) => u.role === "PENDING" && (u.email || "").toLowerCase() !== OWNER_EMAIL,
+        ).length,
+      }),
+    [
+      vaiTroXem, quyen, slips, giaoDichConHieuLuc, danhGia, kiemKeBon, kiemKeKeg,
+      hoaDon, inTransitGroups, chuyenChoHoaDon, allUserProfiles,
+    ],
+  );
+
   const pendingSlipStats = useMemo(
     () => ({
-      rao1: slips.filter((s) => s.status === "cho_ql_xuong").length,
-      rao2: slips.filter((s) => s.status === "cho_kho_tong").length,
-      traLai: slips.filter((s) => s.status === "tra_lai").length,
+      rao1: phieuODang(slips, transactions, "cho_ql_xuong").length,
+      rao2: phieuODang(slips, transactions, "cho_kho_tong").length,
+      traLai: phieuODang(slips, transactions, "tra_lai").length,
     }),
-    [slips],
+    [slips, transactions],
   );
 
   /**
@@ -7055,35 +7103,27 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
   const navGroups = useMemo(() => {
     const isOwnerRole = vaiTroXem === "OWNER";
     const groups = [
-      ...(quyen.xemKho
-        ? [
-            {
-              id: "ban-tong-quan",
-              title: "Tổng quan",
-              items: [
-                {
-                  id: "overview",
-                  label: "Tổng quan kho",
-                  icon: PieChart,
-                  color: "#f59e0b",
-                  badge: 0,
-                },
-              ],
-            },
-          ]
-        : []),
+      {
+        id: "ban-viec",
+        title: "",
+        items: [
+          { id: "viec", label: "Việc của tôi", ngan: "Việc", icon: ListTodo, badge: viecCho.length },
+          ...(quyen.xemKho
+            ? [{ id: "overview", label: "Tổng quan kho", icon: PieChart, badge: 0 }]
+            : []),
+        ],
+      },
       {
         id: "ban-xuong",
-        title: "1. Xưởng sản xuất (Đầu vào & Nhập)",
+        title: "Xưởng",
         items: [
           ...(quyen.duyetXuong
             ? [
                 {
                   id: "ql-xuong",
-                  label: "Quản lý xưởng",
+                  label: "Quản lý xưởng", ngan: "Duyệt",
                   icon: ClipboardList,
-                  color: "#f59e0b",
-                  badge: pendingSlipStats.rao1,
+                  badge: quyen.duyetXuong ? pendingSlipStats.rao1 : 0,
                 },
               ]
             : []),
@@ -7091,10 +7131,9 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
             ? [
                 {
                   id: "xuong",
-                  label: "Xưởng sản xuất",
+                  label: "Xưởng sản xuất", ngan: "Xưởng",
                   icon: Factory,
-                  color: "#fb923c",
-                  badge: pendingSlipStats.traLai,
+                  badge: quyen.lapPhieuXuong ? pendingSlipStats.traLai : 0,
                 },
               ]
             : []),
@@ -7102,16 +7141,15 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       },
       {
         id: "ban-kho-tong",
-        title: "2. Kho tổng (Xuất & Đi đường)",
+        title: "Kho tổng",
         items: [
           ...(quyen.xemKho
             ? [
                 {
                   id: "kho-tong",
-                  label: "Kho tổng (NXT & Kiểm kê)",
+                  label: "Tồn kho, nhận hàng", ngan: "Kho tổng",
                   icon: Warehouse,
-                  color: "#10b981",
-                  badge: pendingSlipStats.rao2,
+                  badge: quyen.duyetKhoTong ? pendingSlipStats.rao2 : 0,
                 },
               ]
             : []),
@@ -7119,17 +7157,15 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
             ? [
                 {
                   id: "export",
-                  label: "Xuất kho",
+                  label: "Xuất kho", ngan: "Xuất kho",
                   icon: MinusCircle,
-                  color: "#f97316",
                   badge: 0,
                 },
                 {
                   id: "in-transit",
-                  label: "Đơn đi đường",
+                  label: "Đơn đi đường", ngan: "Đi đường",
                   icon: Truck,
-                  color: "#fbbf24",
-                  badge: 0,
+                  badge: quyen.ghiXuat ? inTransitGroups.length : 0,
                 },
               ]
             : []),
@@ -7137,9 +7173,8 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
             ? [
                 {
                   id: "reports",
-                  label: "Sổ kho & Xuất SAP",
+                  label: "Sổ kho, xuất SAP", ngan: "Sổ kho",
                   icon: TrendingUp,
-                  color: "#f43f5e",
                   badge: 0,
                 },
               ]
@@ -7148,15 +7183,14 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       },
       {
         id: "ban-cong-no",
-        title: "3. Công nợ & Hóa đơn",
+        title: "Hóa đơn và công nợ",
         items: [
           ...(quyen.xemKeHoachDashboard
             ? [
                 {
                   id: "ketoan-dashboard",
-                  label: "Dashboard Kế toán",
+                  label: "Bảng kế toán",
                   icon: BarChart3,
-                  color: "#38bdf8",
                   badge: 0,
                 },
               ]
@@ -7165,23 +7199,20 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
             ? [
                 {
                   id: "debt",
-                  label: "Công nợ · Hóa đơn",
+                  label: "Hóa đơn", ngan: "Hóa đơn",
                   icon: Receipt,
-                  color: "#14b8a6",
                   badge: 0,
                 },
                 {
                   id: "bnc",
-                  label: "Đơn BNC",
+                  label: "Đơn BNC", ngan: "Đơn BNC",
                   icon: Building2,
-                  color: "#0284c7",
                   badge: 0,
                 },
                 {
                   id: "partners",
-                  label: "Đối tác & Điểm bán",
+                  label: "Đối tác, điểm bán", ngan: "Đối tác",
                   icon: Users,
-                  color: "#6366f1",
                   badge: 0,
                 },
               ]
@@ -7190,14 +7221,13 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       },
       {
         id: "system",
-        title: "4. Tư liệu & Hệ thống",
+        title: "Hệ thống",
         items: [
           /* Danh bạ nhân viên (MySun Vp Bà Nà) — mọi vai đã duyệt. */
           {
             id: "danhba",
             label: "Danh bạ",
             icon: Contact,
-            color: "#0e7490",
             badge: 0,
           },
           /* Sự cố hệ thống (hệ báo sự cố, 27/11/2026) — chỉ admin. */
@@ -7207,7 +7237,6 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                   id: "suco",
                   label: "Sự cố hệ thống",
                   icon: Siren,
-                  color: "#e11d48",
                   badge: 0,
                 },
               ]
@@ -7216,9 +7245,8 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
             ? [
                 {
                   id: "settings",
-                  label: "Cài đặt & Phân quyền",
+                  label: "Cài đặt, phân quyền",
                   icon: ShieldCheck,
-                  color: "#ef4444",
                   badge: 0,
                 },
               ]
@@ -7228,7 +7256,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
     ];
 
     return groups.filter((g) => g.items.length > 0);
-  }, [vaiTroXem, quyen, pendingSlipStats]);
+  }, [vaiTroXem, quyen, pendingSlipStats, viecCho, inTransitGroups]);
 
   // Danh sách phẳng — dùng cho kiểm tra quyền vào tab và tra tên tab + ban bệ đang mở
   const navItems = useMemo(
@@ -7236,10 +7264,14 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
     [navGroups],
   );
 
-  const activeGroup = useMemo(
-    () => navGroups.find((g) => g.items.some((i) => i.id === activeTab)),
-    [navGroups, activeTab],
-  );
+  /** Mở một màn (và mục con nếu có). MỌI lối chuyển màn đi qua đây. */
+  const moTab = (id: string, muc?: string) => {
+    setMucDau(muc);
+    if (id === "debt" && (muc === "chua-xuat" || muc === "da-xuat")) setTheCongNo(muc);
+    if (id === "export") setNewTransaction((prev) => ({ ...prev, isInTransit: true }));
+    setActiveTab(id);
+    if (window.innerWidth < 1024) setSidebarOpen(false);
+  };
 
   // Handle unauthorized tab access
   useEffect(() => {
@@ -7251,34 +7283,6 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
   const renderNhapXuatForm = (mode: "import" | "export") => (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="text-center space-y-2 mb-8">
-        <div
-          className={cn(
-            "w-16 h-16 mx-auto rounded-2xl flex items-center justify-center mb-4 shadow-xl",
-            mode === "import"
-              ? "bg-blue-600 shadow-blue-200"
-              : "bg-rose-600 shadow-rose-200",
-          )}
-        >
-          {mode === "import" ? (
-            <PlusCircle className="text-white w-8 h-8" />
-          ) : (
-            <MinusCircle className="text-white w-8 h-8" />
-          )}
-        </div>
-        <h2 className="text-2xl font-black text-slate-900 italic font-serif">
-          GHI NHẬN{" "}
-          {mode === "import"
-            ? newTransaction.type === "OPENING"
-              ? "TỒN ĐẦU KỲ"
-              : "NHẬP KHO"
-            : "XUẤT KHO"}
-        </h2>
-        <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">
-          Hệ thống ghi nhận đa mặt hàng (Batch Processing)
-        </p>
-      </div>
-
       {mode === "export" && quyen.napFile && (
         <Card title="Nạp xuất kho từ file BBGN">
           <TkhoImport
@@ -7294,7 +7298,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         </Card>
       )}
 
-      <Card className="p-4 sm:p-10 relative overflow-hidden">
+      <Card className="overflow-visible">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 relative z-10">
           {mode === "import" && (
             <div className="md:col-span-2">
@@ -7423,7 +7427,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
               (newTransaction.partnerId === NHOM_BNC_TAM ||
                 laBoPhanBNC(newTransaction.partnerId)) && (
                 <div className="mt-4 space-y-2">
-                  <label className="text-[10px] sm:text-xs font-black text-slate-500 uppercase tracking-widest ml-1">
+                  <label className="text-xs sm:text-xs font-black text-slate-500 ml-1">
                     Phần của BNC
                   </label>
                   <div className="grid grid-cols-2 gap-2">
@@ -7447,12 +7451,12 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                               : "bg-white text-slate-500 border-slate-200 hover:border-primary hover:text-primary",
                           )}
                         >
-                          <span className="block text-[11px] font-black uppercase tracking-wide">
+                          <span className="block text-[13px] font-black">
                             {n.ten}
                           </span>
                           <span
                             className={cn(
-                              "block text-[9px] font-bold mt-0.5",
+                              "block text-xs font-bold mt-0.5",
                               dangChon ? "text-white/70" : "text-slate-400",
                             )}
                           >
@@ -7465,7 +7469,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
                   {nhomBNCDangChon === "NB" && (
                     <>
-                      <label className="block text-[10px] sm:text-xs font-black text-slate-500 uppercase tracking-widest ml-1 pt-1">
+                      <label className="block text-xs sm:text-xs font-black text-slate-500 ml-1 pt-1">
                         Điểm bán nội bộ
                       </label>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1">
@@ -7484,7 +7488,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                   })
                                 }
                                 className={cn(
-                                  "px-3 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wide border transition-all text-left leading-tight",
+                                  "px-3 py-2.5 rounded-xl text-[13px] font-black border transition-all text-left leading-tight",
                                   dangChon
                                     ? "bg-slate-900 text-white border-slate-900 shadow-lg"
                                     : "bg-white text-slate-500 border-slate-200 hover:border-primary hover:text-primary",
@@ -7498,7 +7502,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                     </>
                   )}
                   {newTransaction.partnerId === NHOM_BNC_TAM && (
-                    <p className="text-[10px] font-bold text-amber-700">
+                    <p className="text-xs font-bold text-amber-700">
                       {nhomBNCDangChon === "NB"
                         ? "Chưa chọn điểm bán — chưa lưu được."
                         : "Chưa chọn phần của BNC — chưa lưu được."}
@@ -7507,7 +7511,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
                   {donViThieu.length > 0 && (
                     <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
-                      <p className="text-[10px] font-bold text-rose-700 leading-relaxed">
+                      <p className="text-xs font-bold text-rose-700 leading-relaxed">
                         Danh mục đơn vị trong hệ thống thiếu{" "}
                         {donViThieu.length} mục so với danh mục chuẩn. Chọn
                         vẫn được, nhưng mã bộ phận SAP sẽ trống khi kết xuất
@@ -7518,7 +7522,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                           type="button"
                           onClick={handleSyncPartners}
                           disabled={loading}
-                          className="px-4 py-2 rounded-lg bg-rose-600 text-white text-[10px] font-black uppercase tracking-widest disabled:opacity-40"
+                          className="px-4 py-2 rounded-lg bg-rose-600 text-white text-xs font-black disabled:opacity-40"
                         >
                           Cập nhật danh mục đơn vị
                         </button>
@@ -7533,17 +7537,17 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
             <div className="md:col-span-2 p-4 rounded-2xl bg-amber-50 border border-amber-200 flex gap-3">
               <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="text-[11px] font-black text-amber-800 uppercase tracking-wider">
+                <p className="text-[13px] font-black text-amber-800">
                   {pendingApproval.slipCount} phiếu chưa vào tồn
                 </p>
-                <p className="text-[11px] font-bold text-amber-700/80 leading-relaxed">
+                <p className="text-[13px] font-bold text-amber-700/80 leading-relaxed">
                   {formatNumber(pendingApproval.liters)} lít đã điền nhưng{" "}
                   <strong>chưa cộng vào tồn kho</strong> và chưa xuất bán được,
                   vì phiếu chưa có ảnh chữ ký.{" "}
                   <strong>Sang mục 1. Lập phiếu / Duyệt Rào 1 &amp; Nhật ký</strong>{" "}
                   để in, hai bên ký rồi tải ảnh lên.
                 </p>
-                <p className="text-[10px] font-black text-amber-700/70 font-mono tracking-wide">
+                <p className="text-xs font-black text-amber-700/70 font-mono tracking-wide">
                   {pendingApproval.codes.slice(0, 8).join(" · ")}
                   {pendingApproval.codes.length > 8 &&
                     ` +${pendingApproval.codes.length - 8}`}
@@ -7555,10 +7559,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
           {mode === "import" && (
             <div className="md:col-span-2 mt-4">
               <div className="flex items-center justify-between mb-4 border-b border-slate-100 pb-2">
-                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                <h4 className="text-xs font-black text-slate-400">
                   Nhập theo danh mục
                 </h4>
-                <p className="text-[10px] font-bold text-slate-400">
+                <p className="text-xs font-bold text-slate-400">
                   Điền số vào loại nhận được · để trống là không nhập
                 </p>
               </div>
@@ -7584,98 +7588,28 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
           {mode !== "import" && (
             <div className="md:col-span-2 mt-4">
-              <div className="flex items-center justify-between mb-4 border-b border-slate-100 pb-2">
-                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                  Danh sách mặt hàng ({newTransaction.items.length})
-                </h4>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => {
-                      const missingProducts = products.filter(
-                        (p) =>
-                          !newTransaction.items.some(
-                            (item) => item.productId === p.id,
-                          ),
-                      );
-                      if (!missingProducts.length)
-                        return showNotification(
-                          "Anh đã chọn hết các mặt hàng hiện có rồi ạ!",
-                        );
-
-                      setNewTransaction((prev) => ({
-                        ...prev,
-                        items: [
-                          ...prev.items.filter((i) => i.productId !== ""),
-                          ...missingProducts.map((p) => ({
-                            productId: p.id,
-                            quantity: 0,
-                          })),
-                        ],
-                      }));
-                    }}
-                    className="text-[10px] font-black text-amber-600 bg-amber-50 uppercase tracking-widest flex items-center gap-1.5 hover:bg-amber-100 px-3 py-1.5 rounded-lg transition-all"
-                  >
-                    <Layers className="w-3.5 h-3.5" /> Thêm toàn bộ danh mục
-                  </button>
-                  <button
-                    onClick={() => {
-                      const availableProducts = products.filter(
-                        (p) =>
-                          !newTransaction.items.some(
-                            (item) => item.productId === p.id,
-                          ),
-                      );
-                      if (availableProducts.length === 0) {
-                        showNotification(
-                          "Anh đã chọn hết các mặt hàng hiện có rồi ạ!",
-                        );
-                        return;
-                      }
-
-                      const selectedIds = window.prompt(
-                        "Nhập tên sản phẩm để chọn nhanh (Ngăn cách bởi dấu phẩy):\n" +
-                          availableProducts.map((p) => p.name).join(", "),
-                      );
-
-                      if (selectedIds) {
-                        const searchTerms = selectedIds
-                          .split(",")
-                          .map((s) => s.trim().toLowerCase());
-                        const matches = availableProducts.filter((p) =>
-                          searchTerms.some((term) =>
-                            p.name.toLowerCase().includes(term),
-                          ),
-                        );
-
-                        if (matches.length > 0) {
-                          setNewTransaction((prev) => ({
-                            ...prev,
-                            items: [
-                              ...prev.items.filter((i) => i.productId !== ""),
-                              ...matches.map((p) => ({
-                                productId: p.id,
-                                quantity: 0,
-                              })),
-                            ],
-                          }));
-                        }
-                      }
-                    }}
-                    className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5 hover:bg-slate-100 px-3 py-1.5 rounded-lg transition-all"
-                  >
-                    <Search className="w-3.5 h-3.5" /> Chọn nhanh
-                  </button>
-                  <button
-                    onClick={addTransactionItem}
-                    className="text-[10px] font-black text-primary uppercase tracking-widest flex items-center gap-1.5 hover:bg-primary/5 px-3 py-1.5 rounded-lg transition-all"
-                  >
-                    <PlusCircle className="w-3.5 h-3.5" /> Thêm dòng
-                  </button>
-                </div>
-              </div>
-
+              <ChonMatHang
+                products={products}
+                ton={tonTheoMatHang}
+                daChon={newTransaction.items.map((i) => i.productId).filter(Boolean)}
+                onDoi={(id) =>
+                  setNewTransaction((prev) => {
+                    const dangCo = prev.items.some((i) => i.productId === id);
+                    const items = dangCo
+                      ? prev.items.filter((i) => i.productId !== id)
+                      : [...prev.items.filter((i) => i.productId !== ""), { productId: id, quantity: 0 }];
+                    return { ...prev, items: items.length ? items : [{ productId: "", quantity: 0 }] };
+                  })
+                }
+              />
+              <h4 className="mt-5 mb-3 text-base font-bold text-slate-900">
+                Số lượng xuất
+              </h4>
               <div className="space-y-4">
-                {newTransaction.items.map((item, index) => (
+                {newTransaction.items.every((i) => !i.productId) && (
+                  <p className="text-sm text-slate-500">Bấm chọn loại bia ở trên rồi điền số lượng.</p>
+                )}
+                {newTransaction.items.map((item, index) => !item.productId ? null : (
                   <div
                     key={`item-${index}-${item.productId}`}
                     className="p-4 sm:p-6 bg-slate-50/50 rounded-2xl border border-dotted border-slate-200 relative group/item"
@@ -7706,16 +7640,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                         />
                       </div>
                       <div className="sm:col-span-3">
-                        <Input
-                          label={`Số lượng (${products.find((p) => p.id === item.productId)?.unit || "—"})`}
-                          type="number"
-                          placeholder="0"
-                          value={item.quantity === 0 ? "" : item.quantity}
-                          onChange={(e: any) =>
-                            updateTransactionItem(index, {
-                              quantity: Number(e.target.value),
-                            })
-                          }
+                        <OSo
+                          nhan={`Số lượng (${products.find((p) => p.id === item.productId)?.unit || "—"})`}
+                          value={item.quantity}
+                          onChange={(quantity) => updateTransactionItem(index, { quantity })}
                         />
                       </div>
                       {mode === "export" && (() => {
@@ -7738,16 +7666,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                           <div className="sm:col-span-12">
                             <div className="flex flex-col sm:flex-row sm:items-end gap-2">
                               <div className="flex-1">
-                                <Input
-                                  label="Hao hụt — không ghi công nợ"
-                                  type="number"
-                                  placeholder="0"
-                                  value={item.lossQuantity ? item.lossQuantity : ""}
-                                  onChange={(e: any) =>
-                                    updateTransactionItem(index, {
-                                      lossQuantity: Number(e.target.value),
-                                    })
-                                  }
+                                <OSo
+                                  nhan="Hao hụt, không ghi công nợ"
+                                  value={item.lossQuantity || 0}
+                                  onChange={(lossQuantity) => updateTransactionItem(index, { lossQuantity })}
                                 />
                               </div>
                               {tronKeg20 && goiY > 0 && (
@@ -7758,7 +7680,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                       lossQuantity: goiY,
                                     })
                                   }
-                                  className="px-3.5 py-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] font-black whitespace-nowrap shrink-0 transition"
+                                  className="px-3.5 py-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[13px] font-black whitespace-nowrap shrink-0 transition"
                                 >
                                   Áp dụng chuẩn {formatNumber(goiY)} L (0,6 L/keg)
                                 </button>
@@ -7766,7 +7688,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                             </div>
                             <p
                               className={cn(
-                                "text-[10px] font-bold mt-1.5 leading-relaxed",
+                                "text-xs font-bold mt-1.5 leading-relaxed",
                                 chuan206 ? "text-sky-700" : "text-amber-700",
                               )}
                             >
@@ -7780,7 +7702,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                       ? `ĐVTV ký nhận quy ước 20 L/keg (${formatNumber(item.quantity)} L = ${Math.round(keg20)} keg), nhưng thực tế kho giao ${formatNumber(Math.round((item.quantity + goiY) * 100) / 100)} L (20,6 L/keg) → lệch ${formatNumber(goiY)} L (0,6 L/keg).`
                                       : `ĐVTV có keg lẻ (${formatNumber(item.quantity)} L — làm tròn lên ${Math.ceil(item.quantity / 20.6 - 1e-4)} keg thực tế) — anh điền hao hụt thực tế nếu có.`}
                             </p>
-                            <p className="text-[10px] font-bold text-slate-400 mt-1 leading-relaxed">
+                            <p className="text-xs font-bold text-slate-400 mt-1 leading-relaxed">
                               Ghi thành một dòng hao hụt riêng: tồn kho trừ cả phần
                               này, còn công nợ và hóa đơn chỉ lấy số lượng ở trên.
                             </p>
@@ -7797,7 +7719,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                             item.quantity,
                           );
                           return fifo.length > 0 ? (
-                            <div className="sm:col-span-4 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900">
+                            <div className="sm:col-span-4 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[13px] font-bold text-amber-900">
                               Lô xuất FIFO tự động:{" "}
                               <span className="font-mono font-black">
                                 {fifo
@@ -7814,6 +7736,15 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                     </div>
                   </div>
                 ))}
+                {newTransaction.items.some((i) => i.productId) && (
+                  <button
+                    type="button"
+                    onClick={addTransactionItem}
+                    className="min-h-11 text-sm font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5"
+                  >
+                    <PlusCircle className="w-4 h-4" /> Thêm một dòng nữa (cùng loại bia, tách riêng)
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -7834,29 +7765,18 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
           {mode === "export" && (
             <div className="md:col-span-2">
-              <div className="p-5 bg-amber-50/50 border border-amber-200/50 rounded-2xl flex items-center gap-4">
-                <Truck className="w-8 h-8 text-amber-500" />
-                <div className="flex flex-col">
-                  <span className="text-xs font-black text-amber-900 uppercase tracking-widest">
-                    Mặc định: Đơn hàng đi đường (Giao sau)
-                  </span>
-                  <span className="text-[10px] text-amber-700/70 font-bold italic">
-                    Tất cả đơn xuất kho sẽ được lưu vào mục "Đơn đi đường" để
-                    xác nhận khi hoàn tất.
-                  </span>
-                </div>
-                <div className="ml-auto flex items-center gap-2 px-3 py-1 bg-amber-500 text-white rounded-full text-[8px] font-black uppercase">
-                  Active
-                </div>
-              </div>
+              <p className="flex items-center gap-3 text-sm text-slate-600">
+                <Truck className="w-5 h-5 shrink-0 text-primary" />
+                Lưu xong, phiếu nằm ở Đơn đi đường cho tới khi có ảnh giao hàng.
+              </p>
             </div>
           )}
         </div>
 
-        <div className="mt-12 flex flex-col sm:flex-row gap-4 items-center border-t border-slate-100 pt-10">
+        <div className="sticky -bottom-3 sm:-bottom-6 z-10 mt-6 -mx-4 sm:-mx-6 -mb-4 sm:-mb-5 px-4 sm:px-6 py-3 flex gap-2 items-center bg-white border-t border-slate-200 rounded-b-2xl">
           <Button
-            variant={mode === "import" ? "primary" : "danger"}
-            className="w-full sm:flex-1 py-5 text-base shadow-2xl relative group overflow-hidden"
+            variant="primary"
+            className="flex-1 min-h-12 text-base relative group overflow-hidden"
             onClick={() =>
               handleAddTransaction(
                 mode === "import" ? newTransaction.type : "OUT",
@@ -7878,14 +7798,14 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
             <span className="relative z-10">
               {mode === "import"
                 ? newTransaction.type === "OPENING"
-                  ? "GHI NHẬN TỒN ĐẦU"
-                  : `HOÀN TẤT NHẬP ${newTransaction.items.length} MÓN`
-                : `HOÀN TẤT XUẤT ${newTransaction.items.length} MÓN`}
+                  ? "Ghi tồn đầu"
+                  : `Lưu phiếu nhập, ${newTransaction.items.length} mặt hàng`
+                : `Lưu phiếu (${newTransaction.items.filter((i) => i.productId).length} dòng)`}
             </span>
           </Button>
           <Button
             variant="secondary"
-            className="w-full sm:w-auto px-10 py-5"
+            className="px-5 min-h-12"
             onClick={() => {
               if (mode === "export") {
                 setActiveTab("reports");
@@ -7908,8 +7828,6 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
           </Button>
         </div>
 
-        <div className="absolute top-0 right-0 w-64 h-64 bg-slate-50 rounded-full -mr-32 -mt-32 opacity-20 pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-48 h-48 bg-slate-50 rounded-full -ml-24 -mb-24 opacity-20 pointer-events-none" />
       </Card>
     </div>
   );
@@ -7924,7 +7842,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       <div className="space-y-4">
         {quyen.napFile && (
           <div className="flex justify-end">
-            <label className="flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-primary/20 transition-all cursor-pointer border border-primary/20">
+            <label className="flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary rounded-xl text-xs font-black hover:bg-primary/20 transition-all cursor-pointer border border-primary/20">
               <FileUp className="w-3.5 h-3.5" /> Nạp Excel Tồn Kho
               <input
                 type="file"
@@ -7944,7 +7862,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       <div className="space-y-4">
         <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex gap-3">
           <FileText className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-          <p className="text-[11px] font-bold text-slate-500 leading-relaxed">
+          <p className="text-[13px] font-bold text-slate-500 leading-relaxed">
             Bao gồm toàn bộ <strong>phiếu giấy cũ</strong> và{" "}
             <strong>phiếu ký điện tử</strong>. Phiếu mới: người nhập ký trình
             lúc lưu → Quản lý xưởng ký duyệt (Rào 1) → Kho tổng ký nhận (Rào 2).{" "}
@@ -7984,7 +7902,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
             <h1 className="dn-card-title text-2xl font-bold tracking-tight text-amber-50">
               Bia Bà Nà · SKB
             </h1>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-amber-300/80">
+            <p className="text-[13px] font-semibold text-amber-300/80">
               Đang khởi động dữ liệu...
             </p>
           </div>
@@ -8102,7 +8020,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
           </div>
 
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-            <p className="text-[11px] font-bold text-slate-500 leading-relaxed">
+            <p className="text-[13px] font-bold text-slate-500 leading-relaxed">
               Vui lòng liên hệ quản trị viên để được cấp quyền truy cập. Sau khi
               được duyệt, màn hình này tự mở ra — không phải tải lại trang.
             </p>
@@ -8187,7 +8105,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
     <div
       id="app"
       className={cn(
-        "app-vao flex h-screen bg-bg-main text-slate-900 font-sans overflow-hidden transition-all duration-150",
+        "app-vao flex h-[100dvh] bg-bg-main text-slate-900 font-sans overflow-hidden transition-all duration-150",
         loading && user && !isAccountModalOpen ? "blur-[1px] brightness-95" : "",
       )}
     >
@@ -8219,7 +8137,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                   <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                     Hồ sơ cá nhân
                   </h3>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                  <p className="text-xs font-black text-slate-400">
                     Thông tin tài khoản hệ thống
                   </p>
                 </div>
@@ -8235,7 +8153,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                 <div className="p-6 bg-slate-50 rounded-3xl space-y-4 border border-slate-100">
                   <div className="flex items-center justify-between group">
                     <div className="space-y-0.5 min-w-0">
-                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                      <p className="text-xs font-black text-slate-400">
                         Họ và tên
                       </p>
                       <p className="text-sm font-bold text-slate-900 truncate">
@@ -8286,12 +8204,12 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                 ["Bộ phận", "Email MySun", "Quản lý trực tiếp"].includes(k) && "col-span-2",
                               )}
                             >
-                              <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{k}</p>
+                              <p className="text-xs font-black text-slate-400">{k}</p>
                               <p className="text-sm font-bold text-slate-900 break-words">{v}</p>
                             </div>
                           ))}
                       </div>
-                      <p className="text-[10px] font-semibold text-slate-400">
+                      <p className="text-xs font-semibold text-slate-400">
                         Theo danh bạ nhân viên {hoSoDanhBa.nguon === "app" ? "(hồ sơ khai tay)" : "MySun"} — admin gắn ở mục Danh bạ.
                       </p>
                     </>
@@ -8306,7 +8224,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                   <div className="h-[1px] bg-slate-200/50" />
 
                   <div className="space-y-0.5">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                    <p className="text-xs font-black text-slate-400">
                       Tài khoản Google
                     </p>
                     <p className="text-sm font-bold text-slate-900 break-all">
@@ -8318,7 +8236,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
                   <div className="flex items-center justify-between">
                     <div className="space-y-0.5">
-                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                      <p className="text-xs font-black text-slate-400">
                         Vai trò trong app
                       </p>
                       <p className="text-sm font-bold text-slate-900">
@@ -8330,7 +8248,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                     </div>
                     <div
                       className={cn(
-                        "px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest",
+                        "px-3 py-1 rounded-full text-xs font-black",
                         userRole === "PENDING"
                           ? "bg-amber-100 text-amber-700"
                           : "bg-emerald-100 text-emerald-600",
@@ -8345,11 +8263,11 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                 {canChuKy(userRole) && (
                   <div className="p-5 rounded-3xl border border-slate-200 bg-white space-y-3">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-xs font-black text-slate-900 uppercase tracking-wider">Chữ ký điện tử</p>
+                      <p className="text-xs font-black text-slate-900">Chữ ký điện tử</p>
                       <button
                         type="button"
                         onClick={() => setMoDoiChuKy(true)}
-                        className="shrink-0 px-4 py-2 rounded-xl border border-amber-300 text-amber-700 text-[11px] font-extrabold hover:bg-amber-50"
+                        className="shrink-0 px-4 py-2 rounded-xl border border-amber-300 text-amber-700 text-[13px] font-extrabold hover:bg-amber-50"
                       >
                         {mauCuaToi ? "Đổi chữ ký" : "Đăng ký chữ ký"}
                       </button>
@@ -8359,12 +8277,12 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                         <HinhChuKy mau={mauCuaToi} className="mx-auto h-24 w-full max-w-sm" />
                         <p className="text-xs font-black text-slate-900">{hoSoDanhBa?.ho_ten || mauCuaToi.ten}</p>
                         {hoSoDanhBa && (
-                          <p className="text-[11px] font-bold text-slate-600">Mã NV: {hoSoDanhBa.ma_nv}</p>
+                          <p className="text-[13px] font-bold text-slate-600">Mã NV: {hoSoDanhBa.ma_nv}</p>
                         )}
-                        <p className="text-[11px] font-bold text-slate-400">Ký lúc: ngày giờ ghi khi ký</p>
+                        <p className="text-[13px] font-bold text-slate-400">Ký lúc: ngày giờ ghi khi ký</p>
                       </div>
                     )}
-                    <p className="text-[11px] font-semibold text-slate-500 leading-relaxed">
+                    <p className="text-[13px] font-semibold text-slate-500 leading-relaxed">
                       Đóng lên chứng từ khi anh/chị trình, duyệt, ký nhận — kèm họ tên, mã NV, email MySun, ngày giờ ký; nhập PIN mỗi lần ký.
                       Đổi chữ ký không làm đổi chứng từ đã ký trước đó.
                     </p>
@@ -8381,10 +8299,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                 <div className="p-5 rounded-3xl border border-emerald-200 bg-emerald-50/60 flex gap-3">
                   <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                   <div className="space-y-1">
-                    <p className="text-xs font-black text-emerald-800 uppercase tracking-wider">
+                    <p className="text-xs font-black text-emerald-800">
                       Bảo mật bởi Google
                     </p>
-                    <p className="text-[11px] font-bold text-emerald-700/80 leading-relaxed">
+                    <p className="text-[13px] font-bold text-emerald-700/80 leading-relaxed">
                       Mật khẩu và xác thực hai lớp do tài khoản Google của bạn
                       quản lý. Hệ thống này không lưu mật khẩu của bạn. Muốn đổi
                       mật khẩu, vui lòng đổi trực tiếp trong tài khoản Google.
@@ -8420,10 +8338,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
               </div>
             </div>
             <div className="text-center">
-              <p className="text-[11px] font-black text-slate-900 uppercase tracking-[0.3em] mb-1">
+              <p className="text-[13px] font-black text-slate-900 mb-1">
                 Tin Tin đang xử lý
               </p>
-              <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+              <p className="text-xs font-bold text-slate-400">
                 Vui lòng đợi trong giây lát...
               </p>
             </div>
@@ -8433,7 +8351,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
       {/* Non-blocking Notification */}
       {notification && (
-        <div className="fixed bottom-10 left-1/2 -translate-x-1/2 z-[200] pointer-events-none">
+        <div className="fixed bottom-20 lg:bottom-8 left-1/2 -translate-x-1/2 z-[200] pointer-events-none">
           <div
             className={cn(
               "skb-toast-in px-6 py-3 rounded-2xl shadow-2xl border backdrop-blur-xl",
@@ -8456,273 +8374,54 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         </div>
       )}
 
-      {/* Sidebar Overlay (Mobile) */}
-      {sidebarOpen && (
-        <div
-          onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 lg:hidden"
-        />
-      )}
-
-      {/* Sidebar */}
-      <aside
-        className={cn(
-          "sidebar-vao fixed inset-y-0 left-0 z-50 w-64 sm:w-72 bg-white border-r border-slate-100 transition-all duration-200 transform lg:relative lg:translate-x-0 overflow-hidden shrink-0 flex flex-col premium-shadow",
-          sidebarOpen
-            ? "translate-x-0"
-            : "-translate-x-full lg:w-0 lg:opacity-0 lg:border-none",
-        )}
-      >
-        <div className="flex flex-col h-full">
-          <div className="p-5 sm:p-6">
-            <div className="flex items-center gap-3 sm:gap-4">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-amber-400 via-amber-500 to-amber-600 rounded-xl flex items-center justify-center text-white shadow-xl shadow-amber-500/30 rotate-3 group hover:rotate-0 transition-transform">
-                <Beer className="w-5 h-5 sm:w-6 sm:h-6" />
-              </div>
-              <div className="min-w-0">
-                <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight font-serif italic leading-none">
-                  BIA BÀ NÀ
-                </h1>
-                <p className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] mt-1 sm:mt-2">
-                  SUNCRAFT BREWERY
-                </p>
-                {/*
-                  Ma commit cua ban dang chay. Sua giao dien nhieu lan roi
-                  khong biet app dang la ban nao — Vercel chua build xong,
-                  build hong, hay trinh duyet con giu ban cu. Doi chieu ma nay
-                  voi commit moi nhat la biet ngay, khong phai doan.
-                */}
-                <p
-                  className="text-[8px] font-mono font-bold text-slate-300 mt-0.5"
-                  title="Mã commit của bản đang chạy"
-                >
-                  build {__BUILD_ID__}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <nav className="flex-1 px-3 sm:px-4 custom-scrollbar overflow-y-auto pb-4">
-            {navGroups.map((group, groupIndex) => (
-              <div
-                key={group.id}
-                className={groupIndex > 0 ? "mt-5 pt-4 border-t border-slate-100" : ""}
-              >
-                <p className="px-3 sm:px-4 text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-[0.18em] mb-2">
-                  {group.title}
-                </p>
-                <div className="space-y-1">
-                  {group.items.map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => {
-                        setActiveTab(item.id);
-                        if (item.id === "export") {
-                          setNewTransaction((prev) => ({
-                            ...prev,
-                            isInTransit: true,
-                          }));
-                        } else if (item.id === "import") {
-                          setNewTransaction((prev) => ({
-                            ...prev,
-                            isInTransit: false,
-                          }));
-                        }
-                        if (window.innerWidth < 1024) setSidebarOpen(false);
-                      }}
-                      className={cn(
-                        "w-full flex items-center gap-3 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl transition-all duration-150 group relative overflow-hidden text-left",
-                        activeTab === item.id
-                          ? "skb-nav-active bg-slate-900 text-white shadow-lg shadow-slate-900/10"
-                          : "text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-0.5",
-                      )}
-                    >
-                      <item.icon
-                        className="w-[18px] h-[18px] shrink-0 transition-transform duration-200 group-hover:scale-110"
-                        style={{
-                          color:
-                            activeTab === item.id ? "#ffffff" : item.color,
-                        }}
-                      />
-                      <span className="flex-1 min-w-0 truncate text-[13px] sm:text-sm font-bold tracking-tight">
-                        {item.label}
-                      </span>
-                      {item.badge > 0 && (
-                        <span
-                          className={cn(
-                            "px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums shrink-0",
-                            activeTab === item.id
-                              ? "bg-amber-400 text-slate-950"
-                              : "bg-amber-100 text-amber-800",
-                          )}
-                        >
-                          {item.badge}
-                        </span>
-                      )}
-                      {activeTab === item.id && (
-                        <ChevronRight className="w-4 h-4 shrink-0 opacity-70" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </nav>
-
-          {/*
-            Chân menu: gọn lại còn một thẻ nhỏ. Trước đây chiếm gần 1/3 chiều
-            cao cột trái trong khi đây chỉ là thông tin phụ — tên nhãn rút
-            ngắn để không bị cắt chữ, hai nút phụ nằm cùng một hàng.
-          */}
-          <div className="px-3 sm:px-4 pb-4 pt-2 shrink-0">
-            <div className="bg-slate-50/60 rounded-2xl p-2 border border-slate-100">
-              <button
-                onClick={() => setIsAccountModalOpen(true)}
-                className="w-full flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-white transition-all text-left"
-              >
-                <div className="w-9 h-9 shrink-0 rounded-xl bg-white flex items-center justify-center text-primary font-black text-sm shadow-sm ring-1 ring-slate-100">
-                  {user?.charAt(0).toUpperCase()}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-bold text-slate-900 truncate tracking-tight leading-tight">
-                    {user}
-                  </p>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <div className="w-1.5 h-1.5 shrink-0 rounded-full bg-emerald-500" />
-                    <p className="text-[11px] font-semibold text-slate-400 truncate">
-                      {tenVaiTro(userRole)}
-                      {vaiTroXem !== userRole ? ` · xem như ${tenVaiTro(vaiTroXem)}` : ""}
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 shrink-0 text-slate-300" />
-              </button>
-
-              <div className="mt-1.5 pt-1.5 border-t border-slate-100 flex items-center gap-1.5">
-                {isOwner && (
-                  <button
-                    onClick={handleHardReset}
-                    title="Xoá toàn bộ dữ liệu trong hệ thống"
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-amber-600 hover:bg-amber-50 text-[11px] font-bold transition-all"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" /> Dọn sạch
-                  </button>
-                )}
-                <button
-                  onClick={handleLogout}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-rose-500 hover:bg-rose-50 text-[11px] font-bold transition-all"
-                >
-                  <LogOut className="w-3.5 h-3.5" /> Đăng xuất
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </aside>
+      <ThanhBen
+        mo={sidebarOpen}
+        onDong={() => setSidebarOpen(false)}
+        nhom={navGroups}
+        dang={activeTab}
+        onMo={moTab}
+        ten={currentUserProfile?.name || user || ""}
+        vaiTro={
+          tenVaiTro(userRole) +
+          (vaiTroXem !== userRole ? `, xem như ${tenVaiTro(vaiTroXem)}` : "")
+        }
+        onHoSo={() => setIsAccountModalOpen(true)}
+        onDangXuat={handleLogout}
+        maBuild={__BUILD_ID__}
+      />
 
       {/* Main Content */}
       <NguonChuKyMau.Provider value={chuKyMauTheoId}>
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
-        {/* Top Command Header (Craft Brewery & Paperless) */}
-        <header className="topbar-vao min-h-16 bg-[#141A23] text-white border-b border-amber-500/30 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-2.5 sticky top-0 z-30 shrink-0 shadow-lg">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
-              title="Đóng/mở thanh điều hướng"
+        <ThanhTren
+          tieuDe={navItems.find((m) => m.id === activeTab)?.label || "Bia Bà Nà"}
+          onMenu={() => setSidebarOpen(!sidebarOpen)}
+          soViec={activeTab === "viec" ? 0 : viecCho.length}
+          onViec={() => moTab("viec")}
+          toi={isDark}
+          onDoiNen={toggleTheme}
+        >
+          {userRole === "OWNER" && (
+            <select
+              value={vaiTroThu || "OWNER"}
+              onChange={(e) =>
+                setVaiTroThu(e.target.value === "OWNER" ? null : (e.target.value as UserRole))
+              }
+              aria-label="Xem app như một vai trò khác"
+              title="Admin: xem app như một vai trò để thử từng phân hệ (chỉ đổi giao diện)"
+              className="min-h-10 w-24 sm:w-auto shrink-0 px-2 rounded-lg bg-white/10 text-[#fff] text-sm font-semibold outline-none cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
             >
-              <Menu className="w-5 h-5" />
-            </button>
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center font-black text-slate-950 text-xs shadow">
-                SKB
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-amber-400">
-                  Sun KraftBeer · Bà Nà Hills
-                </span>
-                {activeGroup && (
-                  <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/10 text-slate-200 border border-white/10">
-                    <span className="text-amber-300">{activeGroup.title}</span>
-                    <span className="text-slate-500">▸</span>
-                    <span>{navItems.find((i) => i.id === activeTab)?.label}</span>
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Chỉ hiện badge nhắc việc khi thực sự có phiếu đang chờ duyệt — không lặp lại thanh menu */}
-            {quyen.duyetXuong && pendingSlipStats.rao1 > 0 && activeTab !== "ql-xuong" && (
-              <button
-                onClick={() => setActiveTab("ql-xuong")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-300 text-[11px] font-extrabold transition-colors"
-              >
-                <span className="w-2 h-2 rounded-full bg-amber-400 pulse-dot" />
-                Chờ Rào 1: {pendingSlipStats.rao1}
-              </button>
-            )}
-            {quyen.duyetKhoTong && pendingSlipStats.rao2 > 0 && activeTab !== "kho-tong" && (
-              <button
-                onClick={() => setActiveTab("kho-tong")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 text-[11px] font-extrabold transition-colors"
-              >
-                <span className="w-2 h-2 rounded-full bg-sky-400 pulse-dot" />
-                Chờ Rào 2: {pendingSlipStats.rao2}
-              </button>
-            )}
-
-            {userRole === "OWNER" && (
-              <label
-                className={cn(
-                  "flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-extrabold",
-                  vaiTroThu
-                    ? "bg-amber-400 text-slate-950 border-amber-300"
-                    : "bg-white/10 text-slate-200 border-white/10",
-                )}
-                title="Admin: xem app như một vai trò để thử từng phân hệ (chỉ đổi giao diện)"
-              >
-                <span className="hidden sm:inline">Xem như</span>
-                <select
-                  value={vaiTroThu || "OWNER"}
-                  onChange={(e) =>
-                    setVaiTroThu(e.target.value === "OWNER" ? null : (e.target.value as UserRole))
-                  }
-                  className="bg-transparent outline-none font-extrabold max-w-[150px] sm:max-w-none cursor-pointer"
-                >
-                  {vaiTroDeChon().filter((v) => v.ma !== "PENDING").map((v) => (
-                    <option key={v.ma} value={v.ma} className="text-slate-900">
-                      {v.ma === "OWNER" ? "Admin (thật)" : v.ten}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-
-            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-white/10 rounded-xl border border-white/10">
-              <Calendar className="w-3.5 h-3.5 text-amber-400" />
-              <span className="text-[11px] font-bold text-slate-200">
-                {new Date().toLocaleDateString("vi-VN")}
-              </span>
-            </div>
-
-            <button
-              onClick={toggleTheme}
-              title={isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
-              className="p-2 rounded-xl bg-white/10 border border-white/10 hover:bg-white/20 transition-all"
-            >
-              {isDark ? (
-                <Sun className="w-4 h-4 text-amber-400" />
-              ) : (
-                <Moon className="w-4 h-4 text-slate-200" />
-              )}
-            </button>
-          </div>
-        </header>
+              {vaiTroDeChon().filter((v) => v.ma !== "PENDING").map((v) => (
+                <option key={v.ma} value={v.ma} className="bg-[#141A23]">
+                  {v.ma === "OWNER" ? "Admin" : `Xem như ${v.ten}`}
+                </option>
+              ))}
+            </select>
+          )}
+        </ThanhTren>
 
         {vaiTroThu && userRole === "OWNER" && (
-          <div className="px-4 sm:px-8 py-2 bg-amber-400 text-slate-950 text-[11px] font-extrabold flex flex-wrap items-center justify-between gap-2">
+          <div className="px-4 sm:px-6 py-2 bg-amber-400 text-[#141A23] text-[13px] font-semibold flex flex-wrap items-center justify-between gap-2">
             <span>
               Đang xem như: {tenVaiTro(vaiTroThu)} — chỉ đổi giao diện; máy chủ vẫn coi anh là admin (lưu / xoá
               vẫn đi theo quyền admin). Một tài khoản không ký được hai ô trên cùng phiếu, thử trọn luồng ký cần tài khoản thật.
@@ -8730,7 +8429,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
             <button
               type="button"
               onClick={() => setVaiTroThu(null)}
-              className="px-3 py-1 rounded-lg bg-slate-950 text-amber-300"
+              className="px-3 min-h-9 rounded-lg bg-[#141A23] text-amber-300 font-bold"
             >
               Về admin
             </button>
@@ -8738,11 +8437,11 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         )}
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-8 custom-scrollbar bg-[#F4F1EA] dark:bg-bg-main">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-6 custom-scrollbar bg-[#F4F1EA] dark:bg-bg-main">
           <div
             key={activeTab}
             id="view"
-            className="vao max-w-[1600px] mx-auto space-y-4 sm:space-y-8 pb-24"
+            className="vao max-w-[1600px] mx-auto space-y-4 sm:space-y-5"
           >
             {/*
               MỘT dải cảnh báo cho mọi kho dữ liệu đang không đọc được.
@@ -8834,11 +8533,11 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
               <div className="p-3 rounded-2xl border border-rose-200 bg-rose-50 flex gap-3">
                 <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                 <div className="min-w-0 space-y-1">
-                  <p className="text-[11px] font-black text-rose-800 uppercase tracking-wider">
+                  <p className="text-[13px] font-black text-rose-800">
                     Không đọc được {Object.keys(loiDoc).length} kho dữ liệu:{" "}
                     {Object.keys(loiDoc).join(", ")}
                   </p>
-                  <p className="text-[11px] font-bold text-rose-700/90 leading-relaxed whitespace-pre-line">
+                  <p className="text-[13px] font-bold text-rose-700/90 leading-relaxed whitespace-pre-line">
                     {Object.values(loiDoc)[0]}
                   </p>
                   {/* Listener đã hỏng thì Firestore đóng luôn, không tự thử
@@ -8846,7 +8545,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                   <button
                     type="button"
                     onClick={() => window.location.reload()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-[11px] font-black text-rose-700 hover:bg-rose-100"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-[13px] font-black text-rose-700 hover:bg-rose-100"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     Tải lại trang
@@ -8882,8 +8581,8 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                 excelKind: "summary" | "in" | "out",
                 showPartnerFilter = true,
               ) => (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 flex-1">
-                  <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 flex-1 min-w-0">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 w-full sm:w-auto">
                     <div className="flex items-center gap-2 w-full sm:w-auto">
                       <div className="relative flex-1 sm:w-40">
                         <ONgay
@@ -8894,7 +8593,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                           className="w-full px-3 py-3 bg-white border border-slate-100 rounded-2xl text-xs font-bold focus:ring-4 focus:ring-primary/5 focus:border-primary focus:outline-none premium-shadow transition-all text-slate-700"
                         />
                       </div>
-                      <span className="text-slate-300 font-black shrink-0">
+                      <span className="text-slate-500 font-black shrink-0">
                         —
                       </span>
                       <div className="relative flex-1 sm:w-40">
@@ -8912,7 +8611,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                             setReportTuNgay("");
                             setReportDenNgay("");
                           }}
-                          className="px-3 py-3 rounded-2xl border border-slate-100 bg-white text-[9px] font-black uppercase tracking-widest text-slate-500 hover:border-primary hover:text-primary transition-all shrink-0 premium-shadow"
+                          className="px-3 py-3 rounded-2xl border border-slate-100 bg-white text-xs font-black text-slate-500 hover:border-primary hover:text-primary transition-all shrink-0 premium-shadow"
                         >
                           Tất cả
                         </button>
@@ -8947,10 +8646,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
                   <div className="flex items-center gap-4 shrink-0">
                     <div className="text-right hidden lg:block">
-                      <p className="text-[9px] font-black text-slate-300 uppercase tracking-[0.2em] leading-none">
+                      <p className="text-xs font-black text-slate-500 leading-none">
                         Kỳ báo cáo
                       </p>
-                      <p className="text-[11px] font-black text-slate-600 uppercase tracking-widest mt-1 leading-none">
+                      <p className="text-[13px] font-black text-slate-600 mt-1 leading-none">
                         {moTaKyBaoCao}
                       </p>
                     </div>
@@ -8959,7 +8658,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                       className="px-6 py-2.5 bg-white border border-slate-100"
                       onClick={() => handleExportReportToExcel(excelKind)}
                     >
-                      <Download className="w-4 h-4" /> Xuất Báo Cáo
+                      <Download className="w-4 h-4" /> Tải báo cáo
                     </Button>
                   </div>
                 </div>
@@ -9015,14 +8714,6 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                     return (
                       <div className="space-y-6">
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                          <div>
-                            <h2 className="text-2xl font-black text-slate-900 tracking-tight">
-                              Tổng quan tồn kho &amp; lưu chuyển
-                            </h2>
-                            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.18em] mt-1">
-                              Tồn đầu · Nhập đã duyệt · Xuất · Hao hụt · Tồn cuối toàn kho SKB
-                            </p>
-                          </div>
                           {renderBoLocKyBaoCao("summary", false)}
                         </div>
 
@@ -9034,7 +8725,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                             >
                               <span
                                 className={cn(
-                                  "inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider",
+                                  "inline-block px-2.5 py-0.5 rounded-full text-xs font-black",
                                   c.chip,
                                 )}
                               >
@@ -9054,13 +8745,13 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                 </span>
                                 <span className="font-mono text-xs font-black text-slate-600 tabular-nums">
                                   {formatNumber(c.lon)}{" "}
-                                  <span className="text-[10px] font-bold text-slate-400">
+                                  <span className="text-xs font-bold text-slate-400">
                                     Lon
                                   </span>
                                 </span>
                               </div>
                               {c.sub && (
-                                <p className="text-[11px] font-bold text-slate-400">
+                                <p className="text-[13px] font-bold text-slate-400">
                                   {c.sub}
                                 </p>
                               )}
@@ -9073,25 +8764,25 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                             <table className="w-full text-left">
                               <thead>
                                 <tr className="bg-slate-50/50">
-                                  <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6">
+                                  <th className="font-bold text-xs text-slate-400 py-4 px-6">
                                     Sản phẩm
                                   </th>
-                                  <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6 text-right">
+                                  <th className="font-bold text-xs text-slate-400 py-4 px-6 text-right">
                                     Tồn đầu
                                   </th>
-                                  <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6 text-right">
+                                  <th className="font-bold text-xs text-slate-400 py-4 px-6 text-right">
                                     Nhập
                                   </th>
-                                  <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6 text-right">
+                                  <th className="font-bold text-xs text-slate-400 py-4 px-6 text-right">
                                     Xuất
                                   </th>
-                                  <th className="font-bold text-[10px] text-amber-600 uppercase tracking-widest py-4 px-6 text-right">
+                                  <th className="font-bold text-xs text-amber-600 py-4 px-6 text-right">
                                     Hao hụt
                                   </th>
-                                  <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6 text-right">
+                                  <th className="font-bold text-xs text-slate-400 py-4 px-6 text-right">
                                     Tồn cuối
                                   </th>
-                                  <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6 text-right">
+                                  <th className="font-bold text-xs text-slate-400 py-4 px-6 text-right">
                                     Tình trạng
                                   </th>
                                 </tr>
@@ -9106,7 +8797,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                       <p className="font-bold text-slate-900 text-xs">
                                         {item.productName}
                                       </p>
-                                      <p className="text-[10px] text-slate-400 mt-1 uppercase font-bold">
+                                      <p className="text-xs text-slate-400 mt-1 font-bold">
                                         {item.category}
                                       </p>
                                     </td>
@@ -9125,7 +8816,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                           {formatNumber(item.loss)}
                                         </span>
                                       ) : (
-                                        <span className="text-slate-300">—</span>
+                                        <span className="text-slate-500">—</span>
                                       )}
                                     </td>
                                     <td className="py-4 px-6 font-mono text-right text-xs font-black text-slate-900 tabular-nums">
@@ -9133,16 +8824,16 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                     </td>
                                     <td className="py-4 px-6 text-right">
                                       {item.in > 0 && item.out / item.in > 0.8 ? (
-                                        <span className="text-[9px] font-black uppercase text-rose-500 bg-rose-50 px-2 py-0.5 rounded border border-rose-100">
+                                        <span className="text-xs font-black text-rose-500 bg-rose-50 px-2 py-0.5 rounded border border-rose-100">
                                           Dòng vốn nhanh
                                         </span>
                                       ) : item.in > 0 &&
                                         item.out / item.in < 0.2 ? (
-                                        <span className="text-[9px] font-black uppercase text-amber-500 bg-amber-50 px-2 py-0.5 rounded border border-amber-100">
+                                        <span className="text-xs font-black text-amber-500 bg-amber-50 px-2 py-0.5 rounded border border-amber-100">
                                           Tồn đọng
                                         </span>
                                       ) : (
-                                        <span className="text-[9px] font-black uppercase text-slate-400 bg-slate-50 px-2 py-0.5 rounded border border-slate-100">
+                                        <span className="text-xs font-black text-slate-400 bg-slate-50 px-2 py-0.5 rounded border border-slate-100">
                                           Ổn định
                                         </span>
                                       )}
@@ -9161,40 +8852,40 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                         >
                           <div className="px-6 py-4 bg-amber-50/50 border-b border-amber-100 grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                             <div className="p-3 rounded-xl bg-white border border-slate-200">
-                              <span className="text-[10px] font-black uppercase text-slate-400 block">
+                              <span className="text-xs font-black text-slate-400 block">
                                 Tổng Keg giao ĐVTV (ký 20L)
                               </span>
                               <span className="font-mono text-lg font-black text-slate-900 tabular-nums">
                                 {formatNumber(baoCaoKegDVTV.totals.dvtvKegsDelivered)} Keg
                               </span>
-                              <span className="block text-[10px] font-bold text-slate-500 tabular-nums">
+                              <span className="block text-xs font-bold text-slate-500 tabular-nums">
                                 Khách ký: {formatNumber(baoCaoKegDVTV.totals.dvtvLitersDelivered)} L · Thực kho: {formatNumber(baoCaoKegDVTV.totals.dvtvInternalLiters)} L
                               </span>
                             </div>
                             <div className="p-3 rounded-xl bg-white border border-amber-200">
-                              <span className="text-[10px] font-black uppercase text-amber-700 block">
+                              <span className="text-xs font-black text-amber-700 block">
                                 Hao hụt định mức (0,6L/keg)
                               </span>
                               <span className="font-mono text-lg font-black text-amber-700 tabular-nums">
                                 {formatNumber(baoCaoKegDVTV.totals.dvtvExpectedLoss06)} L
                               </span>
-                              <span className="block text-[10px] font-bold text-slate-500">
+                              <span className="block text-xs font-bold text-slate-500">
                                 Chênh quy chuẩn ĐVTV vs 20,6L
                               </span>
                             </div>
                             <div className="p-3 rounded-xl bg-white border border-emerald-200">
-                              <span className="text-[10px] font-black uppercase text-emerald-700 block">
+                              <span className="text-xs font-black text-emerald-700 block">
                                 Hao hụt đã ghi sổ (LOSS)
                               </span>
                               <span className="font-mono text-lg font-black text-emerald-700 tabular-nums">
                                 {formatNumber(baoCaoKegDVTV.totals.dvtvActualLoss)} L
                               </span>
-                              <span className="block text-[10px] font-bold text-slate-500">
+                              <span className="block text-xs font-bold text-slate-500">
                                 Toàn kho: {formatNumber(baoCaoKegDVTV.totals.allActualLoss)} L
                               </span>
                             </div>
-                            <div className="p-3 rounded-xl bg-[#141A23] text-white">
-                              <span className="text-[10px] font-black uppercase text-amber-400 block">
+                            <div className="p-3 rounded-xl bg-[#141A23] text-[#fff]">
+                              <span className="text-xs font-black text-amber-400 block">
                                 Chênh chưa ghi bù ĐVTV
                               </span>
                               <span
@@ -9208,7 +8899,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                 {baoCaoKegDVTV.totals.dvtvUnrecordedGap > 0 ? "+" : ""}
                                 {formatNumber(baoCaoKegDVTV.totals.dvtvUnrecordedGap)} L
                               </span>
-                              <span className="block text-[10px] font-bold text-slate-300 tabular-nums">
+                              <span className="block text-xs font-bold text-slate-500 tabular-nums">
                                 BNC &amp; FV (20,6L): {formatNumber(baoCaoKegDVTV.totals.bncFvKegsDelivered)} Keg
                               </span>
                             </div>
@@ -9218,28 +8909,28 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                             <table className="w-full text-left">
                               <thead>
                                 <tr className="bg-slate-50/50">
-                                  <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-3.5 px-6">
+                                  <th className="font-bold text-xs text-slate-400 py-3.5 px-6">
                                     Đơn vị / Nhóm
                                   </th>
-                                  <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-3.5 px-4 text-center">
+                                  <th className="font-bold text-xs text-slate-400 py-3.5 px-4 text-center">
                                     Quy chuẩn Keg
                                   </th>
-                                  <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-3.5 px-4 text-right">
+                                  <th className="font-bold text-xs text-slate-400 py-3.5 px-4 text-right">
                                     Khách nhận (OUT)
                                   </th>
-                                  <th className="font-bold text-[10px] text-sky-700 uppercase tracking-widest py-3.5 px-4 text-right">
+                                  <th className="font-bold text-xs text-sky-700 py-3.5 px-4 text-right">
                                     Thực kho (20,6L/keg)
                                   </th>
-                                  <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-3.5 px-4 text-right">
+                                  <th className="font-bold text-xs text-slate-400 py-3.5 px-4 text-right">
                                     Tổng Keg giao
                                   </th>
-                                  <th className="font-bold text-[10px] text-amber-600 uppercase tracking-widest py-3.5 px-4 text-right">
+                                  <th className="font-bold text-xs text-amber-600 py-3.5 px-4 text-right">
                                     Hao hụt chuẩn (0,6L)
                                   </th>
-                                  <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-3.5 px-4 text-right">
+                                  <th className="font-bold text-xs text-slate-400 py-3.5 px-4 text-right">
                                     Đã ghi LOSS
                                   </th>
-                                  <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-3.5 px-6 text-right">
+                                  <th className="font-bold text-xs text-slate-400 py-3.5 px-6 text-right">
                                     Chênh lệch
                                   </th>
                                 </tr>
@@ -9266,7 +8957,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                       <td className="py-3.5 px-4 text-center">
                                         <span
                                           className={cn(
-                                            "px-2.5 py-0.5 rounded-full text-[10px] font-black",
+                                            "px-2.5 py-0.5 rounded-full text-xs font-black",
                                             r.isStandard206
                                               ? "bg-sky-100 text-sky-800"
                                               : "bg-amber-100 text-amber-800",
@@ -9332,7 +9023,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                           <button
                             onClick={handleXoaHanPhieuDaHuy}
                             disabled={loading}
-                            className="shrink-0 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-rose-700 disabled:opacity-40"
+                            className="shrink-0 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-black hover:bg-rose-700 disabled:opacity-40"
                           >
                             Xoá hẳn dữ liệu phiếu hủy
                           </button>
@@ -9354,7 +9045,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                               key={st.id}
                               onClick={() => setReportSubTab(st.id)}
                               className={cn(
-                                "flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
+                                "flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all",
                                 reportSubTab === st.id
                                   ? "bg-slate-900 text-white shadow-xl shadow-slate-200"
                                   : "text-slate-400 hover:text-slate-900 hover:bg-slate-50",
@@ -9381,7 +9072,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                           <button
                             onClick={capSoTrongBaoCao}
                             disabled={dangCapSo}
-                            className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-black uppercase tracking-widest hover:brightness-125 disabled:opacity-40"
+                            className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-[13px] font-black hover:brightness-125 disabled:opacity-40"
                           >
                             {dangCapSo ? "Đang cấp số..." : "Cấp số phiếu"}
                           </button>
@@ -9391,8 +9082,8 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                     <Card
                       title={
                         reportSubTab === "in"
-                          ? "Chi Tiết Nhật Ký Nhập Kho"
-                          : "Chi Tiết Nhật Ký Xuất Kho"
+                          ? "Từng dòng nhập kho"
+                          : "Từng dòng xuất kho"
                       }
                       noPadding
                     >
@@ -9400,32 +9091,32 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                         <table className="w-full text-left">
                           <thead>
                             <tr className="bg-slate-50/50">
-                              <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6">
+                              <th className="font-bold text-xs text-slate-400 py-4 px-6">
                                 Ngày thực nhập/xuất
                               </th>
-                              <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6">
+                              <th className="font-bold text-xs text-slate-400 py-4 px-6">
                                 Số phiếu
                               </th>
-                              <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6">
+                              <th className="font-bold text-xs text-slate-400 py-4 px-6">
                                 Sản phẩm
                               </th>
-                              <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6 text-right">
+                              <th className="font-bold text-xs text-slate-400 py-4 px-6 text-right">
                                 Số lượng
                               </th>
-                              <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6">
+                              <th className="font-bold text-xs text-slate-400 py-4 px-6">
                                 Người thực hiện
                               </th>
-                              <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6">
+                              <th className="font-bold text-xs text-slate-400 py-4 px-6">
                                 Đối tác
                               </th>
-                              <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6">
+                              <th className="font-bold text-xs text-slate-400 py-4 px-6">
                                 Ghi chú
                               </th>
                               {/* Xoá giao dịch: chỉ admin. Báo cáo chỉ bày dòng ĐÃ
                                   vào tồn (phiếu nhập đã ký ảnh), nên người khác
                                   không có gì xoá được ở đây — ẩn hẳn cột. */}
                               {isOwner && (
-                                <th className="font-bold text-[10px] text-slate-400 uppercase tracking-widest py-4 px-6 text-center">
+                                <th className="font-bold text-xs text-slate-400 py-4 px-6 text-center">
                                   Thao tác
                                 </th>
                               )}
@@ -9459,7 +9150,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                     className="hover:bg-slate-50 transition-colors relative group/row"
                                   >
                                     <td className="py-4 px-6 relative">
-                                      <div className="text-[11px] font-bold text-slate-900 font-mono flex items-center gap-2">
+                                      <div className="text-[13px] font-bold text-slate-900 font-mono flex items-center gap-2">
                                         {formatDate(t.date)}
                                       </div>
                                     </td>
@@ -9468,7 +9159,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                         const so = soPhieuCuaDong(t, bangSo);
                                         if (!so)
                                           return (
-                                            <span className="text-[10px] font-black uppercase tracking-wider text-amber-500">
+                                            <span className="text-xs font-black text-amber-500">
                                               Chưa có số
                                             </span>
                                           );
@@ -9476,7 +9167,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                           <span
                                             title={so.daHuy ? "Phiếu đã hủy" : undefined}
                                             className={cn(
-                                              "font-mono text-[11px] font-black",
+                                              "font-mono text-[13px] font-black",
                                               so.daHuy
                                                 ? "text-rose-500 line-through"
                                                 : "text-slate-900",
@@ -9499,21 +9190,21 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                             mình làm mất.
                                           */}
                                           {laDongHaoHut(t) && (
-                                            <span className="ml-2 px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[9px] font-black uppercase tracking-tighter inline-flex items-center gap-1 align-middle">
+                                            <span className="ml-2 px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-xs font-black inline-flex items-center gap-1 align-middle">
                                               Hao hụt · không ghi công nợ
                                             </span>
                                           )}
                                           {t.dieuChinh && (
-                                            <span className="ml-2 px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full text-[9px] font-black uppercase tracking-tighter inline-flex items-center gap-1 align-middle">
+                                            <span className="ml-2 px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full text-xs font-black inline-flex items-center gap-1 align-middle">
                                               Điều chỉnh công nợ · không rời kho
                                             </span>
                                           )}
                                         </div>
-                                        <div className="text-[10px] uppercase font-black tracking-widest text-slate-400 mt-0.5">
+                                        <div className="text-xs font-black text-slate-400 mt-0.5">
                                           {t.category}
                                           {t.type === "IN" && t.batchNumber && (
                                             <span className="text-amber-600">
-                                              {" "}· Lô {t.batchNumber}
+                                              Lô {t.batchNumber}
                                             </span>
                                           )}
                                         </div>
@@ -9535,7 +9226,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                     </td>
                                     <td className="py-4 px-6">
                                       <div className="flex items-center gap-2">
-                                        <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500 ring-1 ring-slate-200">
+                                        <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500 ring-1 ring-slate-200">
                                           {t.createdBy.charAt(0).toUpperCase()}
                                         </div>
                                         <span className="text-xs font-bold text-slate-700">
@@ -9543,7 +9234,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                         </span>
                                       </div>
                                     </td>
-                                    <td className="py-4 px-6 text-xs font-bold text-slate-600 uppercase tracking-tight">
+                                    <td className="py-4 px-6 text-xs font-bold text-slate-600 ">
                                       {t.partnerName}
                                     </td>
                                     <td className="py-4 px-6">
@@ -9562,7 +9253,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                               href={anhDong[0]}
                                               target="_blank"
                                               rel="noreferrer"
-                                              className="h-6 px-1.5 bg-primary/5 text-primary rounded flex items-center gap-1 hover:bg-primary hover:text-white transition-all text-[10px] font-black"
+                                              className="h-6 px-1.5 bg-primary/5 text-primary rounded flex items-center gap-1 hover:bg-primary hover:text-white transition-all text-xs font-black"
                                               title="Mở ảnh biên bản của chuyến"
                                             >
                                               <ImageIcon className="w-3 h-3" />
@@ -9599,7 +9290,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                               <tr>
                                 <td
                                   colSpan={isOwner ? 8 : 7}
-                                  className="py-20 text-center text-slate-400 text-sm font-bold uppercase tracking-widest opacity-30"
+                                  className="py-20 text-center text-slate-400 text-sm font-bold opacity-30"
                                 >
                                   Chưa có dữ liệu giao dịch phù hợp.
                                 </td>
@@ -9632,15 +9323,9 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
             {activeTab === "in-transit" && (
               <div className="space-y-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div>
-                    <h2 className="text-2xl font-black text-slate-900 uppercase tracking-tight">
-                      Quản lý đơn đi đường
-                    </h2>
-                    <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">
-                      Theo dõi và xác nhận các đơn hàng đang vận chuyển (2-3
-                      ngày).
-                    </p>
-                  </div>
+                  <p className="text-sm text-slate-600">
+                    Tích các đơn đã giao xong rồi xác nhận. Mỗi đơn cần ảnh giao hàng.
+                  </p>
                   <div className="flex items-center gap-3">
                     {daDuocDuyet &&
                       transactions.some(
@@ -9650,7 +9335,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                       ) && (
                         <button
                           onClick={revertAccidentalConfirmations}
-                          className="px-4 py-3 bg-amber-500 text-white rounded-2xl font-black text-xs uppercase tracking-[0.2em] shadow-xl shadow-amber-500/20 hover:scale-105 active:scale-95 transition-all flex items-center gap-3"
+                          className="px-4 py-3 bg-amber-500 text-white rounded-2xl font-black text-xs shadow-xl shadow-amber-500/20 hover:scale-105 active:scale-95 transition-all flex items-center gap-3"
                           title="Khôi phục các đơn đã xác nhận nhầm không có ảnh"
                         >
                           <RotateCcw className="w-4 h-4" />
@@ -9660,7 +9345,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                     {daDuocDuyet && selectedInTransitIds.length > 0 && (
                         <button
                           onClick={handleBulkConfirm}
-                          className="hidden md:flex px-6 py-3 bg-primary text-white rounded-2xl font-black text-xs uppercase tracking-[0.2em] shadow-xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all items-center gap-3"
+                          className="hidden md:flex px-6 py-3 bg-primary text-white rounded-2xl font-black text-xs shadow-xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all items-center gap-3"
                         >
                           <ShieldCheck className="w-4 h-4" />
                           Xác nhận {selectedInTransitIds.length} đơn đã chọn
@@ -9702,7 +9387,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                               );
                             }}
                           />
-                          <span className="text-[11px] font-black text-slate-500 uppercase tracking-widest">
+                          <span className="text-[13px] font-black text-slate-500">
                             Chọn tất cả ({inTransitGroups.length} đơn)
                           </span>
                         </label>
@@ -9764,10 +9449,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                   </span>
                                 </div>
                                 <div className="flex items-center justify-between gap-2 mt-1.5">
-                                  <span className="text-[10px] font-mono font-bold text-slate-400">
+                                  <span className="text-xs font-mono font-bold text-slate-400">
                                     {formatDate(firstTrx.date)}
                                   </span>
-                                  <span className="text-[9px] font-black text-slate-300 uppercase tracking-widest shrink-0">
+                                  <span className="text-xs font-black text-slate-500 shrink-0">
                                     SL gửi
                                   </span>
                                 </div>
@@ -9775,10 +9460,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                             </label>
 
                             <div className="px-4 pb-3 flex flex-wrap items-center gap-1.5">
-                              <span className="px-2 py-0.5 bg-slate-50 border border-slate-200 rounded-full text-[10px] font-black uppercase tracking-tighter text-slate-700 max-w-full truncate">
+                              <span className="px-2 py-0.5 bg-slate-50 border border-slate-200 rounded-full text-xs font-black text-slate-700 max-w-full truncate">
                                 {firstTrx.partnerName}
                               </span>
-                              <span className="px-2 py-0.5 bg-slate-50 border border-slate-200 rounded-full text-[10px] font-black uppercase tracking-tighter text-slate-500">
+                              <span className="px-2 py-0.5 bg-slate-50 border border-slate-200 rounded-full text-xs font-black text-slate-500">
                                 {group.length} mặt hàng
                               </span>
                               {/*
@@ -9787,7 +9472,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                 là có — xác nhận đơn là nó được ghi nhận theo.
                               */}
                               {(haoHutChoTheoDon.get(id) || 0) > 0 && (
-                                <span className="px-2 py-0.5 bg-amber-50 border border-amber-200 rounded-full text-[10px] font-black uppercase tracking-tighter text-amber-700">
+                                <span className="px-2 py-0.5 bg-amber-50 border border-amber-200 rounded-full text-xs font-black text-amber-700">
                                   Kèm hao hụt{" "}
                                   {formatNumber(haoHutChoTheoDon.get(id) || 0)}
                                 </span>
@@ -9795,7 +9480,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                             </div>
 
                             {combinedNotes && (
-                              <p className="px-4 pb-3 text-[11px] text-slate-500 font-medium italic leading-snug">
+                              <p className="px-4 pb-3 text-[13px] text-slate-500 font-medium italic leading-snug">
                                 {combinedNotes}
                               </p>
                             )}
@@ -9821,7 +9506,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                   setAnhCho([]);
                                   setShowLossModal(true);
                                 }}
-                                className="flex-1 py-3 bg-emerald-500 text-white rounded-xl text-[11px] font-black uppercase tracking-widest active:scale-95 transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20"
+                                className="flex-1 py-3 bg-emerald-500 text-white rounded-xl text-[13px] font-black active:scale-95 transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20"
                               >
                                 <CheckCircle className="w-4 h-4" />
                                 Xác nhận cả phiếu
@@ -9848,7 +9533,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                       )}
                     </>
                   ) : (
-                    <div className="py-20 text-center text-slate-300 font-bold uppercase tracking-[0.2em] text-xs bg-white rounded-2xl border border-slate-100">
+                    <div className="py-20 text-center text-slate-300 font-bold text-xs bg-white rounded-2xl border border-slate-100">
                       Không có đơn hàng nào đang đi đường.
                     </div>
                   )}
@@ -9860,10 +9545,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                   được; dán đáy thì lúc nào cũng trong tầm ngón cái.
                 */}
                 {daDuocDuyet && selectedInTransitIds.length > 0 && (
-                  <div className="md:hidden fixed inset-x-0 bottom-0 z-40 p-3 bg-white/90 backdrop-blur-xl border-t border-slate-200">
+                  <div className="md:hidden fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-20 p-3 bg-white border-t border-slate-200">
                     <button
                       onClick={handleBulkConfirm}
-                      className="w-full py-3.5 bg-primary text-white rounded-2xl font-black text-xs uppercase tracking-[0.2em] shadow-xl shadow-primary/20 active:scale-95 transition-all flex items-center justify-center gap-3"
+                      className="w-full py-3.5 bg-primary text-white rounded-2xl font-black text-xs shadow-xl shadow-primary/20 active:scale-95 transition-all flex items-center justify-center gap-3"
                     >
                       <ShieldCheck className="w-4 h-4" />
                       Xác nhận {selectedInTransitIds.length} đơn đã chọn
@@ -9900,22 +9585,22 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                               />
                             </th>
                           )}
-                          <th className="py-4 px-6 font-black text-[10px] text-slate-400 uppercase tracking-widest">
+                          <th className="py-4 px-6 font-black text-xs text-slate-400">
                             Ngày xuất
                           </th>
-                          <th className="py-4 px-6 font-black text-[10px] text-slate-400 uppercase tracking-widest">
+                          <th className="py-4 px-6 font-black text-xs text-slate-400">
                             Sản phẩm
                           </th>
-                          <th className="py-4 px-6 font-black text-[10px] text-slate-400 uppercase tracking-widest">
+                          <th className="py-4 px-6 font-black text-xs text-slate-400">
                             Đối tác
                           </th>
-                          <th className="py-4 px-6 font-black text-[10px] text-slate-400 uppercase tracking-widest">
+                          <th className="py-4 px-6 font-black text-xs text-slate-400">
                             Ghi chú
                           </th>
-                          <th className="py-4 px-6 font-black text-[10px] text-slate-400 uppercase tracking-widest text-right">
+                          <th className="py-4 px-6 font-black text-xs text-slate-400 text-right">
                             SL Gửi
                           </th>
-                          <th className="py-4 px-6 font-black text-[10px] text-slate-400 uppercase tracking-widest text-center">
+                          <th className="py-4 px-6 font-black text-xs text-slate-400 text-center">
                             Thao tác
                           </th>
                         </tr>
@@ -9964,7 +9649,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                     />
                                   </td>
                                 )}
-                                <td className="py-4 px-6 text-[11px] font-mono font-bold text-slate-500">
+                                <td className="py-4 px-6 text-[13px] font-mono font-bold text-slate-500">
                                   {formatDate(date)}
                                 </td>
                                 <td className="py-4 px-6">
@@ -9977,17 +9662,17 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                       <>Phiếu số: {sheetNumber}</>
                                     )}
                                   </div>
-                                  <div className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter mt-1">
+                                  <div className="text-[13px] text-slate-500 mt-1">
                                     {group.length} mặt hàng khác nhau
                                   </div>
                                 </td>
                                 <td className="py-4 px-6">
-                                  <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-full text-[10px] font-black uppercase tracking-tighter text-slate-700">
+                                  <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-full text-xs font-black text-slate-700">
                                     {partnerName}
                                   </span>
                                 </td>
                                 <td className="py-4 px-6 max-w-[200px]">
-                                  <p className="text-[10px] text-slate-500 font-medium italic line-clamp-2">
+                                  <p className="text-xs text-slate-500 font-medium italic line-clamp-2">
                                     {combinedNotes || "---"}
                                   </p>
                                 </td>
@@ -10015,7 +9700,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                         setAnhCho([]);
                                         setShowLossModal(true);
                                       }}
-                                      className="px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-emerald-600 transition-all flex items-center gap-1.5 shadow-lg shadow-emerald-500/20"
+                                      className="px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-xs font-black hover:bg-emerald-600 transition-all flex items-center gap-1.5 shadow-lg shadow-emerald-500/20"
                                     >
                                       <CheckCircle className="w-3.5 h-3.5" />
                                       Xác nhận cả phiếu
@@ -10043,7 +9728,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                           <tr>
                             <td
                               colSpan={5}
-                              className="py-20 text-center text-slate-300 font-bold uppercase tracking-[0.2em] text-xs"
+                              className="py-20 text-center text-slate-500 font-bold text-xs"
                             >
                               Không có đơn hàng nào đang đi đường.
                             </td>
@@ -10082,13 +9767,13 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                         <div className="px-4 py-3 sm:p-8 sm:pb-4 border-b border-slate-100">
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
-                              <h3 className="text-[15px] sm:text-xl font-black text-slate-900 uppercase leading-tight">
+                              <h3 className="text-[15px] sm:text-xl font-black text-slate-900 leading-tight">
                                 {selectedInTransitIds.length > 1
                                   ? "XÁC NHẬN HÀNG LOẠT"
                                   : "XÁC NHẬN CẢ PHIẾU GIAO HÀNG"}
                               </h3>
                               <div className="flex flex-wrap items-center gap-2 mt-1">
-                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest break-all">
+                                <p className="text-xs font-black text-slate-400 break-all">
                                   {selectedInTransitIds.length > 1
                                     ? `Đang chọn ${selectedInTransitIds.length} mã phiếu khác nhau`
                                     : `Mã phiếu hệ thống: ${selectedInTransitGroup[0].referenceGroupId?.replace("multi-", "") || "Cá lẻ"}`}
@@ -10112,7 +9797,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                             {/* Nhãn ngắn lại: bản trước dài quá nên trên điện
                                 thoại vắt xuống dòng thứ hai còn trơ mỗi chữ
                                 "BUỘC)". */}
-                            <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-widest ml-1 block">
+                            <label className="text-[13px] font-extrabold text-slate-500 ml-1 block">
                               Ảnh minh chứng
                               <span className="text-rose-500"> *</span>
                             </label>
@@ -10129,7 +9814,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                             <div className="grid grid-cols-2 gap-2">
                               <label className="flex flex-col items-center justify-center gap-1 p-2 sm:p-3 border-2 border-dashed border-slate-200 rounded-2xl hover:border-primary hover:bg-primary/5 transition-all cursor-pointer group min-h-[58px] sm:min-h-[76px]">
                                 <Camera className="w-5 h-5 text-slate-400 group-hover:text-primary transition-colors" />
-                                <span className="text-[9px] font-black text-slate-400 uppercase group-hover:text-primary text-center leading-tight tracking-tight">
+                                <span className="text-xs font-black text-slate-400 group-hover:text-primary text-center leading-tight tracking-tight">
                                   Chụp thêm
                                 </span>
                                 <input
@@ -10149,7 +9834,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                               </label>
                               <label className="flex flex-col items-center justify-center gap-1 p-2 sm:p-3 border-2 border-dashed border-slate-200 rounded-2xl hover:border-emerald-500 hover:bg-emerald-50 transition-all cursor-pointer group min-h-[58px] sm:min-h-[76px]">
                                 <ImageIcon className="w-5 h-5 text-slate-400 group-hover:text-emerald-500 transition-colors" />
-                                <span className="text-[9px] font-black text-slate-400 uppercase group-hover:text-emerald-500 text-center leading-tight tracking-tight">
+                                <span className="text-xs font-black text-slate-400 group-hover:text-emerald-500 text-center leading-tight tracking-tight">
                                   Chọn từ máy
                                 </span>
                                 <input
@@ -10189,7 +9874,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                 ...new Set(selectedInTransitGroup.map(maChungTuCuaDong)),
                               ].flatMap((c) => anhTheoChungTu.get(c) || []);
                               return daCo.length > 0 ? (
-                                <p className="mt-3 text-[10px] font-black uppercase tracking-widest text-emerald-600">
+                                <p className="mt-3 text-xs font-black text-emerald-600">
                                   Chuyến này đã có {daCo.length} ảnh biên bản —
                                   ảnh chọn thêm sẽ được cộng vào, không thay.
                                 </p>
@@ -10223,7 +9908,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
                               return (
                                 <>
-                                  <h4 className="text-[11px] font-black text-slate-500 uppercase tracking-widest ml-1">
+                                  <h4 className="text-[13px] font-black text-slate-500 ml-1">
                                     Chi tiết hàng hóa ({productList.length} mặt
                                     hàng)
                                   </h4>
@@ -10262,7 +9947,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                                   {item.productName}
                                                 </div>
                                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
-                                                  <div className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">
+                                                  <div className="text-xs text-slate-400 font-bold ">
                                                     Xuất:{" "}
                                                     {formatNumber(
                                                       item.totalQuantity,
@@ -10270,7 +9955,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                                     đơn vị
                                                   </div>
                                                   {isMatched && (
-                                                    <span className="flex items-center gap-1 text-[8px] px-1.5 py-0.5 bg-emerald-500 text-white font-black rounded-full uppercase shrink-0">
+                                                    <span className="flex items-center gap-1 text-xs px-1.5 py-0.5 bg-emerald-500 text-white font-black rounded-full shrink-0">
                                                       <CheckCircle className="w-2 h-2" />
                                                       ĐÃ KHỚP
                                                     </span>
@@ -10307,7 +9992,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                                   );
                                                 }
                                               }}
-                                              className={`shrink-0 px-3 py-2.5 sm:py-1.5 rounded-lg sm:rounded-xl text-[9px] font-black uppercase transition-all ${isMatched ? "bg-rose-100 text-rose-500 hover:bg-rose-200" : "bg-slate-200 text-slate-600 hover:bg-slate-300"}`}
+                                              className={`shrink-0 px-3 py-2.5 sm:py-1.5 rounded-lg sm:rounded-xl text-xs font-black transition-all ${isMatched ? "bg-rose-100 text-rose-500 hover:bg-rose-200" : "bg-slate-200 text-slate-600 hover:bg-slate-300"}`}
                                             >
                                               {isMatched
                                                 ? "Loại bỏ"
@@ -10322,7 +10007,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
                                             return (
                                               <div className="mt-2 flex items-center gap-2 w-full">
-                                                <label className="text-[9px] font-black text-emerald-600 uppercase tracking-widest shrink-0">
+                                                <label className="text-xs font-black text-emerald-600 shrink-0">
                                                   Thực nhận
                                                 </label>
                                                 <div className="flex items-center gap-1.5 font-mono flex-1">
@@ -10363,12 +10048,12 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                                       }
                                                     }}
                                                   />
-                                                  <span className="text-[10px] font-black text-slate-400 uppercase shrink-0">
+                                                  <span className="text-xs font-black text-slate-400 shrink-0">
                                                     {product?.unit || "đơn vị"}
                                                   </span>
                                                 </div>
                                                 {currentQty < item.totalQuantity && (
-                                                  <div className="mt-2 flex items-center gap-1.5 text-rose-500 text-[10px] font-bold italic bg-rose-50 p-2 rounded-lg border border-rose-100 shadow-sm leading-relaxed">
+                                                  <div className="mt-2 flex items-center gap-1.5 text-rose-500 text-xs font-bold italic bg-rose-50 p-2 rounded-lg border border-rose-100 shadow-sm leading-relaxed">
                                                     <AlertTriangle className="w-3 h-3" />
                                                     Hao hụt: {formatNumber(Math.max(0, item.totalQuantity - currentQty))} {product?.unit || "đơn vị"}
                                                   </div>
@@ -10398,7 +10083,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                           */}
                           {haoHutCuaPhieuDangXac.length > 0 && (
                             <div className="space-y-2">
-                              <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-widest ml-1 block leading-snug">
+                              <label className="text-[13px] font-extrabold text-slate-500 ml-1 block leading-snug">
                                 Hao hụt đi kèm phiếu này
                               </label>
                               <div className="rounded-2xl border border-amber-200 bg-amber-50/60 divide-y divide-amber-200/70 overflow-hidden">
@@ -10418,7 +10103,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                         <div className="text-[12px] font-black text-slate-800 leading-snug break-words">
                                           {h.productName}
                                         </div>
-                                        <div className="text-[10px] font-bold uppercase tracking-tighter mt-0.5 text-slate-400">
+                                        <div className="text-xs font-bold mt-0.5 text-slate-400">
                                           {seGhi ? (
                                             <span className="text-emerald-600">
                                               Ghi nhận cùng lần xác nhận này
@@ -10434,14 +10119,14 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                       <span className="font-mono font-black text-sm text-amber-700 shrink-0">
                                         {formatNumber(h.quantity)}
                                       </span>
-                                      <span className="text-[10px] font-black text-amber-600/70 uppercase shrink-0">
+                                      <span className="text-xs font-black text-amber-600/70 shrink-0">
                                         {dv}
                                       </span>
                                     </div>
                                   );
                                 })}
                               </div>
-                              <p className="text-[10px] font-bold text-slate-400 leading-relaxed ml-1">
+                              <p className="text-xs font-bold text-slate-400 leading-relaxed ml-1">
                                 Phần hao hụt KHÔNG lên công nợ và không lên hóa
                                 đơn — chỉ trừ vào tồn kho. Số lấy từ tệp đã nạp.
                               </p>
@@ -10457,7 +10142,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                             },
                           ) && (
                             <div className="space-y-3">
-                              <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-widest ml-1 block leading-snug">
+                              <label className="text-[13px] font-extrabold text-slate-500 ml-1 block leading-snug">
                                 Lý do hao hụt
                                 <span className="text-rose-500"> *</span>
                               </label>
@@ -10470,7 +10155,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                               <div className="bg-rose-50 border border-rose-100 p-4 rounded-xl">
                                 <div className="flex items-center gap-2 text-rose-600 mb-1">
                                   <AlertCircle className="w-4 h-4" />
-                                  <span className="text-[10px] font-black uppercase tracking-widest">
+                                  <span className="text-xs font-black">
                                     Cảnh báo chênh lệch
                                   </span>
                                 </div>
@@ -10584,511 +10269,11 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
             {activeTab === "settings" && isOwner && (
               <div className="space-y-8 animate-in fade-in duration-500">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-                  <div className="space-y-2">
-                    <h3 className="text-2xl font-black text-slate-900 tracking-tight font-serif italic">
-                      Thiết lập Thẩm quyền
-                    </h3>
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-[0.2em]">
-                      Phân quyền truy cập hệ thống theo Email
-                    </p>
-                  </div>
-                </div>
-
-                {/* DỮ LIỆU THỬ NGHIỆM — dùng khi app chưa đưa vào vận hành */}
-                <Card title="Dữ liệu thử nghiệm">
-                  <div className="space-y-4">
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex gap-3">
-                      <FlaskConical className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-                      <p className="text-[11px] font-bold text-slate-500 leading-relaxed">
-                        Tạo sẵn giao dịch nhập kho của 5 ngày gần nhất để chạy
-                        thử quy trình: nhập số → in phiếu → ký → tải ảnh duyệt.
-                        Kèm phiếu xuất và hóa đơn của 3 ngày gần nhất — trong đó
-                        cố ý để một sản phẩm thiếu hóa đơn, một sản phẩm chưa ra
-                        hóa đơn và một hóa đơn sai tên hàng, để xem bảng Đối soát
-                        có bắt đúng không. Mọi bản ghi đều mang dấu riêng nên xoá
-                        được sạch, không lẫn vào số liệu thật về sau.
-                      </p>
-                    </div>
-
-                    {demoTransactionCount > 0 && (
-                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
-                        <p className="text-[11px] font-black text-amber-800">
-                          Đang có {demoTransactionCount} bản ghi thử nghiệm
-                          (giao dịch + doanh thu) trong hệ thống
-                        </p>
-                      </div>
-                    )}
-
-                    <div className="flex flex-col sm:flex-row gap-3">
-                      <Button
-                        className="flex-1"
-                        loading={demoBusy}
-                        onClick={handleGenerateDemoData}
-                      >
-                        <FlaskConical className="w-4 h-4" /> Tạo dữ liệu thử
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="flex-1"
-                        loading={demoBusy}
-                        onClick={handleClearDemoData}
-                        disabled={demoTransactionCount === 0}
-                      >
-                        <Trash2 className="w-4 h-4" /> Xoá dữ liệu thử
-                      </Button>
-                    </div>
-
-                    <p className="text-[10px] font-bold text-slate-400 leading-relaxed">
-                      Nút xoá chỉ động tới các bản ghi mang dấu thử nghiệm và
-                      phiếu của những ngày đó. Muốn xoá sạch mọi thứ kể cả số
-                      thật thì dùng "Dọn sạch hệ thống" ở thanh bên.
-                    </p>
-                  </div>
-                </Card>
-
-                {isOwner && (
-                  <Card title="Xoá riêng phần nhập kho">
-                    <div className="space-y-4">
-                      <p className="text-xs font-semibold text-slate-500 leading-relaxed">
-                        Xoá toàn bộ giao dịch nhập kho, các phiếu nhập kèm ảnh
-                        đã ký, và các dòng phiếu nhập trong Sổ số phiếu.{" "}
-                        <span className="font-black text-slate-700">
-                          Tồn đầu kỳ được giữ nguyên.
-                        </span>{" "}
-                        Xuất kho, đối tác và danh mục sản phẩm cũng giữ nguyên.
-                      </p>
-
-                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200">
-                        <p className="text-[11px] font-black text-rose-800">
-                          Sẽ xoá{" "}
-                          {transactions.filter((t) => t.type === "IN").length}{" "}
-                          giao dịch nhập kho
-                        </p>
-                        <p className="text-[11px] font-black text-emerald-700 mt-1">
-                          Giữ lại{" "}
-                          {
-                            transactions.filter((t) => t.type === "OPENING")
-                              .length
-                          }{" "}
-                          dòng tồn đầu kỳ
-                        </p>
-                      </div>
-
-                      <Button
-                        variant="outline"
-                        className="w-full"
-                        loading={loading}
-                        onClick={handleXoaToanBoNhap}
-                      >
-                        <Trash2 className="w-4 h-4" /> Xoá toàn bộ dữ liệu nhập
-                        kho
-                      </Button>
-
-                      <p className="text-[10px] font-bold text-slate-400 leading-relaxed">
-                        Xoá luôn ảnh phiếu đã ký trên Cloudinary — dữ liệu và
-                        ảnh đi một cụm. Chỉ muốn nạp lại số liệu thì nạp đè tệp,
-                        không cần xoá. Muốn xoá cả tồn đầu kỳ thì dùng "Dọn
-                        sạch" ở thanh bên. Không khôi phục lại được.
-                      </p>
-                    </div>
-                  </Card>
-                )}
-
-                {isOwner && (
-                  <Card title="Xoá riêng phần xuất kho">
-                    <div className="space-y-4">
-                      <p className="text-xs font-semibold text-slate-500 leading-relaxed">
-                        Xoá toàn bộ giao dịch xuất kho — kể cả dòng hao hụt và
-                        đơn đang đi đường — cùng các dòng phiếu xuất trong Sổ số
-                        phiếu, để nạp lại tệp từ đầu. Nhập kho, tồn đầu kỳ,
-                        phiếu đã ký và đối tác được giữ nguyên.
-                      </p>
-
-                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200">
-                        <p className="text-[11px] font-black text-rose-800">
-                          Đang có{" "}
-                          {
-                            transactions.filter((t) =>
-                              LOAI_CHIEU_XUAT.includes(t.type),
-                            ).length
-                          }{" "}
-                          giao dịch xuất kho trong hệ thống
-                        </p>
-                      </div>
-
-                      <Button
-                        variant="outline"
-                        className="w-full"
-                        loading={loading}
-                        onClick={handleXoaToanBoXuat}
-                      >
-                        <Trash2 className="w-4 h-4" /> Xoá toàn bộ giao dịch
-                        xuất kho
-                      </Button>
-
-                      <p className="text-[10px] font-bold text-slate-400 leading-relaxed">
-                        Bộ đếm số phiếu xuất đặt lại theo, nên phiếu xuất sau
-                        khi xoá đánh lại từ đầu. Bộ đếm bên nhập không bị đụng
-                        tới — số phiếu nhập đã in ra giấy, cấp lại là trùng số
-                        thật. Không khôi phục lại được.
-                      </p>
-                    </div>
-                  </Card>
-                )}
-
-                {/* DỰ BÁO DUNG LƯỢNG FIREBASE — cảnh báo sớm trước khi chạm giới hạn */}
-                <Card title="Sức khỏe hệ thống · Dung lượng Firebase">
-                  <div className="space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                      <div className="space-y-1">
-                        <div className="flex items-baseline gap-2">
-                          <span
-                            className={cn(
-                              "text-4xl font-black tracking-tight",
-                              storageForecast.level === "danger"
-                                ? "text-rose-600"
-                                : storageForecast.level === "warning"
-                                  ? "text-amber-500"
-                                  : "text-emerald-600",
-                            )}
-                          >
-                            {storageForecast.usedPercent < 0.1
-                              ? "<0.1"
-                              : storageForecast.usedPercent.toFixed(1)}
-                            %
-                          </span>
-                          <span className="text-xs font-black text-slate-400 uppercase tracking-widest">
-                            đã dùng
-                          </span>
-                        </div>
-                        <p className="text-[11px] font-bold text-slate-500">
-                          {formatBytes(storageForecast.usedBytes)} /{" "}
-                          {formatBytes(storageForecast.limitBytes)} (gói Spark
-                          miễn phí)
-                        </p>
-                      </div>
-
-                      <div
-                        className={cn(
-                          "px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-widest border flex items-center gap-2",
-                          storageForecast.level === "danger"
-                            ? "bg-rose-50 border-rose-100 text-rose-600"
-                            : storageForecast.level === "warning"
-                              ? "bg-amber-50 border-amber-100 text-amber-600"
-                              : "bg-emerald-50 border-emerald-100 text-emerald-600",
-                        )}
-                      >
-                        {storageForecast.level === "safe" ? (
-                          <ShieldCheck className="w-4 h-4" />
-                        ) : (
-                          <AlertTriangle className="w-4 h-4" />
-                        )}
-                        {storageForecast.level === "danger"
-                          ? "Nguy hiểm — cần dọn dẹp"
-                          : storageForecast.level === "warning"
-                            ? "Cần theo dõi"
-                            : "An toàn"}
-                      </div>
-                    </div>
-
-                    {/* LƯỢT ĐỌC — hạn mức này thường hết trước dung lượng */}
-                    <div
-                      className={cn(
-                        "mt-4 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center gap-3 justify-between",
-                        storageForecast.readLevel === "danger"
-                          ? "bg-rose-50 border-rose-200"
-                          : storageForecast.readLevel === "warning"
-                            ? "bg-amber-50 border-amber-200"
-                            : "bg-slate-50 border-slate-100",
-                      )}
-                    >
-                      <div className="flex items-start gap-3">
-                        {storageForecast.readLevel === "safe" ? (
-                          <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                        ) : (
-                          <AlertTriangle
-                            className={cn(
-                              "w-4 h-4 shrink-0 mt-0.5",
-                              storageForecast.readLevel === "danger"
-                                ? "text-rose-600"
-                                : "text-amber-600",
-                            )}
-                          />
-                        )}
-                        <div>
-                          <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">
-                            Lượt đọc mỗi lần mở app
-                          </p>
-                          <p className="text-[11px] font-bold text-slate-500 mt-1 leading-relaxed">
-                            App tải trọn dữ liệu mỗi lần mở:{" "}
-                            <strong>
-                              {formatNumber(storageForecast.docsPerAppOpen)}
-                            </strong>{" "}
-                            lượt đọc. Hạn mức gói Spark là{" "}
-                            {formatNumber(storageForecast.freeReadsPerDay)} lượt
-                            đọc/ngày.
-                            {storageForecast.opensPerDay !== null && (
-                              <>
-                                {" "}
-                                Tức khoảng{" "}
-                                <strong>
-                                  {formatNumber(storageForecast.opensPerDay)}
-                                </strong>{" "}
-                                lần mở app mỗi ngày cho cả nhóm.
-                              </>
-                            )}
-                            {storageForecast.readLevel !== "safe" && (
-                              <>
-                                {" "}
-                                <span className="text-rose-700">
-                                  Hạn mức này sẽ hết trước dung lượng — cần
-                                  chuyển sang chốt tồn đầu kỳ theo tháng để
-                                  không phải tải cả lịch sử.
-                                </span>
-                              </>
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                      <div
-                        className={cn(
-                          "px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border whitespace-nowrap self-start sm:self-auto",
-                          storageForecast.readLevel === "danger"
-                            ? "bg-white border-rose-200 text-rose-600"
-                            : storageForecast.readLevel === "warning"
-                              ? "bg-white border-amber-200 text-amber-600"
-                              : "bg-white border-slate-200 text-slate-500",
-                        )}
-                      >
-                        {storageForecast.readLevel === "danger"
-                          ? "Chật"
-                          : storageForecast.readLevel === "warning"
-                            ? "Cần theo dõi"
-                            : "Còn rộng"}
-                      </div>
-                    </div>
-
-                    {/* Thanh tiến trình */}
-                    <div className="space-y-2">
-                      <div className="h-3 w-full bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          className={cn(
-                            "h-full rounded-full transition-all duration-500",
-                            storageForecast.level === "danger"
-                              ? "bg-rose-500"
-                              : storageForecast.level === "warning"
-                                ? "bg-amber-400"
-                                : "bg-emerald-500",
-                          )}
-                          style={{
-                            width: `${Math.min(100, Math.max(0.5, storageForecast.usedPercent))}%`,
-                          }}
-                        />
-                      </div>
-                      <div className="flex justify-between text-[9px] font-black text-slate-300 uppercase tracking-widest">
-                        <span>0</span>
-                        <span>50%</span>
-                        <span>1 GB</span>
-                      </div>
-                    </div>
-
-                    {/* Dự báo */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
-                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                          Còn chứa được
-                        </p>
-                        <p className="text-lg font-black text-slate-900">
-                          {storageForecast.remainingTransactions !== null
-                            ? `~${formatNumber(storageForecast.remainingTransactions)} đơn`
-                            : "—"}
-                        </p>
-                      </div>
-                      <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
-                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                          Tốc độ phát sinh
-                        </p>
-                        <p className="text-lg font-black text-slate-900">
-                          {storageForecast.perDay !== null
-                            ? `~${storageForecast.perDay.toFixed(1)} đơn/ngày`
-                            : "—"}
-                        </p>
-                      </div>
-                      <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
-                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                          Dự kiến đầy sau
-                        </p>
-                        <p className="text-lg font-black text-slate-900">
-                          {storageForecast.daysLeft !== null
-                            ? storageForecast.daysLeft > 3650
-                              ? "Trên 10 năm"
-                              : storageForecast.daysLeft > 365
-                                ? `~${(storageForecast.daysLeft / 365).toFixed(1)} năm`
-                                : `~${formatNumber(storageForecast.daysLeft)} ngày`
-                            : "—"}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Chi tiết theo nhóm dữ liệu */}
-                    <div className="border-t border-slate-100 pt-4 space-y-2">
-                      {[
-                        {
-                          label: "Giao dịch nhập/xuất",
-                          bytes: storageForecast.txBytes,
-                          count: storageForecast.counts.transactions,
-                        },
-                        {
-                          label: "Đối tác",
-                          bytes: storageForecast.partnerBytes,
-                          count: storageForecast.counts.partners,
-                        },
-                      ].map((row) => (
-                        <div
-                          key={row.label}
-                          className="flex items-center justify-between text-[11px]"
-                        >
-                          <span className="font-bold text-slate-500">
-                            {row.label}{" "}
-                            <span className="text-slate-300">
-                              ({formatNumber(row.count)} bản ghi)
-                            </span>
-                          </span>
-                          <span className="font-mono font-black text-slate-700">
-                            {formatBytes(row.bytes)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-
-                    <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest leading-relaxed border-t border-slate-100 pt-4">
-                      Ảnh minh chứng được lưu trên Cloudinary (không tính vào
-                      dung lượng Firebase). Con số trên là ƯỚC TÍNH từ dữ liệu
-                      đang tải về máy, đã cộng 50% hao phí chỉ mục — số thật xem
-                      tại Firebase Console. Khi chạm 80%, anh nên xuất Excel lưu
-                      trữ rồi dọn bớt giao dịch cũ.
-                    </p>
-                  </div>
-                </Card>
-
-                {/*
-                  LƯỢT GỌI FIREBASE — ĐO THẬT, không ước tính. Số của mọi máy
-                  cộng lại, mỗi máy gửi lên năm phút một lần nên có thể trễ
-                  tới năm phút. Xem src/lib/doLuong.ts.
-                */}
-                <Card title="Lượt gọi Firebase · đo thật">
-                  <div className="space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[12px] font-bold text-slate-500">
-                        Hôm nay theo ngày hạn mức{" "}
-                        <span className="font-mono text-slate-700">{ngayHanMuc()}</span>{" "}
-                        (giờ Mỹ — đặt lại lúc 14h–15h chiều giờ Việt Nam)
-                      </p>
-                      <button
-                        onClick={() => void taiDoLuong(7)}
-                        disabled={dangTaiDoLuong}
-                        className="px-3 py-1.5 rounded-lg bg-slate-100 text-[10px] font-black uppercase tracking-widest text-slate-600 hover:bg-slate-200 disabled:opacity-40 flex items-center gap-1.5"
-                      >
-                        <RefreshCw className={cn("w-3 h-3", dangTaiDoLuong && "animate-spin")} />
-                        Làm mới
-                      </button>
-                    </div>
-
-                    <div className="space-y-4">
-                      {goiHomNay.map((g) => (
-                        <div key={g.loai} className="space-y-1.5">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-[12px] font-black text-slate-700">{g.ten}</span>
-                            <span className="text-[12px] font-bold text-slate-500 tabular-nums">
-                              <strong className="text-slate-900">{formatNumber(g.da)}</strong> /{" "}
-                              {formatNumber(g.moc)} · dự báo cuối ngày ~{formatNumber(g.duBao)}
-                            </span>
-                          </div>
-                          <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                            <div
-                              className={cn(
-                                "h-full rounded-full transition-all",
-                                g.muc === "nguy"
-                                  ? "bg-rose-500"
-                                  : g.muc === "chu-y"
-                                    ? "bg-amber-400"
-                                    : "bg-emerald-500",
-                              )}
-                              style={{ width: `${Math.min(100, g.phanTram)}%` }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                      <div className="rounded-xl border border-slate-200 overflow-hidden">
-                        <p className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          7 ngày gần nhất
-                        </p>
-                        <table className="w-full text-[12px]">
-                          <thead>
-                            <tr className="text-[10px] uppercase tracking-widest text-slate-400">
-                              <th className="px-3 py-1.5 text-left">Ngày</th>
-                              <th className="px-3 py-1.5 text-right">Đọc</th>
-                              <th className="px-3 py-1.5 text-right">Ghi</th>
-                              <th className="px-3 py-1.5 text-right">Xoá</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {doLuong.slice(0, 7).map((d) => (
-                              <tr key={d.ngay} className="border-t border-slate-100 font-bold text-slate-600 tabular-nums">
-                                <td className="px-3 py-1.5 font-mono">{d.ngay}</td>
-                                <td className={cn("px-3 py-1.5 text-right", mucDo(d.doc, MOC_THAM_CHIEU.doc) === "nguy" && "text-rose-600")}>
-                                  {formatNumber(d.doc)}
-                                </td>
-                                <td className="px-3 py-1.5 text-right">{formatNumber(d.ghi)}</td>
-                                <td className="px-3 py-1.5 text-right">{formatNumber(d.xoa)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                      <div className="rounded-xl border border-slate-200 overflow-hidden">
-                        <p className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Hôm nay ai gọi nhiều nhất
-                        </p>
-                        <div className="divide-y divide-slate-100">
-                          {xepNguoi(doLuong.find((x) => x.ngay === ngayHanMuc())?.nguoi)
-                            .slice(0, 8)
-                            .map((n) => (
-                              <div key={n.khoa} className="px-3 py-1.5 flex items-center justify-between gap-2 text-[12px] font-bold">
-                                <span className="truncate text-slate-600">{n.khoa.replace(/_gmail_com$/, "")}</span>
-                                <span className="tabular-nums text-slate-700 shrink-0">
-                                  {formatNumber(n.so.doc)} đọc · {formatNumber(n.so.ghi)} ghi
-                                </span>
-                              </div>
-                            ))}
-                        </div>
-                        <p className="px-3 py-2 border-t border-slate-100 text-[11px] font-bold text-slate-400">
-                          Máy này từ lúc mở app: {formatNumber(BO_DEM.tongPhien.doc)} đọc ·{" "}
-                          {formatNumber(BO_DEM.tongPhien.ghi)} ghi · {formatNumber(BO_DEM.tongPhien.xoa)} xoá
-                        </p>
-                      </div>
-                    </div>
-
-                    <p className="text-[11px] font-bold text-slate-400 leading-relaxed border-t border-slate-100 pt-4">
-                      Mốc so sánh là hạn mức miễn phí mỗi ngày của Firestore bản Standard
-                      (50.000 đọc · 20.000 ghi · 20.000 xoá). Cơ sở dữ liệu của app là bản
-                      ENTERPRISE nên hạn mức và cách tính tiền có thể khác — số chính xác
-                      xem ở Firebase Console → Usage and billing. Mỗi lần mở app tốn khoảng{" "}
-                      <strong className="text-slate-600">{formatNumber(storageForecast.docsPerAppOpen)}</strong>{" "}
-                      lượt đọc (đọc trọn các bảng).
-                    </p>
-                  </div>
-                </Card>
-
                 <Card title="Phê duyệt & phân quyền người dùng">
                   <div className="space-y-5">
                     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex gap-3">
                       <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                      <p className="text-[11px] font-bold text-slate-500 leading-relaxed">
+                      <p className="text-[13px] font-bold text-slate-500 leading-relaxed">
                         Người dùng tự đăng nhập bằng Google và sẽ ở trạng thái
                         <span className="text-amber-600"> chờ duyệt</span> cho
                         tới khi được cấp vai trò tại đây. Hệ thống không lưu mật
@@ -11137,34 +10322,34 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                     <p className="text-sm font-black text-slate-900 truncate">
                                       {profile.name || "Chưa đặt tên"}
                                       {laChuSoHuuGoc && (
-                                        <span className="ml-2 text-[9px] font-black text-amber-600 uppercase tracking-widest">
+                                        <span className="ml-2 text-xs font-black text-amber-600">
                                           Chủ sở hữu gốc
                                         </span>
                                       )}
                                     </p>
-                                    <p className="text-[11px] font-bold text-slate-400 truncate">
+                                    <p className="text-[13px] font-bold text-slate-400 truncate">
                                       {profile.email}
                                     </p>
                                     <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                                       {profile.pinLocked ? (
-                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-black">
                                           <Lock className="w-3 h-3" aria-hidden="true" />
                                           Đang khóa PIN ({Number(profile.pinFailCount || PIN_MAX_ATTEMPTS)}/{PIN_MAX_ATTEMPTS})
                                         </span>
                                       ) : Number(profile.pinFailCount || 0) > 0 ? (
-                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-black">
                                           Sai PIN {profile.pinFailCount}/{PIN_MAX_ATTEMPTS} lần
                                         </span>
                                       ) : profile.pinMustChange ? (
-                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 text-[10px] font-black">
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 text-xs font-black">
                                           Dùng PIN tạm · chờ đổi
                                         </span>
                                       ) : profile.pinHash ? (
-                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
                                           Đã đặt mã PIN
                                         </span>
                                       ) : (
-                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-xs font-bold">
                                           Chưa đặt mã PIN
                                         </span>
                                       )}
@@ -11175,14 +10360,14 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                                   {laChuSoHuuGoc ? (
                                     <>
-                                      <span className="px-3 py-2 rounded-xl bg-amber-100 text-amber-700 text-[10px] font-black uppercase tracking-widest">
+                                      <span className="px-3 py-2 rounded-xl bg-amber-100 text-amber-700 text-xs font-black">
                                         Toàn quyền
                                       </span>
                                       <button
                                         type="button"
                                         onClick={() => setCapLaiPinTarget(profile)}
                                         className={cn(
-                                          "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-black transition-colors border",
+                                          "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[13px] font-black transition-colors border",
                                           profile.pinLocked
                                             ? "bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100"
                                             : "bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100",
@@ -11259,7 +10444,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                                             );
                                           }
                                         }}
-                                        className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-black outline-none focus:border-primary"
+                                        className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[13px] font-black outline-none focus:border-primary"
                                       >
                                         {/*
                                           Danh sách và câu mô tả lấy từ
@@ -11282,7 +10467,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                                         type="button"
                                         onClick={() => setCapLaiPinTarget(profile)}
                                         className={cn(
-                                          "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-black transition-colors border",
+                                          "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[13px] font-black transition-colors border",
                                           profile.pinLocked
                                             ? "bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100"
                                             : "bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100",
@@ -11339,6 +10524,512 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                     )}
                   </div>
                 </Card>
+
+                {/* DỰ BÁO DUNG LƯỢNG FIREBASE — cảnh báo sớm trước khi chạm giới hạn */}
+                <Card title="Sức khỏe hệ thống · Dung lượng Firebase">
+                  <div className="space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="flex items-baseline gap-2">
+                          <span
+                            className={cn(
+                              "text-4xl font-black tracking-tight",
+                              storageForecast.level === "danger"
+                                ? "text-rose-600"
+                                : storageForecast.level === "warning"
+                                  ? "text-amber-500"
+                                  : "text-emerald-600",
+                            )}
+                          >
+                            {storageForecast.usedPercent < 0.1
+                              ? "<0.1"
+                              : storageForecast.usedPercent.toFixed(1)}
+                            %
+                          </span>
+                          <span className="text-xs font-black text-slate-400">
+                            đã dùng
+                          </span>
+                        </div>
+                        <p className="text-[13px] font-bold text-slate-500">
+                          {formatBytes(storageForecast.usedBytes)} /{" "}
+                          {formatBytes(storageForecast.limitBytes)} (gói Spark
+                          miễn phí)
+                        </p>
+                      </div>
+
+                      <div
+                        className={cn(
+                          "px-4 py-2 rounded-2xl text-xs font-black border flex items-center gap-2",
+                          storageForecast.level === "danger"
+                            ? "bg-rose-50 border-rose-100 text-rose-600"
+                            : storageForecast.level === "warning"
+                              ? "bg-amber-50 border-amber-100 text-amber-600"
+                              : "bg-emerald-50 border-emerald-100 text-emerald-600",
+                        )}
+                      >
+                        {storageForecast.level === "safe" ? (
+                          <ShieldCheck className="w-4 h-4" />
+                        ) : (
+                          <AlertTriangle className="w-4 h-4" />
+                        )}
+                        {storageForecast.level === "danger"
+                          ? "Nguy hiểm — cần dọn dẹp"
+                          : storageForecast.level === "warning"
+                            ? "Cần theo dõi"
+                            : "An toàn"}
+                      </div>
+                    </div>
+
+                    {/* LƯỢT ĐỌC — hạn mức này thường hết trước dung lượng */}
+                    <div
+                      className={cn(
+                        "mt-4 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center gap-3 justify-between",
+                        storageForecast.readLevel === "danger"
+                          ? "bg-rose-50 border-rose-200"
+                          : storageForecast.readLevel === "warning"
+                            ? "bg-amber-50 border-amber-200"
+                            : "bg-slate-50 border-slate-100",
+                      )}
+                    >
+                      <div className="flex items-start gap-3">
+                        {storageForecast.readLevel === "safe" ? (
+                          <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                        ) : (
+                          <AlertTriangle
+                            className={cn(
+                              "w-4 h-4 shrink-0 mt-0.5",
+                              storageForecast.readLevel === "danger"
+                                ? "text-rose-600"
+                                : "text-amber-600",
+                            )}
+                          />
+                        )}
+                        <div>
+                          <p className="text-xs font-black text-slate-500">
+                            Lượt đọc mỗi lần mở app
+                          </p>
+                          <p className="text-[13px] font-bold text-slate-500 mt-1 leading-relaxed">
+                            App tải trọn dữ liệu mỗi lần mở:{" "}
+                            <strong>
+                              {formatNumber(storageForecast.docsPerAppOpen)}
+                            </strong>{" "}
+                            lượt đọc. Hạn mức gói Spark là{" "}
+                            {formatNumber(storageForecast.freeReadsPerDay)} lượt
+                            đọc/ngày.
+                            {storageForecast.opensPerDay !== null && (
+                              <>
+                                {" "}
+                                Tức khoảng{" "}
+                                <strong>
+                                  {formatNumber(storageForecast.opensPerDay)}
+                                </strong>{" "}
+                                lần mở app mỗi ngày cho cả nhóm.
+                              </>
+                            )}
+                            {storageForecast.readLevel !== "safe" && (
+                              <>
+                                {" "}
+                                <span className="text-rose-700">
+                                  Hạn mức này sẽ hết trước dung lượng — cần
+                                  chuyển sang chốt tồn đầu kỳ theo tháng để
+                                  không phải tải cả lịch sử.
+                                </span>
+                              </>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <div
+                        className={cn(
+                          "px-4 py-2 rounded-xl text-xs font-black border whitespace-nowrap self-start sm:self-auto",
+                          storageForecast.readLevel === "danger"
+                            ? "bg-white border-rose-200 text-rose-600"
+                            : storageForecast.readLevel === "warning"
+                              ? "bg-white border-amber-200 text-amber-600"
+                              : "bg-white border-slate-200 text-slate-500",
+                        )}
+                      >
+                        {storageForecast.readLevel === "danger"
+                          ? "Chật"
+                          : storageForecast.readLevel === "warning"
+                            ? "Cần theo dõi"
+                            : "Còn rộng"}
+                      </div>
+                    </div>
+
+                    {/* Thanh tiến trình */}
+                    <div className="space-y-2">
+                      <div className="h-3 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className={cn(
+                            "h-full rounded-full transition-all duration-500",
+                            storageForecast.level === "danger"
+                              ? "bg-rose-500"
+                              : storageForecast.level === "warning"
+                                ? "bg-amber-400"
+                                : "bg-emerald-500",
+                          )}
+                          style={{
+                            width: `${Math.min(100, Math.max(0.5, storageForecast.usedPercent))}%`,
+                          }}
+                        />
+                      </div>
+                      <div className="flex justify-between text-xs font-black text-slate-300">
+                        <span>0</span>
+                        <span>50%</span>
+                        <span>1 GB</span>
+                      </div>
+                    </div>
+
+                    {/* Dự báo */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
+                        <p className="text-xs font-black text-slate-400">
+                          Còn chứa được
+                        </p>
+                        <p className="text-lg font-black text-slate-900">
+                          {storageForecast.remainingTransactions !== null
+                            ? `~${formatNumber(storageForecast.remainingTransactions)} đơn`
+                            : "—"}
+                        </p>
+                      </div>
+                      <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
+                        <p className="text-xs font-black text-slate-400">
+                          Tốc độ phát sinh
+                        </p>
+                        <p className="text-lg font-black text-slate-900">
+                          {storageForecast.perDay !== null
+                            ? `~${storageForecast.perDay.toFixed(1)} đơn/ngày`
+                            : "—"}
+                        </p>
+                      </div>
+                      <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
+                        <p className="text-xs font-black text-slate-400">
+                          Dự kiến đầy sau
+                        </p>
+                        <p className="text-lg font-black text-slate-900">
+                          {storageForecast.daysLeft !== null
+                            ? storageForecast.daysLeft > 3650
+                              ? "Trên 10 năm"
+                              : storageForecast.daysLeft > 365
+                                ? `~${(storageForecast.daysLeft / 365).toFixed(1)} năm`
+                                : `~${formatNumber(storageForecast.daysLeft)} ngày`
+                            : "—"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Chi tiết theo nhóm dữ liệu */}
+                    <div className="border-t border-slate-100 pt-4 space-y-2">
+                      {[
+                        {
+                          label: "Giao dịch nhập/xuất",
+                          bytes: storageForecast.txBytes,
+                          count: storageForecast.counts.transactions,
+                        },
+                        {
+                          label: "Đối tác",
+                          bytes: storageForecast.partnerBytes,
+                          count: storageForecast.counts.partners,
+                        },
+                      ].map((row) => (
+                        <div
+                          key={row.label}
+                          className="flex items-center justify-between text-[13px]"
+                        >
+                          <span className="font-bold text-slate-500">
+                            {row.label}{" "}
+                            <span className="text-slate-500">
+                              ({formatNumber(row.count)} bản ghi)
+                            </span>
+                          </span>
+                          <span className="font-mono font-black text-slate-700">
+                            {formatBytes(row.bytes)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <p className="text-xs text-slate-400 font-bold leading-relaxed border-t border-slate-100 pt-4">
+                      Ảnh minh chứng được lưu trên Cloudinary (không tính vào
+                      dung lượng Firebase). Con số trên là ƯỚC TÍNH từ dữ liệu
+                      đang tải về máy, đã cộng 50% hao phí chỉ mục — số thật xem
+                      tại Firebase Console. Khi chạm 80%, anh nên xuất Excel lưu
+                      trữ rồi dọn bớt giao dịch cũ.
+                    </p>
+                  </div>
+                </Card>
+
+                {/*
+                  LƯỢT GỌI FIREBASE — ĐO THẬT, không ước tính. Số của mọi máy
+                  cộng lại, mỗi máy gửi lên năm phút một lần nên có thể trễ
+                  tới năm phút. Xem src/lib/doLuong.ts.
+                */}
+                <Card title="Lượt gọi Firebase · đo thật">
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[12px] font-bold text-slate-500">
+                        Hôm nay theo ngày hạn mức{" "}
+                        <span className="font-mono text-slate-700">{ngayHanMuc()}</span>{" "}
+                        (giờ Mỹ — đặt lại lúc 14h–15h chiều giờ Việt Nam)
+                      </p>
+                      <button
+                        onClick={() => void taiDoLuong(7)}
+                        disabled={dangTaiDoLuong}
+                        className="px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-black text-slate-600 hover:bg-slate-200 disabled:opacity-40 flex items-center gap-1.5"
+                      >
+                        <RefreshCw className={cn("w-3 h-3", dangTaiDoLuong && "animate-spin")} />
+                        Làm mới
+                      </button>
+                    </div>
+
+                    <div className="space-y-4">
+                      {goiHomNay.map((g) => (
+                        <div key={g.loai} className="space-y-1.5">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-[12px] font-black text-slate-700">{g.ten}</span>
+                            <span className="text-[12px] font-bold text-slate-500 tabular-nums">
+                              <strong className="text-slate-900">{formatNumber(g.da)}</strong> /{" "}
+                              {formatNumber(g.moc)} · dự báo cuối ngày ~{formatNumber(g.duBao)}
+                            </span>
+                          </div>
+                          <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className={cn(
+                                "h-full rounded-full transition-all",
+                                g.muc === "nguy"
+                                  ? "bg-rose-500"
+                                  : g.muc === "chu-y"
+                                    ? "bg-amber-400"
+                                    : "bg-emerald-500",
+                              )}
+                              style={{ width: `${Math.min(100, g.phanTram)}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <div className="rounded-xl border border-slate-200 overflow-hidden">
+                        <p className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-black text-slate-400">
+                          7 ngày gần nhất
+                        </p>
+                        <table className="w-full text-[12px]">
+                          <thead>
+                            <tr className="text-xs text-slate-400">
+                              <th className="px-3 py-1.5 text-left">Ngày</th>
+                              <th className="px-3 py-1.5 text-right">Đọc</th>
+                              <th className="px-3 py-1.5 text-right">Ghi</th>
+                              <th className="px-3 py-1.5 text-right">Xoá</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {doLuong.slice(0, 7).map((d) => (
+                              <tr key={d.ngay} className="border-t border-slate-100 font-bold text-slate-600 tabular-nums">
+                                <td className="px-3 py-1.5 font-mono">{d.ngay}</td>
+                                <td className={cn("px-3 py-1.5 text-right", mucDo(d.doc, MOC_THAM_CHIEU.doc) === "nguy" && "text-rose-600")}>
+                                  {formatNumber(d.doc)}
+                                </td>
+                                <td className="px-3 py-1.5 text-right">{formatNumber(d.ghi)}</td>
+                                <td className="px-3 py-1.5 text-right">{formatNumber(d.xoa)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 overflow-hidden">
+                        <p className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-black text-slate-400">
+                          Hôm nay ai gọi nhiều nhất
+                        </p>
+                        <div className="divide-y divide-slate-100">
+                          {xepNguoi(doLuong.find((x) => x.ngay === ngayHanMuc())?.nguoi)
+                            .slice(0, 8)
+                            .map((n) => (
+                              <div key={n.khoa} className="px-3 py-1.5 flex items-center justify-between gap-2 text-[12px] font-bold">
+                                <span className="truncate text-slate-600">{n.khoa.replace(/_gmail_com$/, "")}</span>
+                                <span className="tabular-nums text-slate-700 shrink-0">
+                                  {formatNumber(n.so.doc)} đọc · {formatNumber(n.so.ghi)} ghi
+                                </span>
+                              </div>
+                            ))}
+                        </div>
+                        <p className="px-3 py-2 border-t border-slate-100 text-[13px] font-bold text-slate-400">
+                          Máy này từ lúc mở app: {formatNumber(BO_DEM.tongPhien.doc)} đọc ·{" "}
+                          {formatNumber(BO_DEM.tongPhien.ghi)} ghi · {formatNumber(BO_DEM.tongPhien.xoa)} xoá
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="text-[13px] font-bold text-slate-400 leading-relaxed border-t border-slate-100 pt-4">
+                      Mốc so sánh là hạn mức miễn phí mỗi ngày của Firestore bản Standard
+                      (50.000 đọc · 20.000 ghi · 20.000 xoá). Cơ sở dữ liệu của app là bản
+                      ENTERPRISE nên hạn mức và cách tính tiền có thể khác — số chính xác
+                      xem ở Firebase Console → Usage and billing. Mỗi lần mở app tốn khoảng{" "}
+                      <strong className="text-slate-600">{formatNumber(storageForecast.docsPerAppOpen)}</strong>{" "}
+                      lượt đọc (đọc trọn các bảng).
+                    </p>
+                  </div>
+                </Card>
+
+                {/* DỮ LIỆU THỬ NGHIỆM — dùng khi app chưa đưa vào vận hành */}
+                <Card title="Dữ liệu thử nghiệm">
+                  <div className="space-y-4">
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex gap-3">
+                      <FlaskConical className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+                      <p className="text-[13px] font-bold text-slate-500 leading-relaxed">
+                        Tạo sẵn giao dịch nhập kho của 5 ngày gần nhất để chạy
+                        thử quy trình: nhập số → in phiếu → ký → tải ảnh duyệt.
+                        Kèm phiếu xuất và hóa đơn của 3 ngày gần nhất — trong đó
+                        cố ý để một sản phẩm thiếu hóa đơn, một sản phẩm chưa ra
+                        hóa đơn và một hóa đơn sai tên hàng, để xem bảng Đối soát
+                        có bắt đúng không. Mọi bản ghi đều mang dấu riêng nên xoá
+                        được sạch, không lẫn vào số liệu thật về sau.
+                      </p>
+                    </div>
+
+                    {demoTransactionCount > 0 && (
+                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                        <p className="text-[13px] font-black text-amber-800">
+                          Đang có {demoTransactionCount} bản ghi thử nghiệm
+                          (giao dịch + doanh thu) trong hệ thống
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <Button
+                        className="flex-1"
+                        loading={demoBusy}
+                        onClick={handleGenerateDemoData}
+                      >
+                        <FlaskConical className="w-4 h-4" /> Tạo dữ liệu thử
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="flex-1"
+                        loading={demoBusy}
+                        onClick={handleClearDemoData}
+                        disabled={demoTransactionCount === 0}
+                      >
+                        <Trash2 className="w-4 h-4" /> Xoá dữ liệu thử
+                      </Button>
+                    </div>
+
+                    <p className="text-xs font-bold text-slate-400 leading-relaxed">
+                      Nút xoá chỉ động tới các bản ghi mang dấu thử nghiệm và
+                      phiếu của những ngày đó. Muốn xoá sạch mọi thứ kể cả số
+                      thật thì dùng "Dọn sạch dữ liệu" ở cuối trang này.
+                    </p>
+                  </div>
+                </Card>
+
+                {isOwner && (
+                  <Card title="Xoá riêng phần nhập kho">
+                    <div className="space-y-4">
+                      <p className="text-xs font-semibold text-slate-500 leading-relaxed">
+                        Xoá toàn bộ giao dịch nhập kho, các phiếu nhập kèm ảnh
+                        đã ký, và các dòng phiếu nhập trong Sổ số phiếu.{" "}
+                        <span className="font-black text-slate-700">
+                          Tồn đầu kỳ được giữ nguyên.
+                        </span>{" "}
+                        Xuất kho, đối tác và danh mục sản phẩm cũng giữ nguyên.
+                      </p>
+
+                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200">
+                        <p className="text-[13px] font-black text-rose-800">
+                          Sẽ xoá{" "}
+                          {transactions.filter((t) => t.type === "IN").length}{" "}
+                          giao dịch nhập kho
+                        </p>
+                        <p className="text-[13px] font-black text-emerald-700 mt-1">
+                          Giữ lại{" "}
+                          {
+                            transactions.filter((t) => t.type === "OPENING")
+                              .length
+                          }{" "}
+                          dòng tồn đầu kỳ
+                        </p>
+                      </div>
+
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        loading={loading}
+                        onClick={handleXoaToanBoNhap}
+                      >
+                        <Trash2 className="w-4 h-4" /> Xoá toàn bộ dữ liệu nhập
+                        kho
+                      </Button>
+
+                      <p className="text-xs font-bold text-slate-400 leading-relaxed">
+                        Xoá luôn ảnh phiếu đã ký trên Cloudinary — dữ liệu và
+                        ảnh đi một cụm. Chỉ muốn nạp lại số liệu thì nạp đè tệp,
+                        không cần xoá. Muốn xoá cả tồn đầu kỳ thì dùng "Dọn
+                        sạch dữ liệu" ở cuối trang này. Không khôi phục lại được.
+                      </p>
+                    </div>
+                  </Card>
+                )}
+
+                {isOwner && (
+                  <Card title="Xoá riêng phần xuất kho">
+                    <div className="space-y-4">
+                      <p className="text-xs font-semibold text-slate-500 leading-relaxed">
+                        Xoá toàn bộ giao dịch xuất kho — kể cả dòng hao hụt và
+                        đơn đang đi đường — cùng các dòng phiếu xuất trong Sổ số
+                        phiếu, để nạp lại tệp từ đầu. Nhập kho, tồn đầu kỳ,
+                        phiếu đã ký và đối tác được giữ nguyên.
+                      </p>
+
+                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200">
+                        <p className="text-[13px] font-black text-rose-800">
+                          Đang có{" "}
+                          {
+                            transactions.filter((t) =>
+                              LOAI_CHIEU_XUAT.includes(t.type),
+                            ).length
+                          }{" "}
+                          giao dịch xuất kho trong hệ thống
+                        </p>
+                      </div>
+
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        loading={loading}
+                        onClick={handleXoaToanBoXuat}
+                      >
+                        <Trash2 className="w-4 h-4" /> Xoá toàn bộ giao dịch
+                        xuất kho
+                      </Button>
+
+                      <p className="text-xs font-bold text-slate-400 leading-relaxed">
+                        Bộ đếm số phiếu xuất đặt lại theo, nên phiếu xuất sau
+                        khi xoá đánh lại từ đầu. Bộ đếm bên nhập không bị đụng
+                        tới — số phiếu nhập đã in ra giấy, cấp lại là trùng số
+                        thật. Không khôi phục lại được.
+                      </p>
+                    </div>
+                  </Card>
+                )}
+
+                {/* XOÁ TOÀN BỘ DỮ LIỆU — trước nằm cạnh nút Đăng xuất ở chân menu,
+                    bấm nhầm là vào hộp hỏi xoá sạch. Chuyển về đây 23/12/2026. */}
+                <Card title="Xoá toàn bộ dữ liệu">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <p className="text-sm text-slate-600">
+                      Xoá mọi giao dịch, phiếu nhập, ảnh chứng từ và sổ số phiếu. Không khôi phục được.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleHardReset}
+                      className="shrink-0 px-4 min-h-11 rounded-xl border border-rose-300 text-rose-700 text-sm font-bold hover:bg-rose-50"
+                    >
+                      Dọn sạch dữ liệu…
+                    </button>
+                  </div>
+                </Card>
               </div>
             )}
 
@@ -11354,49 +11045,14 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
 
             {activeTab === "debt" && daDuocDuyet && quyen.xemXuat && (
               <div className="space-y-6">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                  <div className="space-y-1">
-                    <h2 className="text-2xl font-black text-slate-900 tracking-tight">
-                      Công nợ · Hóa đơn
-                    </h2>
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                      {theCongNo === "chua-xuat"
-                        ? "Đơn còn phải xuất hóa đơn · tải tệp TEMPLATE"
-                        : "Điền số và ngày hóa đơn · tra lại · in mẫu Chốt"}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 p-1.5 bg-white border border-slate-100 rounded-2xl w-fit premium-shadow">
-                    {(
-                      [
-                        {
-                          id: "chua-xuat",
-                          label: "Chưa xuất hóa đơn",
-                          icon: Calculator,
-                        },
-                        {
-                          id: "da-xuat",
-                          label: "Đã xuất hóa đơn",
-                          icon: CheckCircle,
-                        },
-                      ] as const
-                    ).map((t) => (
-                      <button
-                        key={t.id}
-                        onClick={() => setTheCongNo(t.id)}
-                        className={cn(
-                          "flex items-center gap-2 px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all",
-                          theCongNo === t.id
-                            ? "bg-slate-900 text-white shadow-xl shadow-slate-200"
-                            : "text-slate-400 hover:text-slate-900 hover:bg-slate-50",
-                        )}
-                      >
-                        <t.icon className="w-4 h-4" />
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <ThanhThe
+                  dang={theCongNo}
+                  onChon={setTheCongNo}
+                  the={[
+                    { id: "chua-xuat", nhan: "Chưa xuất hóa đơn", so: chuyenChoHoaDon.length },
+                    { id: "da-xuat", nhan: "Đã xuất hóa đơn" },
+                  ]}
+                />
 
                 <Card>
                   <div className="space-y-6">
@@ -11462,8 +11118,29 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
               </div>
             )}
 
+            {activeTab === "viec" && daDuocDuyet && (
+              <ViecCuaToi
+                viec={viecCho}
+                onMo={moTab}
+                loiTat={navItems
+                  .filter((m) => LOI_TAT_VIEC.includes(m.id))
+                  .map((m) => ({ id: m.id, nhan: m.label, icon: m.icon }))}
+                ton={
+                  quyen.xemKho
+                    ? inventory.flatMap((t) => {
+                        const product = products.find((p) => p.id === t.productId);
+                        return product
+                          ? [{ product, soLuong: t.stock, choDuyet: t.pendingStock, lit: t.totalLiters }]
+                          : [];
+                      })
+                    : null
+                }
+              />
+            )}
+
             {activeTab === "xuong" && daDuocDuyet && quyen.lapPhieuXuong && (
               <XuongSanXuatPanel
+                mucDau={mucDau}
                 products={products}
                 transactions={giaoDichConHieuLuc}
                 slips={slips}
@@ -11473,7 +11150,6 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                 danhGia={danhGia}
                 kiemKeBon={kiemKeBon}
                 kiemKeKeg={kiemKeKeg}
-                currentUserName={currentUserProfile?.name || user || ""}
                 busy={loading}
                 onGuiPhieuGiao={handleGuiPhieuXuong}
                 onLuuDanhGia={handleLuuDanhGia}
@@ -11491,6 +11167,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
 
             {activeTab === "ql-xuong" && daDuocDuyet && (quyen.duyetXuong || isOwner) && (
               <QuanLyXuongPanel
+                mucDau={mucDau}
                 products={products}
                 transactions={giaoDichConHieuLuc}
                 slips={slips}
@@ -11521,6 +11198,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
 
             {activeTab === "kho-tong" && daDuocDuyet && quyen.xemKho && (
               <KhoTongNxtPanel
+                mucDau={mucDau}
                 products={products}
                 partners={donVi}
                 transactions={giaoDichConHieuLuc}
@@ -11564,14 +11242,6 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
 
             {activeTab === "bnc" && daDuocDuyet && quyen.xemXuat && (
               <div className="space-y-6">
-                <div className="space-y-1">
-                  <h2 className="text-2xl font-black text-slate-900 tracking-tight">
-                    Đơn BNC
-                  </h2>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                    Bia đi tới bộ phận nào trong khu · trạng thái từng đơn
-                  </p>
-                </div>
                 <Card>
                   <DonBNC
                     transactions={transactions}
@@ -11602,7 +11272,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                         <Users className="w-6 h-6" />
                       </div>
                       <div className="text-center sm:text-left">
-                        <h3 className="text-sm font-black text-amber-900 uppercase tracking-widest">
+                        <h3 className="text-sm font-black text-amber-900">
                           Danh sách Đối tác đang trống
                         </h3>
                         <p className="text-xs font-bold text-amber-700/70 mt-1">
@@ -11613,7 +11283,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                     </div>
                     <button
                       onClick={handleRestorePartners}
-                      className="px-8 py-3.5 bg-amber-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-xl shadow-amber-600/20 hover:bg-amber-700 active:scale-95 transition-all flex items-center gap-2"
+                      className="px-8 py-3.5 bg-amber-600 text-white rounded-2xl text-xs font-black shadow-xl shadow-amber-600/20 hover:bg-amber-700 active:scale-95 transition-all flex items-center gap-2"
                     >
                       <RefreshCw className="w-4 h-4" /> Khôi phục ngay
                     </button>
@@ -11627,7 +11297,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                         <div className="space-y-4">
                           <div
                             className={cn(
-                              "px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-tighter inline-block",
+                              "px-2 py-0.5 rounded text-xs font-black inline-block",
                               p.type === "SUPPLIER"
                                 ? "bg-blue-100 text-blue-600"
                                 : p.type === "RESTAURANT"
@@ -11650,7 +11320,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                               {p.name}
                             </h4>
                             {p.sapCode && (
-                              <span className="px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded text-[9px] font-black border border-slate-200">
+                              <span className="px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded text-xs font-black border border-slate-200">
                                 SAP: {p.sapCode}
                               </span>
                             )}
@@ -11680,7 +11350,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                         )}
                       </div>
                       <div className="mt-6 pt-4 border-t border-gray-50 flex items-center justify-between">
-                        <div className="text-[10px] uppercase font-bold text-gray-400">
+                        <div className="text-xs font-bold text-gray-400">
                           Tổng GD
                         </div>
                         <div className="text-sm font-bold text-gray-900">
@@ -11718,7 +11388,7 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                       <h3 className="text-xl font-black text-slate-900 underline decoration-indigo-200 underline-offset-4">
                         ĐỐI TÁC MỚI
                       </h3>
-                      <p className="text-[10px] font-black text-slate-400 mt-1 uppercase tracking-widest">
+                      <p className="text-xs font-black text-slate-400 mt-1">
                         Khởi rạo quan hệ hợp tác
                       </p>
                     </div>
@@ -11818,6 +11488,14 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
 
           </div>
         </div>
+        <ThanhDuoi
+          muc={["viec", ...tabChinhCua(vaiTroXem, navItems.map((m) => m.id))].flatMap(
+            (id) => navItems.find((m) => m.id === id) ?? [],
+          )}
+          dang={activeTab}
+          onMo={moTab}
+          onMenu={() => setSidebarOpen(true)}
+        />
       </main>
       </NguonChuKyMau.Provider>
 

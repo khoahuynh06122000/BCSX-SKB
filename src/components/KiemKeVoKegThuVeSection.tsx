@@ -209,40 +209,40 @@ export default function KiemKeVoKegThuVeSection({
       {/* 3 KPI Tổng hợp Vỏ Keg */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+          <span className="text-xs font-black text-slate-400">
             Tổng Keg đã giao ra
           </span>
           <p className="text-2xl font-black font-mono text-slate-900 mt-1 tabular-nums">
             {formatNumber(baoCaoVo.tongDaGiao)}{" "}
             <span className="text-xs font-bold text-slate-400">Keg</span>
           </p>
-          <p className="text-[11px] font-semibold text-slate-500 mt-1">
+          <p className="text-[13px] font-semibold text-slate-500 mt-1">
             Làm tròn lên theo chuẩn từng ĐVTV
           </p>
         </div>
         <div className="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm">
-          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700">
+          <span className="text-xs font-black text-emerald-700">
             Tổng vỏ Keg đã thu về
           </span>
           <p className="text-2xl font-black font-mono text-emerald-700 mt-1 tabular-nums">
             {formatNumber(baoCaoVo.tongDaThuVe)}{" "}
             <span className="text-xs font-bold text-emerald-500">Keg</span>
           </p>
-          <p className="text-[11px] font-semibold text-slate-500 mt-1">
+          <p className="text-[13px] font-semibold text-slate-500 mt-1">
             {baoCaoVo.tongThuVeChungTaiKho > 0
               ? `Gồm ${formatNumber(baoCaoVo.tongThuVeChungTaiKho)} Keg kiểm đếm chung tại kho`
               : "Theo các phiếu kiểm kê vỏ có ảnh"}
           </p>
         </div>
-        <div className="bg-[#141A23] text-white rounded-2xl p-4 shadow-md">
-          <span className="text-[10px] font-black uppercase tracking-wider text-amber-400">
+        <div className="bg-[#141A23] text-[#fff] rounded-2xl p-4 shadow-md">
+          <span className="text-xs font-black text-amber-400">
             Vỏ Keg chưa thu về ({holdingUnits.length} ĐVTV đang giữ)
           </span>
           <p className="text-2xl font-black font-mono text-amber-300 mt-1 tabular-nums">
             {formatNumber(baoCaoVo.dangConNgoaiThiTruong)}{" "}
             <span className="text-xs font-bold text-amber-200/70">Keg</span>
           </p>
-          <p className="text-[11px] font-semibold text-slate-300 mt-1">
+          <p className="text-[13px] font-semibold text-slate-500 mt-1">
             Chênh lệch Tổng Keg giao − Tổng vỏ đã kiểm kê thu về
           </p>
         </div>
@@ -251,17 +251,14 @@ export default function KiemKeVoKegThuVeSection({
       {/* Form ghi nhận kiểm kê Vỏ Keg thu về — liệt kê trực tiếp các ĐVTV đang giữ Keg */}
       {canWrite && (
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 bg-[#141A23] text-white flex flex-wrap items-center justify-between gap-2">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-200 text-slate-900 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">
-                KIỂM KÊ VỎ KEG RỖNG THU HỒI · BẮT BUỘC ẢNH CÓ NGÀY GIỜ
-              </span>
               <h2 className="text-base font-extrabold">
-                Ghi Nhận Kiểm Kê Vỏ Keg Thu Về Kho Tổng
+                Ghi vỏ keg thu về kho tổng
               </h2>
             </div>
             <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 font-mono text-xs font-black">
+              <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 dark:text-amber-300 text-xs font-black">
                 {holdingUnits.length} ĐVTV đang giữ vỏ
               </span>
               <PackageOpen className="w-5 h-5 text-emerald-400" />
@@ -271,7 +268,7 @@ export default function KiemKeVoKegThuVeSection({
           <div className="p-5 sm:p-6 space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
               <div className="sm:col-span-3">
-                <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                   Ngày kiểm kê *
                 </label>
                 <input
@@ -282,7 +279,7 @@ export default function KiemKeVoKegThuVeSection({
                 />
               </div>
               <div className="sm:col-span-6">
-                <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                   Tình trạng vỏ (móp / kẹt van / nguyên vẹn) &amp; ghi chú chung
                 </label>
                 <input
@@ -298,7 +295,7 @@ export default function KiemKeVoKegThuVeSection({
                   <button
                     type="button"
                     onClick={() => setShowAllUnits((v) => !v)}
-                    className="px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-extrabold text-slate-700"
+                    className="px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[13px] font-extrabold text-slate-700"
                   >
                     {showAllUnits
                       ? `Chỉ hiện ĐVTV đang giữ (${holdingUnits.length})`
@@ -311,16 +308,16 @@ export default function KiemKeVoKegThuVeSection({
             {/* Danh sách trực quan các ĐVTV đang còn giữ Keg để nhập số vỏ thu về */}
             <div className="rounded-2xl border border-slate-200 overflow-hidden">
               <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-600">
+                <span className="text-[13px] font-black text-slate-600">
                   Danh sách ĐVTV đang còn giữ Keg ({formUnits.length} đơn vị)
                 </span>
-                <span className="text-[11px] font-bold text-slate-500">
+                <span className="text-[13px] font-bold text-slate-500">
                   Nhập số vỏ thu về ở đúng dòng ĐVTV · để trống nếu chưa trả
                 </span>
               </div>
               <div className="overflow-x-auto max-h-96 overflow-y-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50/80 border-b border-slate-200 text-[10px] font-extrabold uppercase text-slate-500 sticky top-0 z-10">
+                  <thead className="bg-slate-50/80 border-b border-slate-200 text-xs font-extrabold text-slate-500 sticky top-0 z-10">
                     <tr>
                       <th className="py-2.5 px-4">ĐVTV / Đơn vị</th>
                       <th className="py-2.5 px-3 text-right">Đã giao</th>
@@ -350,7 +347,7 @@ export default function KiemKeVoKegThuVeSection({
                             </span>
                             <span
                               className={cn(
-                                "ml-2 px-1.5 py-0.5 rounded text-[9px] font-black",
+                                "ml-2 px-1.5 py-0.5 rounded text-xs font-black",
                                 u.isStandard206
                                   ? "bg-sky-100 text-sky-800"
                                   : "bg-amber-100 text-amber-800",
@@ -401,7 +398,7 @@ export default function KiemKeVoKegThuVeSection({
                                       [u.unitId]: String(u.kegsOutstanding),
                                     }))
                                   }
-                                  className="px-2 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[10px] font-black whitespace-nowrap"
+                                  className="px-2 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-black whitespace-nowrap"
                                   title={`Điền đủ ${u.kegsOutstanding} Keg`}
                                 >
                                   Đủ
@@ -419,7 +416,7 @@ export default function KiemKeVoKegThuVeSection({
                         <span className="font-bold text-slate-700">
                           Kiểm đếm vỏ Keg chung tại Kho tổng
                         </span>
-                        <span className="block text-[10px] text-slate-400">
+                        <span className="block text-xs text-slate-400">
                           Dùng khi kiểm đếm bãi vỏ tại kho chưa tách theo ĐVTV trả
                         </span>
                       </td>
@@ -456,12 +453,12 @@ export default function KiemKeVoKegThuVeSection({
                   <p className="text-xs font-extrabold text-slate-900">
                     📸 Ảnh chụp bãi vỏ Keg thu về (Bắt buộc — tự đóng dấu ngày giờ)
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[13px] text-slate-500">
                     Chụp hoặc tải ảnh thực tế để đối chiếu số vỏ Keg thu hồi.
                   </p>
                 </div>
                 <div className="flex gap-2 shrink-0">
-                  <label className="px-3.5 py-2 rounded-xl bg-[#141A23] text-white text-xs font-extrabold cursor-pointer hover:bg-slate-800 flex items-center gap-1.5">
+                  <label className="px-3.5 py-2 rounded-xl bg-[#141A23] text-[#fff] text-xs font-extrabold cursor-pointer hover:bg-[#243044] flex items-center gap-1.5">
                     <Camera className="w-3.5 h-3.5" /> Chụp ảnh
                     <input
                       type="file"
@@ -505,7 +502,7 @@ export default function KiemKeVoKegThuVeSection({
                 disabled={!canSave}
                 onClick={() => void handleSubmit()}
                 className={cn(
-                  "px-6 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider transition",
+                  "px-6 py-3 rounded-xl font-extrabold text-xs transition",
                   canSave
                     ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/25 cursor-pointer"
                     : "bg-slate-200 text-slate-400 cursor-not-allowed",
@@ -529,13 +526,13 @@ export default function KiemKeVoKegThuVeSection({
               Tổng Hợp Thu Hồi Vỏ Keg Theo Đơn Vị
             </h3>
           </div>
-          <span className="text-[11px] font-bold text-slate-400">
+          <span className="text-[13px] font-bold text-slate-400">
             Sắp xếp theo số vỏ còn nợ ngoài ĐVTV nhiều nhất
           </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-extrabold uppercase text-[10px]">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-extrabold text-xs">
               <tr>
                 <th className="py-3 px-5">Đơn vị / ĐVTV</th>
                 <th className="py-3 px-3 text-center">Quy ước biên bản</th>
@@ -560,7 +557,7 @@ export default function KiemKeVoKegThuVeSection({
                     <td className="py-3 px-3 text-center">
                       <span
                         className={cn(
-                          "px-2 py-0.5 rounded-full text-[10px] font-black",
+                          "px-2 py-0.5 rounded-full text-xs font-black",
                           r.isStandard206
                             ? "bg-sky-100 text-sky-800"
                             : "bg-amber-100 text-amber-800",
@@ -602,7 +599,7 @@ export default function KiemKeVoKegThuVeSection({
           <h3 className="text-sm font-black text-slate-900">
             Lịch sử kiểm kê Vỏ Keg thu về
           </h3>
-          <span className="text-[11px] font-mono font-bold text-slate-400">
+          <span className="text-[13px] font-mono font-bold text-slate-400">
             {baoCaoVo.lichSuThuVe.length} phiếu
           </span>
         </div>
@@ -622,10 +619,10 @@ export default function KiemKeVoKegThuVeSection({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-mono text-[11px] font-black">
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-mono text-[13px] font-black">
                         {rec.date}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                      <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-slate-500">
                         <Clock className="w-3 h-3" />
                         {formatStampView(rec.createdAt)} · {rec.createdBy}
                       </span>
@@ -653,7 +650,7 @@ export default function KiemKeVoKegThuVeSection({
                       {rec.items.map((it) => (
                         <div
                           key={it.productId}
-                          className="px-3 py-1 rounded-xl bg-white border border-slate-200 text-[11px] flex items-center gap-2"
+                          className="px-3 py-1 rounded-xl bg-white border border-slate-200 text-[13px] flex items-center gap-2"
                         >
                           <span className="font-bold text-slate-700">
                             {it.productName}:
@@ -688,7 +685,7 @@ export default function KiemKeVoKegThuVeSection({
                             rong={400}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                           />
-                          <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-slate-900/80 text-emerald-300 font-mono text-[9px] font-bold flex items-center gap-0.5">
+                          <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-slate-900/80 text-emerald-300 font-mono text-xs font-bold flex items-center gap-0.5">
                             <CheckCircle2 className="w-2.5 h-2.5" />
                             #{idx + 1}
                           </span>

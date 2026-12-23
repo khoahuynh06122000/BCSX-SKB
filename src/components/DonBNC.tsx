@@ -497,7 +497,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
               setBoPhan("");
             }}
             className={cn(
-              "flex-1 sm:flex-none px-5 py-3 rounded-xl text-[13px] font-black uppercase tracking-wide transition-all whitespace-nowrap",
+              "flex-1 sm:flex-none px-5 py-3 rounded-xl text-[13px] font-black transition-all whitespace-nowrap",
               nhom === n.ma
                 ? "bg-slate-900 text-white shadow-lg shadow-slate-200"
                 : "text-slate-500 hover:text-slate-900 hover:bg-white",
@@ -512,7 +512,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
       {/* ----- Bộ lọc ----- */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <label className="block">
-          <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+          <span className="text-[13px] font-black text-slate-400">
             Từ ngày
           </span>
           <div className="relative mt-1">
@@ -525,7 +525,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
           </div>
         </label>
         <label className="block">
-          <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+          <span className="text-[13px] font-black text-slate-400">
             Đến ngày
           </span>
           <ONgay
@@ -543,7 +543,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
         */}
         {phaiChonBoPhan(nhom) && (
           <label className="block sm:col-span-2">
-            <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+            <span className="text-[13px] font-black text-slate-400">
               Điểm bán
             </span>
             <select
@@ -577,7 +577,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
             key={o.nhan}
             className="px-4 py-3.5 rounded-2xl bg-white border border-slate-200"
           >
-            <p className="text-[11px] font-black uppercase tracking-wide text-slate-400">
+            <p className="text-[13px] font-black text-slate-400">
               {o.nhan}
             </p>
             <p className="text-lg font-black text-slate-900 mt-1 tabular-nums leading-none">
@@ -642,7 +642,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
       {nhom === "NB" ? (
       <div className="rounded-2xl border border-slate-200 overflow-hidden">
         <div className="px-4 py-3 bg-slate-50 border-b border-slate-200">
-          <p className="text-[12px] font-black uppercase tracking-wide text-slate-500">
+          <p className="text-[12px] font-black text-slate-500">
             Theo bộ phận · xếp theo sản lượng
           </p>
         </div>
@@ -664,7 +664,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
                     <th
                       key={h}
                       className={cn(
-                        "px-3.5 py-2.5 text-[11px] font-black uppercase tracking-widest text-slate-400",
+                        "px-3.5 py-2.5 text-[13px] font-black text-slate-400",
                         i > 0 && "text-right",
                       )}
                     >
@@ -701,7 +701,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
                       <td className="px-3.5 py-2.5 text-slate-900">
                         {tenGon(o.boPhan)}
                         {o.donChuaXong > 0 && (
-                          <span className="ml-2 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-black uppercase">
+                          <span className="ml-2 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-black uppercase">
                             {o.donChuaXong} chờ
                           </span>
                         )}
@@ -755,7 +755,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
                                 <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
                                   <div className="px-3 py-2.5 bg-slate-50 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
                                     <label className="block">
-                                      <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+                                      <span className="text-[13px] font-black text-slate-400">
                                         Ngày giao
                                       </span>
                                       <select
@@ -780,7 +780,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
                                       </select>
                                     </label>
                                     <label className="block">
-                                      <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+                                      <span className="text-[13px] font-black text-slate-400">
                                         Tên bia
                                       </span>
                                       <select
@@ -815,7 +815,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
                                             },
                                           }))
                                         }
-                                        className="px-3 py-2 rounded-lg text-[11px] font-black uppercase tracking-widest text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition-colors"
+                                        className="px-3 py-2 rounded-lg text-[13px] font-black text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition-colors"
                                       >
                                         Bỏ lọc
                                       </button>
@@ -839,7 +839,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
                                             <th
                                               key={h}
                                               className={cn(
-                                                "px-3.5 py-2.5 text-[11px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-200",
+                                                "px-3.5 py-2.5 text-[13px] font-black text-slate-400 border-b border-slate-200",
                                                 i === 3 && "text-right",
                                               )}
                                             >
@@ -901,7 +901,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
       ) : (
       <div className="rounded-2xl border border-slate-200 overflow-hidden">
         <div className="px-4 py-3 bg-slate-50 border-b border-slate-200">
-          <p className="text-[12px] font-black uppercase tracking-wide text-slate-500">
+          <p className="text-[12px] font-black text-slate-500">
             {tenNhomBNC(nhom)} · {chiTietCaThe.length} lần giao
           </p>
         </div>
@@ -924,7 +924,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
                     <th
                       key={h}
                       className={cn(
-                        "px-3.5 py-2.5 text-[11px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-200",
+                        "px-3.5 py-2.5 text-[13px] font-black text-slate-400 border-b border-slate-200",
                         i === 4 && "text-right",
                       )}
                     >
@@ -948,7 +948,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
                     */}
                     <td className="px-3.5 py-2.5 text-slate-900 whitespace-nowrap">
                       {c.diaDiem || (
-                        <span className="text-slate-300">—</span>
+                        <span className="text-slate-500">—</span>
                       )}
                     </td>
                     <td className="px-3.5 py-2.5 text-slate-900">{c.tenHang}</td>
@@ -985,7 +985,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
         <button
           onClick={taiExcel}
           disabled={bang.don.length === 0}
-          className="px-5 py-3.5 rounded-2xl bg-primary text-white text-[12px] font-black uppercase tracking-widest hover:brightness-110 transition-all flex items-center gap-2 disabled:opacity-50"
+          className="px-5 py-3.5 rounded-2xl bg-primary text-white text-[12px] font-black hover:brightness-110 transition-all flex items-center gap-2 disabled:opacity-50"
         >
           <Download className="w-4 h-4" /> Tải Excel ({bang.don.length} đơn)
         </button>
@@ -1009,7 +1009,7 @@ Những dòng bị giữ lại KHÔNG có trong tệp. Vẫn tải tệp cho ph�
               ? tomTatDieuChuyen(tepDieuChuyen)
               : `Điều chuyển bia về kho từng điểm bán · ${tomTatDieuChuyen(tepDieuChuyen)}`
           }
-          className="px-5 py-3.5 rounded-2xl bg-slate-900 text-white text-[12px] font-black uppercase tracking-widest hover:brightness-125 transition-all flex items-center gap-2 disabled:opacity-50"
+          className="px-5 py-3.5 rounded-2xl bg-slate-900 text-white text-[12px] font-black hover:brightness-125 transition-all flex items-center gap-2 disabled:opacity-50"
         >
           <Truck className="w-4 h-4" /> File điều chuyển (
           {tepDieuChuyen.dong.length} dòng)

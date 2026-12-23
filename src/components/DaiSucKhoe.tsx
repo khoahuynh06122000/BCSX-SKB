@@ -40,7 +40,7 @@ export function DaiSucKhoe() {
           <div key={v.khoa} className="space-y-0.5">
             <p
               className={cn(
-                "text-[11px] font-black uppercase tracking-wider",
+                "text-[13px] font-black",
                 v.muc === "do" ? "text-rose-800" : "text-amber-800",
               )}
             >
@@ -50,7 +50,7 @@ export function DaiSucKhoe() {
                 {v.ma ? ` · mã ${v.ma}` : ""}
               </span>
             </p>
-            <p className="text-[11px] font-bold text-slate-700 leading-relaxed">
+            <p className="text-[13px] font-bold text-slate-700 leading-relaxed">
               {v.viec}
             </p>
           </div>
@@ -59,7 +59,7 @@ export function DaiSucKhoe() {
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-[11px] font-black text-rose-700 hover:bg-rose-100"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-[13px] font-black text-rose-700 hover:bg-rose-100"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Tải lại trang

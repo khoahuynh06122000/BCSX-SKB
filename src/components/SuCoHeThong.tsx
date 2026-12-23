@@ -179,12 +179,12 @@ export default function SuCoHeThong({ email, bao }: { email: string; bao: (m: st
       key={id}
       onClick={() => setViec(id)}
       className={cn(
-        "flex items-center gap-2 px-4 py-2.5 rounded-xl text-[12px] font-black uppercase tracking-wide border",
+        "flex items-center gap-2 px-4 py-2.5 rounded-xl text-[12px] font-black border",
         viec === id ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-500 border-slate-200",
       )}
     >
       <Icon className="w-4 h-4" /> {nhan}
-      {!!so && <span className="px-1.5 rounded-full bg-rose-500 text-white text-[10px]">{so}</span>}
+      {!!so && <span className="px-1.5 rounded-full bg-rose-500 text-white text-xs">{so}</span>}
     </button>
   );
 
@@ -222,17 +222,17 @@ export default function SuCoHeThong({ email, bao }: { email: string; bao: (m: st
             <div key={s.id} className="p-4 rounded-2xl bg-white border border-slate-200 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[14px] font-black text-slate-900">
-                  <span className={cn("mr-2 px-2 py-0.5 rounded-full border text-[10px]", mauMuc[s.muc])}>{TEN_MUC[s.muc]}</span>
+                  <span className={cn("mr-2 px-2 py-0.5 rounded-full border text-xs", mauMuc[s.muc])}>{TEN_MUC[s.muc]}</span>
                   {s.tieuDe}
-                  {s.taiPhat && <span className="ml-2 text-[11px] text-rose-600">♻️ tái phát</span>}
+                  {s.taiPhat && <span className="ml-2 text-[13px] text-rose-600">♻️ tái phát</span>}
                 </p>
                 <button onClick={() => void xuLySuCo(s)} className={nut}>Đánh dấu đã xử lý</button>
               </div>
               <p className="text-[12px] font-bold text-slate-600">{s.dauHieu}</p>
               {s.lyDo?.length ? <ul className="list-disc ml-5 text-[12px] text-slate-600">{s.lyDo.map((x) => <li key={x}>{x}</li>)}</ul> : null}
               {s.canLam && <p className="text-[12px] font-black text-slate-800">Cần làm: {s.canLam}</p>}
-              {s.traO && <p className="text-[11px] font-bold text-slate-500">🔎 Tra ở: {s.traO}</p>}
-              <p className="text-[10px] font-mono text-slate-400">{s.id} · mở {gio(s.moLuc)} · cập nhật {gio(s.capNhatLuc)}</p>
+              {s.traO && <p className="text-[13px] font-bold text-slate-500">🔎 Tra ở: {s.traO}</p>}
+              <p className="text-xs font-mono text-slate-400">{s.id} · mở {gio(s.moLuc)} · cập nhật {gio(s.capNhatLuc)}</p>
             </div>
           ))}
           {daDong.length > 0 && (
@@ -259,12 +259,12 @@ export default function SuCoHeThong({ email, bao }: { email: string; bao: (m: st
               <div key={n.khoa} className={cn("p-4 rounded-2xl bg-white border space-y-1", n.daXuLy ? "border-slate-100 opacity-60" : "border-slate-200")}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <p className="text-[13px] font-black text-slate-900 break-words min-w-0 flex-1">
-                    <span className={cn("mr-2 px-2 py-0.5 rounded-full border text-[10px]", mauMuc[m])}>{m}</span>
+                    <span className={cn("mr-2 px-2 py-0.5 rounded-full border text-xs", mauMuc[m])}>{m}</span>
                     {n.thongDiep}
                   </p>
                   {!n.daXuLy && <button onClick={() => void xuLyNhom(n.ids)} className={nut}>Đã xử lý</button>}
                 </div>
-                <p className="text-[11px] font-bold text-slate-500">
+                <p className="text-[13px] font-bold text-slate-500">
                   {n.soNguoi} người · {n.soLan} lần · {n.soMay} máy · màn {n.man.join(", ") || "—"} · bản {n.ban.join(", ") || "—"} · {n.loai}
                   {n.ma ? ` · ${n.ma}` : ""} · {gio(n.dau)} → {gio(n.cuoi)}
                 </p>
@@ -292,7 +292,7 @@ export default function SuCoHeThong({ email, bao }: { email: string; bao: (m: st
               <input value={tbGio} onChange={(e) => { setTbGio(e.target.value); soanLai(tbKieu, tbPhan, e.target.value); }} placeholder="Từ mấy giờ (vd 14h30) — tuỳ chọn" className={o} />
             )}
             <textarea value={tbNoiDung} onChange={(e) => setTbNoiDung(e.target.value)} rows={5} className={o} />
-            <p className="text-[11px] font-semibold text-slate-400">Viết theo hệ quả nghiệp vụ, không nói chuyện máy chủ. Bật "Đã sửa xong" tự tắt các tin "Đang lỗi".</p>
+            <p className="text-[13px] font-semibold text-slate-400">Viết theo hệ quả nghiệp vụ, không nói chuyện máy chủ. Bật "Đã sửa xong" tự tắt các tin "Đang lỗi".</p>
             <button onClick={() => void batThongBao()} className="px-4 py-2 rounded-lg bg-primary text-white text-[12px] font-black">Bật thông báo</button>
           </div>
           <div className="space-y-2">
@@ -300,7 +300,7 @@ export default function SuCoHeThong({ email, bao }: { email: string; bao: (m: st
               <div key={x.id} className={cn("p-3 rounded-xl border text-[12px]", x.bat ? "bg-white border-amber-300" : "bg-slate-50 border-slate-100 text-slate-400")}>
                 <p className="font-bold">{x.noiDung}</p>
                 <div className="flex items-center justify-between mt-1">
-                  <span className="text-[10px]">{gio(x.luc)} · {x.bat ? "ĐANG BẬT" : "đã tắt"}</span>
+                  <span className="text-xs">{gio(x.luc)} · {x.bat ? "ĐANG BẬT" : "đã tắt"}</span>
                   {x.bat && <button onClick={() => void tatThongBao(x)} className={nut}>Tắt</button>}
                 </div>
               </div>
@@ -315,7 +315,7 @@ export default function SuCoHeThong({ email, bao }: { email: string; bao: (m: st
             <input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm (không cần dấu)…" className={cn(o, "flex-1 min-w-48")} />
             <button onClick={() => setSua({ id: `app-${Date.now()}`, loai: "bai_hoc", tieuDe: "", muc: "S2" })} className={nut}>+ Thêm mục</button>
           </div>
-          <p className="text-[11px] font-semibold text-slate-400">
+          <p className="text-[13px] font-semibold text-slate-400">
             Bot xuất sổ tay ra docs/SO-TAY-SU-CO.md (repo công khai) — không ghi tên người, khoá, số tiền vào đây.
           </p>
           {sua && (
@@ -341,7 +341,7 @@ export default function SuCoHeThong({ email, bao }: { email: string; bao: (m: st
                 ] as [keyof MucSoTay, string][]
               ).map(([k, nhan]) => (
                 <label key={k} className="block">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{nhan}</span>
+                  <span className="text-xs font-black text-slate-400">{nhan}</span>
                   <textarea rows={k === "tieuDe" || k === "khoaNhanDien" ? 1 : 2} value={String(sua[k] ?? "")} onChange={(e) => setSua({ ...sua, [k]: e.target.value })} className={o} />
                 </label>
               ))}
@@ -354,10 +354,10 @@ export default function SuCoHeThong({ email, bao }: { email: string; bao: (m: st
           {soTayLoc.map((x) => (
             <details key={x.id} className="p-3 rounded-xl bg-white border border-slate-200">
               <summary className="cursor-pointer text-[13px] font-black text-slate-900">
-                <span className={cn("mr-2 px-2 py-0.5 rounded-full border text-[10px]", mauMuc[x.muc] || mauMuc.S3)}>{TEN_MUC[x.muc] || x.muc}</span>
+                <span className={cn("mr-2 px-2 py-0.5 rounded-full border text-xs", mauMuc[x.muc] || mauMuc.S3)}>{TEN_MUC[x.muc] || x.muc}</span>
                 {x.loai === "huong_dan" ? "📘 " : "🧠 "}
                 {x.tieuDe}
-                {x.taiPhatLan ? <span className="ml-2 text-[11px] text-rose-600">♻️ tái phát {x.taiPhatLan} lần</span> : null}
+                {x.taiPhatLan ? <span className="ml-2 text-[13px] text-rose-600">♻️ tái phát {x.taiPhatLan} lần</span> : null}
               </summary>
               <div className="mt-2 space-y-1 text-[12px] text-slate-700">
                 {x.trieuChung && <p><b>Triệu chứng:</b> {x.trieuChung}</p>}
@@ -365,8 +365,8 @@ export default function SuCoHeThong({ email, bao }: { email: string; bao: (m: st
                 {x.kiemTra && <p><b>Kiểm tra:</b> {x.kiemTra}</p>}
                 {x.xuLy && <p><b>Xử lý:</b> {x.xuLy}</p>}
                 {x.chanTaiPhat && <p><b>Chặn tái phát:</b> {x.chanTaiPhat}</p>}
-                {x.khoaNhanDien && <p className="font-mono text-[11px] text-slate-500">Nhận diện: {x.khoaNhanDien}</p>}
-                <p className="text-[10px] text-slate-400">{x.banSua ? `Sửa ở ${x.banSua} · ` : ""}{x.ngaySua || ""} {x.capNhatBoi ? `· ${x.capNhatBoi}` : ""}</p>
+                {x.khoaNhanDien && <p className="font-mono text-[13px] text-slate-500">Nhận diện: {x.khoaNhanDien}</p>}
+                <p className="text-xs text-slate-400">{x.banSua ? `Sửa ở ${x.banSua} · ` : ""}{x.ngaySua || ""} {x.capNhatBoi ? `· ${x.capNhatBoi}` : ""}</p>
                 <button onClick={() => setSua(x)} className={nut}>Sửa</button>
               </div>
             </details>

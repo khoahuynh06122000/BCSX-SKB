@@ -17,6 +17,15 @@
      de tuong phan tot tren nen sang. */
   --color-primary: #b45309;      /* ho phach dam  */
   --color-accent: #f59e0b;       /* vang bia      */
+  /* CHỮ (23/12/2026): cỡ nhỏ nhất là 12px, chữ thường dùng 13px. Bậc đậm nhất
+     hạ một nấc — trước đây gần như chữ nào cũng 900 nên không chữ nào nổi. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --font-weight-extrabold: 700;
+  --font-weight-black: 750;
+  /* Chữ phụ: bản gốc #94a3b8 trên nền trắng chỉ 2,6:1, khó đọc ngoài kho. */
+  --color-slate-400: #66758a;
+
   --color-bg-main: #faf8f4;      /* nen kem am    */
 
   /* Khong doi thang bo goc toan cuc: se lam cac huy hieu/nhan nho bi tron
@@ -70,6 +79,51 @@
   --color-amber-100:   #3a2c14;
   --color-blue-50:     #12203a;
   --color-blue-100:    #172a4a;
+
+  /* Bậc đậm 600–900 gần như chỉ dùng cho CHỮ: để nguyên thì đỏ/xanh/cam sẫm chìm
+     vào nền tối. Đảo sáng lên; nút nền đậm đi với `text-white` (đã đảo thành tối) vẫn đọc rõ. */
+  --color-rose-600: #fb7185;
+  --color-rose-700: #fda4af;
+  --color-rose-800: #fecdd3;
+  --color-rose-900: #ffe4e6;
+  --color-emerald-600: #34d399;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-emerald-900: #d1fae5;
+  --color-amber-600: #fbbf24;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-amber-900: #fef3c7;
+  --color-sky-600: #38bdf8;
+  --color-sky-700: #7dd3fc;
+  --color-sky-800: #bae6fd;
+  --color-sky-900: #e0f2fe;
+  --color-blue-600: #60a5fa;
+  --color-blue-700: #93c5fd;
+  --color-blue-800: #bfdbfe;
+  --color-blue-900: #dbeafe;
+  --color-indigo-600: #818cf8;
+  --color-indigo-700: #a5b4fc;
+  --color-indigo-800: #c7d2fe;
+  --color-indigo-900: #e0e7ff;
+  --color-orange-600: #fb923c;
+  --color-orange-700: #fdba74;
+  --color-orange-800: #fed7aa;
+  --color-orange-900: #ffedd5;
+  --color-sky-50: #10263a;
+  --color-sky-100: #16324b;
+  --color-indigo-50: #1b1f3d;
+  --color-indigo-100: #252a52;
+  --color-orange-50: #2e1c10;
+  --color-orange-100: #3d2616;
+}
+
+/* Tờ biểu mẫu BM-SKB-01 dàn sẵn theo khổ A4 — giữ đúng cỡ chữ cũ. */
+#slip-print-area {
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --font-weight-extrabold: 800;
+  --font-weight-black: 900;
 }
 
 @layer base {
@@ -113,13 +167,13 @@
 
   /* Hieu ung chuyen canh, the tuong tac & Stagger trong Data App (dong bo phong cach Kiem ke F&B) */
   .anim-view-enter {
-    animation: skbFadeSlideUp 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: skbFadeSlideUp 0.34s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
   .anim-modal-enter {
-    animation: skbFadeScaleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: skbFadeScaleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
   .skb-toast-in {
-    animation: skbToastUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: skbToastUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
   .card-lift {
     transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 0.24s ease, border-color 0.24s ease;
@@ -188,17 +242,20 @@
 }
 
 .app-vao .sidebar-vao {
-  animation: skbBlIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: skbBlIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 .app-vao .topbar-vao {
-  animation: skbBlIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+  animation: skbBlIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) 40ms backwards;
 }
 
+/* `backwards`, KHÔNG `both`: hiệu ứng xong mà còn giữ transform thì khối đó thành
+   mốc toạ độ của mọi khung `fixed` bên trong — hộp thoại và thanh nút dán đáy
+   bám theo khối chứ không bám màn hình (lỗi 27/11/2026). */
 /* Stagger tung khoi noi dung va cac dong bang khi chuyen tab trong data app */
 #view.vao > *,
 #view.vao > .anim-view-enter > *,
 #view.vao > div > .anim-view-enter > * {
-  animation: skbMucIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: skbMucIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 #view.vao > *:nth-child(2),
 #view.vao > .anim-view-enter > *:nth-child(2),
@@ -217,7 +274,7 @@
 #view.vao > div > .anim-view-enter > *:nth-child(6) { animation-delay: 200ms; }
 
 #view.vao tbody tr:nth-child(-n+14) {
-  animation: skbDongIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: skbDongIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 #view.vao tbody tr:nth-child(1)  { animation-delay: 70ms; }
 #view.vao tbody tr:nth-child(2)  { animation-delay: 92ms; }

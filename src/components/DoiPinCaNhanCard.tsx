@@ -96,10 +96,10 @@ export default function DoiPinCaNhanCard({ profile, onSaveNewPin }: Props) {
         <div className="flex items-start gap-3 min-w-0">
           <KeyRound className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
           <div className="min-w-0">
-            <p className="text-xs font-black text-amber-900 uppercase tracking-wider">
+            <p className="text-xs font-black text-amber-900">
               Mã PIN khóa màn hình (6 số)
             </p>
-            <p className="text-[11px] font-bold text-amber-800/75 mt-0.5">
+            <p className="text-[13px] font-bold text-amber-800/75 mt-0.5">
               {savedOk ? (
                 <span className="inline-flex items-center gap-1 text-emerald-700">
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -119,7 +119,7 @@ export default function DoiPinCaNhanCard({ profile, onSaveNewPin }: Props) {
             setOpen((v) => !v);
             resetFields();
           }}
-          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-amber-200 hover:border-amber-400 text-[11px] font-black text-amber-800 transition-colors"
+          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-amber-200 hover:border-amber-400 text-[13px] font-black text-amber-800 transition-colors"
         >
           <Lock className="w-3.5 h-3.5" aria-hidden="true" />
           {open ? "Đóng" : profile.pinHash ? "Đổi mã PIN" : "Đặt mã PIN"}
@@ -132,7 +132,7 @@ export default function DoiPinCaNhanCard({ profile, onSaveNewPin }: Props) {
             <div>
               <label
                 htmlFor="self-pin-old"
-                className="block text-[10px] font-black uppercase tracking-wider text-amber-900/75 mb-1"
+                className="block text-xs font-black text-amber-900/75 mb-1"
               >
                 Mã PIN hiện tại
               </label>
@@ -160,7 +160,7 @@ export default function DoiPinCaNhanCard({ profile, onSaveNewPin }: Props) {
             <div>
               <label
                 htmlFor="self-pin-new"
-                className="block text-[10px] font-black uppercase tracking-wider text-amber-900/75 mb-1"
+                className="block text-xs font-black text-amber-900/75 mb-1"
               >
                 Mã PIN mới (6 số)
               </label>
@@ -185,7 +185,7 @@ export default function DoiPinCaNhanCard({ profile, onSaveNewPin }: Props) {
             <div>
               <label
                 htmlFor="self-pin-confirm"
-                className="block text-[10px] font-black uppercase tracking-wider text-amber-900/75 mb-1"
+                className="block text-xs font-black text-amber-900/75 mb-1"
               >
                 Nhập lại PIN mới
               </label>
@@ -210,7 +210,7 @@ export default function DoiPinCaNhanCard({ profile, onSaveNewPin }: Props) {
           </div>
 
           {error && (
-            <p role="alert" className="text-[11px] font-bold text-rose-600">
+            <p role="alert" className="text-[13px] font-bold text-rose-600">
               {error}
             </p>
           )}

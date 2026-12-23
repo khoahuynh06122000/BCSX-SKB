@@ -188,7 +188,7 @@ export default function CapLaiPinDialog({
           {issuedResult ? (
             <div className="space-y-4">
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center space-y-2">
-                <p className="text-[11px] font-black uppercase tracking-wider text-emerald-700">
+                <p className="text-[13px] font-black text-emerald-700">
                   Đã cấp mã PIN mới & gỡ khóa thành công
                 </p>
                 <div className="py-2 font-mono text-3xl font-black tracking-[0.28em] text-slate-900 tabular-nums select-all">
@@ -241,7 +241,7 @@ export default function CapLaiPinDialog({
               )}
 
               <fieldset className="space-y-2">
-                <legend className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+                <legend className="text-[13px] font-black text-slate-400">
                   Chọn hình thức cấp lại
                 </legend>
                 <div className="grid grid-cols-2 gap-2">
@@ -263,7 +263,7 @@ export default function CapLaiPinDialog({
                       className="sr-only"
                     />
                     <span className="block font-black">Cấp PIN tạm 6 số</span>
-                    <span className="block text-[11px] font-medium text-slate-500 mt-0.5">
+                    <span className="block text-[13px] font-medium text-slate-500 mt-0.5">
                       Sinh sẵn 6 số để gửi ngay
                     </span>
                   </label>
@@ -286,7 +286,7 @@ export default function CapLaiPinDialog({
                       className="sr-only"
                     />
                     <span className="block font-black">Để nhân viên tự đặt</span>
-                    <span className="block text-[11px] font-medium text-slate-500 mt-0.5">
+                    <span className="block text-[13px] font-medium text-slate-500 mt-0.5">
                       Xóa PIN cũ &amp; mở khóa
                     </span>
                   </label>
@@ -308,7 +308,7 @@ export default function CapLaiPinDialog({
                         setTempPin(generateStrongTempPin());
                         setError("");
                       }}
-                      className="inline-flex items-center gap-1 text-[11px] font-black text-amber-700 hover:text-amber-800"
+                      className="inline-flex items-center gap-1 text-[13px] font-black text-amber-700 hover:text-amber-800"
                     >
                       <RefreshCw className="w-3 h-3" aria-hidden="true" />
                       Sinh số khác

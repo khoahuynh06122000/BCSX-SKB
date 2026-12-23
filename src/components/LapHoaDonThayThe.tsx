@@ -47,7 +47,7 @@ interface Props {
 
 const O =
   "w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-[13px] font-bold outline-none focus:border-primary";
-const NHAN = "text-[11px] font-black uppercase tracking-widest text-slate-400";
+const NHAN = "text-[13px] font-black text-slate-400";
 
 const giongNhau = (c: ChuyenSua) =>
   c.partnerIdCu === c.partnerIdMoi &&
@@ -189,10 +189,10 @@ export default function LapHoaDonThayThe({
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[12px] font-black text-slate-900">{ngayCham(c.ngay)}</span>
-                <span className="font-mono text-[11px] text-slate-400">{c.ma}</span>
+                <span className="font-mono text-[13px] text-slate-400">{c.ma}</span>
                 {doi && (
                   <>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-[10px] font-black text-amber-800 uppercase">
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-xs font-black text-amber-800 uppercase">
                       đã sửa
                     </span>
                     <button
@@ -262,7 +262,7 @@ export default function LapHoaDonThayThe({
                       )}
                       aria-label="Số lượng"
                     />
-                    <span className="w-24 text-[11px] font-bold text-slate-400 shrink-0">
+                    <span className="w-24 text-[13px] font-bold text-slate-400 shrink-0">
                       {x.productId ? dvtSp(x.productId) : ""}
                       {cu && Number(cu.soLuong) !== Number(x.soLuong) && ` (cũ ${formatNumber(cu.soLuong)})`}
                       {x.productId && !cu && " (mới)"}
@@ -280,13 +280,13 @@ export default function LapHoaDonThayThe({
               {c.dongCu
                 .filter((d) => !c.dongMoi.some((x) => x.productId === d.productId))
                 .map((d) => (
-                  <p key={d.productId} className="text-[11px] font-bold text-rose-600 line-through">
+                  <p key={d.productId} className="text-[13px] font-bold text-rose-600 line-through">
                     {tenSp(d.productId)} × {formatNumber(d.soLuong)}
                   </p>
                 ))}
               <button
                 onClick={() => sua(i, (y) => ({ ...y, dongMoi: [...y.dongMoi, { productId: "", soLuong: 0 }] }))}
-                className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-widest text-slate-500 hover:text-primary"
+                className="inline-flex items-center gap-1 text-[13px] font-black text-slate-500 hover:text-primary"
               >
                 <Plus className="w-3.5 h-3.5" /> Thêm mặt hàng
               </button>
@@ -347,7 +347,7 @@ export default function LapHoaDonThayThe({
                   />
                   <ONgay value={sm.ngay} onChange={(v: string) => dat({ ...sm, ngay: v })} className={cn(O, "w-44")} />
                 </div>
-                <p className="text-[11px] font-bold text-slate-400">
+                <p className="text-[13px] font-bold text-slate-400">
                   {d.to
                     ? `Đợt này đã có ${d.to.ban.soHoaDon} — nhận thêm ${formatNumber(d.tongSoLuong)} SL nên phải thay thế.`
                     : `Đợt này chưa có hóa đơn — nhận ${formatNumber(d.tongSoLuong)} SL.`}
@@ -375,7 +375,7 @@ export default function LapHoaDonThayThe({
         <button
           onClick={luu}
           disabled={!!loi || dangLuu}
-          className="px-5 py-2.5 rounded-xl bg-amber-600 text-white text-[12px] font-black uppercase tracking-widest hover:bg-amber-700 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+          className="px-5 py-2.5 rounded-xl bg-amber-600 text-white text-[12px] font-black hover:bg-amber-700 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
         >
           {dangLuu ? "Đang lưu…" : "Lập hóa đơn thay thế"}
         </button>

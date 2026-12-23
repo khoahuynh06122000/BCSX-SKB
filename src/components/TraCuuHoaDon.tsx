@@ -150,12 +150,12 @@ export default function TraCuuHoaDon({
     : undefined;
   const ghiChuThayThe = (h: HoaDonDaXuat) =>
     h.biThayTheBoi ? (
-      <span className="text-[11px] font-black text-rose-600">
+      <span className="text-[13px] font-black text-rose-600">
         Bị thay thế bởi {h.biThayTheBoi.soHoaDon}
         {h.biThayTheBoi.maBp !== h.maBp ? ` (${h.biThayTheBoi.donVi})` : ""}
       </span>
     ) : h.thayTheCho?.length ? (
-      <span className="text-[11px] font-black text-amber-700">
+      <span className="text-[13px] font-black text-amber-700">
         Thay thế cho{" "}
         {h.thayTheCho
           .map((x) => (x.maBp !== h.maBp ? `${x.soHoaDon} (${x.donVi})` : x.soHoaDon))
@@ -275,14 +275,14 @@ export default function TraCuuHoaDon({
 
   const oTong = (nhan: string, giaTri: string, phu?: string) => (
     <div className="px-4 py-3 bg-white border border-slate-100 rounded-2xl">
-      <p className="text-[11px] font-black text-slate-300 uppercase tracking-[0.2em] leading-none">
+      <p className="text-[13px] font-black text-slate-500 leading-none">
         {nhan}
       </p>
       <p className="text-base font-black text-slate-900 mt-1.5 leading-none">
         {giaTri}
       </p>
       {phu && (
-        <p className="text-[11px] font-bold text-slate-400 mt-1 leading-none">
+        <p className="text-[13px] font-bold text-slate-400 mt-1 leading-none">
           {phu}
         </p>
       )}
@@ -324,7 +324,7 @@ export default function TraCuuHoaDon({
               className="w-full px-3 py-3 bg-white border border-slate-100 rounded-2xl text-xs font-bold focus:ring-4 focus:ring-primary/5 focus:border-primary focus:outline-none premium-shadow transition-all text-slate-700"
             />
           </div>
-          <span className="text-slate-300 font-black shrink-0">—</span>
+          <span className="text-slate-500 font-black shrink-0">—</span>
           <div className="relative flex-1 lg:w-40">
             <ONgay
               aria-label="Ngày hóa đơn đến"
@@ -342,7 +342,7 @@ export default function TraCuuHoaDon({
                 setTuKhoa("");
                 setLoai("");
               }}
-              className="px-3 py-3 rounded-2xl border border-slate-100 bg-white text-[11px] font-black uppercase tracking-widest text-slate-500 hover:border-primary hover:text-primary transition-all shrink-0 premium-shadow"
+              className="px-3 py-3 rounded-2xl border border-slate-100 bg-white text-[13px] font-black text-slate-500 hover:border-primary hover:text-primary transition-all shrink-0 premium-shadow"
             >
               Tất cả
             </button>
@@ -363,7 +363,7 @@ export default function TraCuuHoaDon({
         <button
           onClick={handleDownload}
           disabled={!kq.bang.dong.length}
-          className="px-5 py-3 bg-slate-900 text-white rounded-2xl font-black text-[12px] uppercase tracking-[0.2em] hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2.5 shrink-0"
+          className="px-5 py-3 bg-slate-900 text-white rounded-2xl font-black text-[12px] hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2.5 shrink-0"
         >
           <Download className="w-4 h-4" />
           Xuất mẫu Chốt
@@ -374,7 +374,7 @@ export default function TraCuuHoaDon({
             onClick={taiAnhTatCa}
             disabled={!tongAnh || !!dangTai}
             title="Tải ảnh phiếu xuất của mọi hóa đơn đang hiện — mỗi hóa đơn một thư mục"
-            className="px-5 py-3 bg-white border border-slate-200 text-slate-700 rounded-2xl font-black text-[12px] uppercase tracking-[0.2em] hover:border-primary hover:text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2.5 shrink-0"
+            className="px-5 py-3 bg-white border border-slate-200 text-slate-700 rounded-2xl font-black text-[12px] hover:border-primary hover:text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2.5 shrink-0"
           >
             <ImageDown className="w-4 h-4" />
             {dangTai?.khoa === "*"
@@ -412,7 +412,7 @@ export default function TraCuuHoaDon({
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
             <div className="min-w-0">
-              <p className="text-[13px] font-black text-amber-900 uppercase tracking-widest">
+              <p className="text-[13px] font-black text-amber-900">
                 {kq.thieuDong.length} hóa đơn không dựng lại được dòng hàng
               </p>
               <p className="text-[13px] text-amber-800 font-medium mt-1 leading-snug">
@@ -460,7 +460,7 @@ export default function TraCuuHoaDon({
       {kq.hoaDon.length === 0 ? (
         <div className="py-16 text-center">
           <FileSearch className="w-8 h-8 text-slate-200 mx-auto" />
-          <p className="text-xs font-black text-slate-400 uppercase tracking-widest mt-3">
+          <p className="text-xs font-black text-slate-400 mt-3">
             {daLoc
               ? "Không có hóa đơn nào khớp"
               : "Chưa có hóa đơn nào được điền số"}
@@ -519,7 +519,7 @@ export default function TraCuuHoaDon({
                         <button
                           onClick={() => setDangThay(dangThay === h.id ? "" : h.id)}
                           title="Lập hóa đơn thay thế cho tờ này"
-                          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide text-amber-700 hover:bg-amber-50"
+                          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[13px] font-black text-amber-700 hover:bg-amber-50"
                         >
                           <Replace className="w-3.5 h-3.5" />
                           Thay thế
@@ -536,7 +536,7 @@ export default function TraCuuHoaDon({
                       if (!h) return null;
                       if (h.biThayTheBoi)
                         return (
-                          <span className="text-[11px] font-black text-rose-600 whitespace-normal">
+                          <span className="text-[13px] font-black text-rose-600 whitespace-normal">
                             Hóa đơn bị thay thế
                             <br />
                             bởi {h.biThayTheBoi.soHoaDon}
@@ -557,7 +557,7 @@ export default function TraCuuHoaDon({
                           <ImageDown className="w-4 h-4" />
                           {dang ? `${dangTai!.xong}/${dangTai!.tong}` : n}
                           {h.thayTheCho?.length ? (
-                            <span className="text-[10px] font-black text-amber-700">
+                            <span className="text-xs font-black text-amber-700">
                               · ảnh của {soCu(h).join(", ")}
                             </span>
                           ) : null}

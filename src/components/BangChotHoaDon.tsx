@@ -79,9 +79,9 @@ interface Props {
 }
 
 const TH =
-  "px-3 py-2.5 text-[10px] font-black uppercase tracking-wide text-slate-500 border-b border-slate-200 whitespace-nowrap";
+  "px-3 py-2.5 text-xs font-black text-slate-500 border-b border-slate-200 whitespace-nowrap";
 const THP =
-  "px-2 py-2 text-[9px] font-black uppercase tracking-wide text-slate-400 whitespace-nowrap";
+  "px-2 py-2 text-xs font-black text-slate-400 whitespace-nowrap";
 
 const tien = (n: number) => formatNumber(Math.round(n));
 const cong = (ds: DongCongNo[], lay: (d: DongCongNo) => number) =>
@@ -213,7 +213,7 @@ export default function BangChotHoaDon({
                   {dau?.donVi || "—"}
                   {/* Mã BP đi kèm tên đơn vị chứ không thành một cột riêng:
                       nó là mã CỦA đơn vị đó, tách ra chỉ tốn thêm một cột. */}
-                  <span className="ml-1.5 font-mono text-[11px] font-bold text-slate-400">
+                  <span className="ml-1.5 font-mono text-[13px] font-bold text-slate-400">
                     {dau?.maBp}
                   </span>
                 </td>
@@ -251,13 +251,13 @@ export default function BangChotHoaDon({
                             <th className={THP} colSpan={4} />
                             <th
                               colSpan={4}
-                              className="px-2 py-2 text-[9px] font-black uppercase tracking-wide text-white bg-[#1F4E5F] text-center"
+                              className="px-2 py-2 text-xs font-black text-white bg-[#1F4E5F] text-center"
                             >
                               SKB - DNC
                             </th>
                             <th
                               colSpan={4}
-                              className="px-2 py-2 text-[9px] font-black uppercase tracking-wide text-white bg-[#6B4E71] text-center"
+                              className="px-2 py-2 text-xs font-black text-white bg-[#6B4E71] text-center"
                             >
                               DNC xuất BNC và ĐVTV
                             </th>

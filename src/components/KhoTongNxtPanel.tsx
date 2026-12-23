@@ -1,10 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import {
-  CheckCircle2,
-  FileText,
   Layers,
-  PackageCheck,
-  RotateCcw,
 } from "lucide-react";
 import type {
   ImportSlip,
@@ -16,19 +12,27 @@ import type {
 } from "../types";
 import type { AnhChungTu } from "../anh/moHinh";
 import type { TepCho } from "../anh/ChonAnh";
-import OAnhLuoi from "../anh/OAnhLuoi";
-import { quaTrungChuyen } from "../anh/duongDan";
 import KiemKeKegLitSection from "./KiemKeKegLitSection";
 import KiemKeVoKegThuVeSection from "./KiemKeVoKegThuVeSection";
 import CanDoiKegSection from "./CanDoiKegSection";
 import type { DongSoKeg } from "../lib/soKeg";
 import { dungBangTonKy } from "../lib/tonKho";
-import { quyDoiHienTrang, tinhTonTheoLo } from "../lib/loBia";
+import { tinhTonTheoLo } from "../lib/loBia";
 import { pendingSlipTransactions } from "../lib/slip";
 import { cn, formatNumber, homNayDiaPhuong } from "../lib/utils";
 import ONgay from "./ONgay";
+import DuyetPhieu from "./DuyetPhieu";
+import { ThanhThe } from "./GiaoDien";
+
+const LY_DO_TRA_KHO = [
+  "Thực tế nhận lệch số keg so với phiếu",
+  "Keg hỏng hoặc rò rỉ khi nhận",
+  "Sai mặt hàng hoặc mã lô",
+];
 
 interface Props {
+  /** Mục mở sẵn khi vào từ màn Việc của tôi. */
+  mucDau?: string;
   products: Product[];
   partners: Partner[];
   transactions: Transaction[];
@@ -67,6 +71,7 @@ interface Props {
 }
 
 export default function KhoTongNxtPanel({
+  mucDau,
   products,
   partners,
   transactions,
@@ -93,7 +98,7 @@ export default function KhoTongNxtPanel({
 }: Props) {
   const [subTab, setSubTab] = useState<
     "nxt" | "nhan-bia" | "kiem-ke" | "thu-ve-keg"
-  >("nxt");
+  >(() => (["nhan-bia", "kiem-ke", "thu-ve-keg"] as const).find((m) => m === mucDau) || "nxt");
   const [tuNgay, setTuNgay] = useState("");
   const [denNgay, setDenNgay] = useState("");
   const [tuKhoa, setTuKhoa] = useState("");
@@ -200,73 +205,16 @@ export default function KhoTongNxtPanel({
 
   return (
     <div className="space-y-6 anim-view-enter">
-      {/* Sub-header & Tabs */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-black text-slate-900">
-            Kho Tổng Bà Nà · Nhập · Xuất · Tồn & Nhận Bia Từ Xưởng (Rào 2)
-          </p>
-          <p className="text-xs font-medium text-slate-500 mt-0.5">
-            Số liệu tồn kho theo mặt hàng và theo từng Mã lô cập nhật realtime ngay khi Kho tổng ký nhận Rào 2.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
-          <button
-            type="button"
-            onClick={() => setSubTab("nxt")}
-            className={cn(
-              "px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all",
-              subTab === "nxt"
-                ? "bg-[#141A23] text-amber-300 shadow-sm"
-                : "text-slate-600 hover:text-slate-900 hover:bg-white/80",
-            )}
-          >
-            1. Sổ Nhập · Xuất · Tồn & Tồn Lô
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubTab("nhan-bia")}
-            className={cn(
-              "px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5",
-              subTab === "nhan-bia"
-                ? "bg-[#141A23] text-amber-300 shadow-sm"
-                : "text-slate-600 hover:text-slate-900 hover:bg-white/80",
-            )}
-          >
-            <span>2. Chờ nhận từ xưởng (Rào 2)</span>
-            {pendingRao2.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-sky-500 text-white font-mono">
-                {pendingRao2.length}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubTab("kiem-ke")}
-            className={cn(
-              "px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all",
-              subTab === "kiem-ke"
-                ? "bg-[#141A23] text-amber-300 shadow-sm"
-                : "text-slate-600 hover:text-slate-900 hover:bg-white/80",
-            )}
-          >
-            3. Kiểm kê Keg &amp; Lít
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubTab("thu-ve-keg")}
-            className={cn(
-              "px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all",
-              subTab === "thu-ve-keg"
-                ? "bg-[#141A23] text-amber-300 shadow-sm"
-                : "text-slate-600 hover:text-slate-900 hover:bg-white/80",
-            )}
-          >
-            4. Kiểm kê Vỏ Keg thu về
-          </button>
-        </div>
-      </div>
+      <ThanhThe
+        dang={subTab}
+        onChon={setSubTab}
+        the={[
+          { id: "nxt", nhan: "Tồn kho" },
+          { id: "nhan-bia", nhan: "Nhận từ xưởng", so: pendingRao2.length },
+          { id: "kiem-ke", nhan: "Kiểm kê" },
+          { id: "thu-ve-keg", nhan: "Keg, vỏ keg thu về" },
+        ]}
+      />
 
       {/* ================= TAB 1: NHẬP · XUẤT · TỒN & TỒN LÔ ================= */}
       {subTab === "nxt" && (
@@ -274,32 +222,32 @@ export default function KhoTongNxtPanel({
           {/* 4 KPI Cards (Lít quy đổi) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm card-lift">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                Tồn Đầu Kỳ (Quy đổi)
+              <span className="text-xs font-extrabold text-slate-400">
+                Tồn đầu kỳ
               </span>
               <p className="text-xl font-black font-mono text-slate-900 mt-1 tabular-nums">
                 {formatNumber(Math.round(kpiLiters.dauKy * 10) / 10)} L
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-white border border-emerald-200 shadow-sm card-lift">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
-                Nhập Đã Duyệt (2 Rào)
+              <span className="text-xs font-extrabold text-emerald-700">
+                Nhập đã ký nhận
               </span>
               <p className="text-xl font-black font-mono text-emerald-700 mt-1 tabular-nums">
                 +{formatNumber(Math.round(kpiLiters.nhap * 10) / 10)} L
               </p>
             </div>
             <div className="p-4 rounded-2xl bg-white border border-amber-200 shadow-sm card-lift">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">
-                Xuất Bán & Nội Bộ
+              <span className="text-xs font-extrabold text-amber-700">
+                Xuất bán và nội bộ
               </span>
               <p className="text-xl font-black font-mono text-amber-700 mt-1 tabular-nums">
                 -{formatNumber(Math.round(kpiLiters.xuat * 10) / 10)} L
               </p>
             </div>
-            <div className="p-4 rounded-2xl bg-[#141A23] text-white shadow-md card-lift">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">
-                Tồn Cuối Kỳ Kho Tổng
+            <div className="p-4 rounded-2xl bg-[#141A23] text-[#fff] shadow-md card-lift">
+              <span className="text-xs font-extrabold text-amber-400">
+                Tồn cuối kỳ
               </span>
               <p className="text-xl font-black font-mono text-emerald-400 mt-1 tabular-nums">
                 {formatNumber(Math.round(kpiLiters.cuoiKy * 10) / 10)} L
@@ -312,15 +260,15 @@ export default function KhoTongNxtPanel({
             <div className="px-6 py-4 border-b border-slate-100 space-y-3">
               <div>
                 <h2 className="text-sm font-extrabold text-slate-900">
-                  Sổ Nhập · Xuất · Tồn Kho Tổng
+                  Sổ nhập, xuất, tồn
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Cột Chờ duyệt tách riêng những phiếu chưa qua đủ 2 rào (không cộng vào Tồn cuối kỳ).
+                  Cột Chờ duyệt là phiếu chưa ký đủ, không cộng vào tồn cuối kỳ.
                 </p>
               </div>
               <div className="flex flex-wrap items-end gap-x-4 gap-y-3 rounded-2xl bg-slate-50 border border-slate-100 p-3">
                 <div className="space-y-1">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Kỳ</p>
+                  <p className="text-xs font-black text-slate-400">Kỳ</p>
                   <div className="flex flex-wrap gap-1.5">
                     {kyNhanh.map((k) => {
                       const dangChon = tuNgay === k.tu && denNgay === k.den;
@@ -346,7 +294,7 @@ export default function KhoTongNxtPanel({
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Từ ngày — Đến ngày</p>
+                  <p className="text-xs font-black text-slate-400">Từ ngày — Đến ngày</p>
                   <div className="flex items-center gap-2">
                     <div className="w-40">
                       <ONgay
@@ -370,7 +318,7 @@ export default function KhoTongNxtPanel({
                   </div>
                 </div>
                 <div className="space-y-1 flex-1 min-w-[12rem]">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Mặt hàng</p>
+                  <p className="text-xs font-black text-slate-400">Mặt hàng</p>
                   <input
                     type="text"
                     value={tuKhoa}
@@ -384,7 +332,7 @@ export default function KhoTongNxtPanel({
 
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-extrabold uppercase text-[10px]">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-extrabold text-xs">
                   <tr>
                     <th className="py-3 px-4">Mặt hàng bia</th>
                     <th className="py-3 px-2 text-center">ĐVT</th>
@@ -450,7 +398,7 @@ export default function KhoTongNxtPanel({
 
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-extrabold uppercase text-[10px]">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-extrabold text-xs">
                   <tr>
                     <th className="py-3 px-4">Mã lô</th>
                     <th className="py-3 px-3">Mặt hàng</th>
@@ -471,7 +419,7 @@ export default function KhoTongNxtPanel({
                             {l.batchNumber}
                           </span>
                           {l.slipCodes.length > 0 && (
-                            <span className="block text-[10px] text-slate-400 mt-0.5">
+                            <span className="block text-xs text-slate-400 mt-0.5">
                               {l.slipCodes.slice(0, 2).join(", ")}
                             </span>
                           )}
@@ -500,124 +448,21 @@ export default function KhoTongNxtPanel({
         </div>
       )}
 
-      {/* ================= TAB 2: CHỜ NHẬN TỪ XƯỞNG (RÀO 2) ================= */}
+      {/* ================= KHO TỔNG KÝ NHẬN (RÀO 2) ================= */}
       {subTab === "nhan-bia" && (
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden anim-view-enter">
-          <div className="px-6 py-4 bg-[#141A23] text-white flex items-center justify-between">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-sky-400">
-                RÀO KIỂM SOÁT SỐ 2 · KHO TỔNG NHẬN BIA
-              </span>
-              <h2 className="text-base font-extrabold">
-                Phiếu Quản Lý Xưởng Đã Duyệt ➔ Chờ Kho Tổng Ký Nhận
-              </h2>
-            </div>
-            <PackageCheck className="w-5 h-5 text-sky-400" />
-          </div>
-
-          <div className="p-6 space-y-4">
-            {pendingRao2.length === 0 ? (
-              <p className="py-10 text-center text-xs font-bold text-slate-400">
-                Không có chuyến bia nào đang chờ Kho tổng ký nhận.
-              </p>
-            ) : (
-              pendingRao2.map(({ code, slip, txs }) => {
-                const photos = anhTheoChungTu.get(code) || [];
-                return (
-                  <div
-                    key={code}
-                    className="p-4 sm:p-5 rounded-2xl border border-sky-200 bg-sky-50/40 grid grid-cols-1 md:grid-cols-12 gap-4 items-center card-lift"
-                  >
-                    <div className="md:col-span-7 space-y-2.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-black px-2.5 py-0.5 rounded-lg bg-[#141A23] text-amber-300">
-                          {code}
-                        </span>
-                        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-bold">
-                          ✓ QL Xưởng đã duyệt ({slip.managerSig?.name || "Quản lý"})
-                        </span>
-                      </div>
-                      <div className="space-y-1.5">
-                        {txs.map((t) => {
-                          const p = products.find((x) => x.id === t.productId);
-                          return (
-                            <div
-                              key={t.id}
-                              className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs"
-                            >
-                              <div>
-                                <span className="font-extrabold text-slate-900">
-                                  {t.productName}
-                                </span>
-                                {t.batchNumber && (
-                                  <span className="ml-2 font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900">
-                                    Lô: {t.batchNumber}
-                                  </span>
-                                )}
-                              </div>
-                              <span className="font-mono font-black text-slate-900 shrink-0 tabular-nums">
-                                {formatNumber(t.quantity)} {p?.unit} ({quyDoiHienTrang(p, t.quantity)})
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <div className="pt-1 flex flex-wrap gap-2">
-                        {canApproveGate2 && (
-                          <>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void onDuyetRao2(code)}
-                              className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold transition shadow flex items-center gap-1.5"
-                            >
-                              <CheckCircle2 className="w-4 h-4" /> Xác Nhận Đủ Hàng Vào Tồn (Rào 2)
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => {
-                                const lyDo = window.prompt(
-                                  `Lý do trả lại phiếu ${code} (Kho tổng đếm lệch):`,
-                                  "Thực tế nhận lệch số Keg so với phiếu",
-                                );
-                                if (lyDo?.trim()) void onTraLaiPhieu(code, lyDo.trim());
-                              }}
-                              className="px-3.5 py-2 rounded-xl border border-rose-300 bg-white text-rose-700 hover:bg-rose-50 text-xs font-extrabold flex items-center gap-1.5"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" /> Trả lại (Lệch thực tế)
-                            </button>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => onMoBieuMau(code)}
-                          className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5"
-                        >
-                          <FileText className="w-3.5 h-3.5" /> BM-SKB-01
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="md:col-span-5 grid grid-cols-2 gap-2">
-                      {photos.map((ph) => (
-                        <a
-                          key={ph.id}
-                          href={quaTrungChuyen(ph.url)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="rounded-xl overflow-hidden border border-slate-300 bg-slate-100 block"
-                        >
-                          <OAnhLuoi url={ph.url} alt={code} rong={400} className="w-full h-28 object-cover" />
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
+        <DuyetPhieu
+          ds={pendingRao2}
+          products={products}
+          anhTheoChungTu={anhTheoChungTu}
+          busy={busy}
+          nhanDuyet="Đã nhận đủ, vào tồn kho"
+          duocDuyet={canApproveGate2}
+          onDuyet={onDuyetRao2}
+          onTraLai={onTraLaiPhieu}
+          onMoBieuMau={onMoBieuMau}
+          lyDoHayGap={LY_DO_TRA_KHO}
+          chuRong="Phiếu xưởng đã duyệt sẽ hiện ở đây để kho tổng đếm và ký nhận."
+        />
       )}
 
       {/* ================= TAB 3: KIỂM KÊ KEG & LÍT KHO TỔNG ================= */}

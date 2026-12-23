@@ -241,20 +241,20 @@ export default function KiemTraQuyen({ vaiTroTrongApp }: Props) {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Stethoscope className="w-4 h-4 text-slate-400" />
-          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+          <p className="text-xs font-black text-slate-500">
             Kiểm tra quyền
           </p>
         </div>
         <button
           onClick={chay}
           disabled={dangChay}
-          className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-[9px] font-black uppercase tracking-widest hover:brightness-125 disabled:opacity-40"
+          className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-black hover:brightness-125 disabled:opacity-40"
         >
           {dangChay ? "Đang kiểm..." : "Kiểm tra"}
         </button>
       </div>
 
-      <p className="text-[11px] font-bold text-slate-400 leading-relaxed">
+      <p className="text-[13px] font-bold text-slate-400 leading-relaxed">
         Báo "không lưu được" thì bấm nút này rồi gửi kết quả cho người quản trị.
         Nó chỉ ra đúng chỗ đang chặn, khỏi phải thử đi thử lại.
       </p>
@@ -267,12 +267,12 @@ export default function KiemTraQuyen({ vaiTroTrongApp }: Props) {
                 key={m.ten}
                 className="flex items-start justify-between gap-3 px-3 py-1.5 border-b border-slate-50 last:border-b-0"
               >
-                <span className="text-[11px] font-bold text-slate-400 shrink-0">
+                <span className="text-[13px] font-bold text-slate-400 shrink-0">
                   {m.ten}
                 </span>
                 <span
                   className={
-                    "text-[11px] font-black text-right break-all " +
+                    "text-[13px] font-black text-right break-all " +
                     (m.tot === false
                       ? "text-rose-600"
                       : m.tot === true
@@ -287,14 +287,14 @@ export default function KiemTraQuyen({ vaiTroTrongApp }: Props) {
           </div>
 
           <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
-            <p className="text-[11px] font-bold text-amber-900 leading-relaxed">
+            <p className="text-[13px] font-bold text-amber-900 leading-relaxed">
               {ketLuan}
             </p>
           </div>
 
           <button
             onClick={chep}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 text-[9px] font-black uppercase tracking-widest text-slate-500 hover:border-slate-400 flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-black text-slate-500 hover:border-slate-400 flex items-center gap-1.5"
           >
             {daChep ? (
               <Check className="w-3 h-3" />

@@ -337,19 +337,19 @@ export default function TkhoImport({
         <button
           onClick={() => inputRef.current?.click()}
           disabled={busy}
-          className="flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all disabled:opacity-40"
+          className="flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-2xl font-black text-xs shadow-xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all disabled:opacity-40"
         >
           <Upload className="w-4 h-4" /> Chọn tệp BBGN
         </button>
         {fileName && (
-          <span className="text-[11px] font-bold text-slate-500 flex items-center gap-2">
+          <span className="text-[13px] font-bold text-slate-500 flex items-center gap-2">
             <FileSpreadsheet className="w-4 h-4 text-primary" />
             {fileName}
           </span>
         )}
       </div>
 
-      <p className="text-[11px] font-bold text-slate-400 leading-relaxed">
+      <p className="text-[13px] font-bold text-slate-400 leading-relaxed">
         Chọn thẳng tệp gốc của bộ phận. App đọc các sheet <b>T Kho</b> — mỗi ô
         trong bảng là một lần xuất: mặt hàng × ngày × điểm bán.
       </p>
@@ -357,7 +357,7 @@ export default function TkhoImport({
       {error && (
         <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-50 border border-rose-100">
           <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-          <p className="text-[11px] font-bold text-rose-700 leading-relaxed">
+          <p className="text-[13px] font-bold text-rose-700 leading-relaxed">
             {error}
           </p>
         </div>
@@ -366,7 +366,7 @@ export default function TkhoImport({
       {/* ---------- Chọn tháng ---------- */}
       {sheetNames.length > 0 && (
         <div className="space-y-2">
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+          <p className="text-xs font-black text-slate-400">
             Nạp sheet nào
           </p>
           <div className="flex flex-wrap gap-2">
@@ -376,7 +376,7 @@ export default function TkhoImport({
                 onClick={() => doiSheet(n)}
                 disabled={busy}
                 className={cn(
-                  "px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-all",
+                  "px-4 py-2 rounded-xl text-[13px] font-black border transition-all",
                   n === sheet
                     ? "bg-slate-900 text-white border-slate-900"
                     : "bg-white text-slate-500 border-slate-200 hover:border-primary",
@@ -395,10 +395,10 @@ export default function TkhoImport({
           <div className="px-5 py-4 border-b border-amber-200 flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div>
-              <p className="text-xs font-black text-amber-900 uppercase tracking-widest">
+              <p className="text-xs font-black text-amber-900">
                 {chuaGan.length} điểm bán chưa biết thuộc đối tác nào
               </p>
-              <p className="text-[11px] font-bold text-amber-700 mt-1 leading-relaxed">
+              <p className="text-[13px] font-bold text-amber-700 mt-1 leading-relaxed">
                 Hàng của những điểm này <b>chưa được tạo giao dịch</b>. Gán xong
                 bấm lưu, app nhớ lại cho các tháng sau.
               </p>
@@ -412,7 +412,7 @@ export default function TkhoImport({
               >
                 <div>
                   <p className="text-xs font-black text-slate-900">{u.ten}</p>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  <p className="text-xs font-bold text-slate-400">
                     {u.soO} ô · {formatNumber(u.soLuong)}
                   </p>
                 </div>
@@ -427,7 +427,7 @@ export default function TkhoImport({
                       },
                     }))
                   }
-                  className="px-3 py-2 rounded-xl border border-amber-200 bg-white text-[11px] font-bold text-slate-900 min-w-44"
+                  className="px-3 py-2 rounded-xl border border-amber-200 bg-white text-[13px] font-bold text-slate-900 min-w-44"
                 >
                   <option value="">— chọn đối tác —</option>
                   {buyers.map((p) => (
@@ -448,19 +448,19 @@ export default function TkhoImport({
                     }))
                   }
                   placeholder="Ghi chú (Ngoại giao, HTKD…)"
-                  className="px-3 py-2 rounded-xl border border-amber-200 bg-white text-[11px] font-bold text-slate-900 min-w-44"
+                  className="px-3 py-2 rounded-xl border border-amber-200 bg-white text-[13px] font-bold text-slate-900 min-w-44"
                 />
               </div>
             ))}
           </div>
           <div className="px-5 py-3 bg-amber-100/60 flex items-center justify-between gap-3">
-            <p className="text-[10px] font-bold text-amber-700 uppercase tracking-widest">
+            <p className="text-xs font-bold text-amber-700">
               {daGanDu ? "Đã gán đủ" : "Gán xong mới tạo được đủ giao dịch"}
             </p>
             <button
               onClick={luuGan}
               disabled={saving || busy}
-              className="flex items-center gap-2 px-5 py-2 bg-amber-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest disabled:opacity-40"
+              className="flex items-center gap-2 px-5 py-2 bg-amber-600 text-white rounded-xl font-black text-xs disabled:opacity-40"
             >
               {saving ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -476,11 +476,11 @@ export default function TkhoImport({
       {/* ---------- Cảnh báo khác ---------- */}
       {result && result.unknownCodes.length > 0 && (
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-100 space-y-1">
-          <p className="text-[11px] font-black text-rose-700 uppercase tracking-widest">
+          <p className="text-[13px] font-black text-rose-700">
             {result.unknownCodes.length} mã vật tư không có trong danh mục
           </p>
           {result.unknownCodes.map((c) => (
-            <p key={c.code} className="text-[11px] font-bold text-rose-600">
+            <p key={c.code} className="text-[13px] font-bold text-rose-600">
               {c.code} · {c.ten} · {formatNumber(c.soLuong)}
             </p>
           ))}
@@ -489,15 +489,15 @@ export default function TkhoImport({
 
       {result && result.totalChecks.length > 0 && (
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-100 space-y-1">
-          <p className="text-[11px] font-black text-amber-800 uppercase tracking-widest">
+          <p className="text-[13px] font-black text-amber-800">
             Cột &quot;Tổng Xuất&quot; trong tệp không khớp bảng chi tiết
           </p>
-          <p className="text-[10px] font-bold text-amber-700 leading-relaxed">
+          <p className="text-xs font-bold text-amber-700 leading-relaxed">
             App lấy theo bảng chi tiết. Lệch là do công thức trong tệp, nên báo
             bộ phận kéo lại.
           </p>
           {result.totalChecks.map((t) => (
-            <p key={t.code} className="text-[11px] font-bold text-amber-700">
+            <p key={t.code} className="text-[13px] font-bold text-amber-700">
               {t.code}: chi tiết {formatNumber(t.tuBangCheo)} · cột tổng{" "}
               {formatNumber(t.tuCotTong)} · lệch {formatNumber(t.lech)}
             </p>
@@ -507,7 +507,7 @@ export default function TkhoImport({
 
       {result && result.oThieuNgay > 0 && (
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-100">
-          <p className="text-[11px] font-bold text-rose-700">
+          <p className="text-[13px] font-bold text-rose-700">
             {result.oThieuNgay} ô có số lượng nhưng cột đó không có ngày — đã bỏ
             qua.
           </p>
@@ -524,16 +524,16 @@ export default function TkhoImport({
       */}
       {result && result.haoHutLac.length > 0 && (
         <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50">
-          <p className="text-[11px] font-black text-amber-800 uppercase tracking-widest">
+          <p className="text-[13px] font-black text-amber-800">
             {result.haoHutLac.length} cột hao hụt chưa gắn được vào chuyến giao
           </p>
-          <p className="text-[11px] font-medium text-amber-900/80 mt-1 leading-relaxed">
+          <p className="text-[13px] font-medium text-amber-900/80 mt-1 leading-relaxed">
             Thường là điểm bán của cột đó chưa được gán đối tác ở phần trên —
             gán xong thì hao hụt tự khớp vào đúng chuyến.
           </p>
           <ul className="mt-2 space-y-0.5">
             {result.haoHutLac.slice(0, 5).map((h, i) => (
-              <li key={i} className="text-[11px] text-amber-900/80">
+              <li key={i} className="text-[13px] text-amber-900/80">
                 <span className="font-black">{h.ten}</span> ·{" "}
                 {isoSangVn(h.dateKey) || h.dateKey} · {h.productName} ·{" "}
                 {formatNumber(h.soLuong)}
@@ -549,10 +549,10 @@ export default function TkhoImport({
           <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center gap-3">
             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
             <div>
-              <p className="text-xs font-black text-slate-900 uppercase tracking-widest">
+              <p className="text-xs font-black text-slate-900">
                 {formatNumber(result.drafts.length)} giao dịch xuất kho
               </p>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
+              <p className="text-xs font-bold text-slate-400 mt-0.5">
                 {result.dateRange
                   ? `${isoSangVn(result.dateRange.from) || result.dateRange.from} → ${isoSangVn(result.dateRange.to) || result.dateRange.to}`
                   : ""}{" "}
@@ -571,7 +571,7 @@ export default function TkhoImport({
 
           <div className="px-5 py-3 flex flex-wrap gap-x-6 gap-y-1 border-b border-slate-100">
             {theoGhiChu.map(([k, v]) => (
-              <span key={k} className="text-[11px] font-bold text-slate-500">
+              <span key={k} className="text-[13px] font-bold text-slate-500">
                 {k}:{" "}
                 <span className="text-slate-900">{formatNumber(v)}</span>
               </span>
@@ -589,10 +589,10 @@ export default function TkhoImport({
           */}
           {vuongPhanNhap && (
             <div className="px-5 py-3 border-b border-rose-100 bg-rose-50">
-              <p className="text-[10px] font-black text-rose-700 uppercase tracking-widest mb-1">
+              <p className="text-xs font-black text-rose-700 mb-1">
                 Không tạo được — tệp này có phần nhập
               </p>
-              <p className="text-[11px] font-medium text-rose-900/80 leading-relaxed">
+              <p className="text-[13px] font-medium text-rose-900/80 leading-relaxed">
                 Sheet này có {nhap?.drafts.length} dòng tồn đầu kỳ / hàng nhập, mà
                 tài khoản nhân viên xuất kho chỉ ghi được chiều xuất. Bỏ qua phần
                 nhập rồi ghi tiếp thì mọi dòng xuất đều báo vượt tồn, vì lô chỉ sinh ra
@@ -603,23 +603,23 @@ export default function TkhoImport({
 
           {nhap && nhap.drafts.length > 0 && (
             <div className="px-5 py-3 border-b border-slate-100 bg-blue-50/40">
-              <p className="text-[10px] font-black text-blue-700 uppercase tracking-widest mb-1">
+              <p className="text-xs font-black text-blue-700 mb-1">
                 Ghi trước phần nhập
               </p>
               <div className="flex flex-wrap gap-x-6 gap-y-1">
-                <span className="text-[11px] font-bold text-slate-500">
+                <span className="text-[13px] font-bold text-slate-500">
                   Tồn đầu kỳ:{" "}
                   <span className="text-slate-900">
                     {nhap.tonDauCount} dòng · {formatNumber(tongTonDau)}
                   </span>
                 </span>
-                <span className="text-[11px] font-bold text-slate-500">
+                <span className="text-[13px] font-bold text-slate-500">
                   Nhập trong kỳ:{" "}
                   <span className="text-slate-900">
                     {nhap.nhapCount} dòng · {formatNumber(tongNhap)}
                   </span>
                 </span>
-                <span className="text-[11px] font-bold text-slate-500">
+                <span className="text-[13px] font-bold text-slate-500">
                   Tồn cuối dự tính:{" "}
                   <span
                     className={cn(
@@ -631,7 +631,7 @@ export default function TkhoImport({
                 </span>
               </div>
               {tonCuoi < 0 && (
-                <p className="text-[11px] font-bold text-rose-600 mt-1">
+                <p className="text-[13px] font-bold text-rose-600 mt-1">
                   Tồn cuối âm — sheet này xuất nhiều hơn tồn đầu cộng nhập. Kiểm
                   lại trước khi ghi.
                 </p>
@@ -640,14 +640,14 @@ export default function TkhoImport({
           )}
 
           <div className="max-h-72 overflow-y-auto">
-            <table className="w-full text-left text-[11px]">
+            <table className="w-full text-left text-[13px]">
               <thead className="bg-slate-50/50 sticky top-0">
                 <tr>
                   {["Ngày", "Đối tác", "Điểm bán", "Mặt hàng", "Số lượng", "Ghi chú"].map(
                     (h) => (
                       <th
                         key={h}
-                        className="font-black text-[9px] text-slate-400 uppercase tracking-widest py-2 px-3"
+                        className="font-black text-xs text-slate-400 py-2 px-3"
                       >
                         {h}
                       </th>
@@ -679,7 +679,7 @@ export default function TkhoImport({
               </tbody>
             </table>
             {result.drafts.length > 200 && (
-              <p className="py-3 text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+              <p className="py-3 text-center text-xs font-bold text-slate-400">
                 Chỉ hiện 200 dòng đầu · sẽ tạo đủ{" "}
                 {formatNumber(result.drafts.length)} dòng
               </p>
@@ -694,15 +694,15 @@ export default function TkhoImport({
                 onChange={(e) => setQuaDiDuong(e.target.checked)}
                 className="mt-0.5 w-4 h-4 accent-rose-600 shrink-0"
               />
-              <span className="text-[11px] font-bold text-slate-500 leading-relaxed">
+              <span className="text-[13px] font-bold text-slate-500 leading-relaxed">
                 Đưa qua <strong className="text-slate-900">Đơn đi đường</strong>{" "}
                 để tải ảnh biên bản.
-                <span className="block text-[10px] font-bold text-slate-400 mt-0.5">
+                <span className="block text-xs font-bold text-slate-400 mt-0.5">
                   {quaDiDuong
                     ? `${soDon} đơn sẽ nằm chờ ở tab Đơn đi đường; tải ảnh rồi bấm hoàn tất thì mới ghi nhận vào xuất kho.`
                     : "Ghi thẳng vào xuất kho, không cần ảnh. Chỉ dùng khi nạp bù kỳ đã chốt xong."}
                 </span>
-                <span className="block text-[10px] font-bold text-slate-400 mt-0.5">
+                <span className="block text-xs font-bold text-slate-400 mt-0.5">
                   Số lượng trừ vào tồn kho ngay từ lúc nạp, theo lô nhập trước
                   xuất trước — hàng rời kho là rời kho, dù chưa có ảnh.
                 </span>
@@ -718,14 +718,14 @@ export default function TkhoImport({
                   if (inputRef.current) inputRef.current.value = "";
                 }}
                 disabled={busy}
-                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-500 text-[10px] font-black uppercase tracking-widest"
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-500 text-xs font-black"
               >
                 <X className="w-3.5 h-3.5" /> Bỏ
               </button>
               <button
                 onClick={taoGiaoDich}
                 disabled={busy || vuongPhanNhap}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-rose-600 text-white text-[10px] font-black uppercase tracking-widest shadow-lg shadow-rose-200 disabled:opacity-40"
+                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-black shadow-lg shadow-rose-200 disabled:opacity-40"
               >
                 {busy ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

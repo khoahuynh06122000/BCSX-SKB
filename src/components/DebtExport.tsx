@@ -536,7 +536,7 @@ export default function DebtExport({
             {/* Bộ lọc */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end">
               <label className="block">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Từ ngày giao</span>
+                <span className="text-xs font-black text-slate-400">Từ ngày giao</span>
                 <ONgay
                   value={locTu}
                   onChange={(v: string) => setLocTu(v)}
@@ -544,7 +544,7 @@ export default function DebtExport({
                 />
               </label>
               <label className="block">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Đến ngày giao</span>
+                <span className="text-xs font-black text-slate-400">Đến ngày giao</span>
                 <ONgay
                   value={locDen}
                   onChange={(v: string) => setLocDen(v)}
@@ -552,7 +552,7 @@ export default function DebtExport({
                 />
               </label>
               <label className="block">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Đơn vị</span>
+                <span className="text-xs font-black text-slate-400">Đơn vị</span>
                 <select
                   value={locDonVi}
                   onChange={(e) => setLocDonVi(e.target.value)}
@@ -586,7 +586,7 @@ export default function DebtExport({
                       setLocDonVi("");
                       setChiNhapSau(false);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-widest text-slate-500 hover:bg-white"
+                    className="px-2.5 py-1.5 rounded-lg text-[13px] font-black text-slate-500 hover:bg-white"
                   >
                     Xoá lọc
                   </button>
@@ -604,7 +604,52 @@ export default function DebtExport({
               Không có chuyến nào khớp bộ lọc.
             </p>
           ) : (
-            <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
+            <>
+            {/* Điện thoại: mỗi chuyến một dòng xếp dọc, chạm cả dòng để tích. */}
+            <div className="md:hidden">
+              <label className="flex items-center gap-3 px-4 min-h-12 border-b border-slate-200 text-sm font-semibold text-slate-700">
+                <input type="checkbox" checked={hetHienDaChon} onChange={chonHetHien} className="w-5 h-5" />
+                Chọn cả {hienRa.length} chuyến đang hiện
+              </label>
+              <ul className="divide-y divide-slate-200">
+                {hienRa.map((c) => (
+                  <li key={c.khoa}>
+                    <label
+                      className={cn(
+                        "flex gap-3 px-4 py-3",
+                        chon.has(c.khoa) ? "bg-amber-50" : c.nhapSau && "bg-rose-50/60",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={chon.has(c.khoa)}
+                        onChange={() => doiChon(c.khoa)}
+                        className="w-5 h-5 mt-0.5 shrink-0"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="text-[15px] font-bold text-slate-900">{c.noiNhan}</span>
+                          <span className="shrink-0 text-[15px] font-bold text-slate-900 tabular-nums">
+                            {tien(c.thanhTien)}
+                          </span>
+                        </span>
+                        <span className="block text-sm text-slate-600 tabular-nums">
+                          {nhanNgayGiao(c.ngay, c.ngay)}
+                          {c.donVi !== c.noiNhan && `, hóa đơn cho ${c.donVi}`}
+                        </span>
+                        <span className="block mt-1 text-sm text-slate-600">{soLuongDong(c)}</span>
+                        {c.nhapSau && (
+                          <span className="block mt-1 text-sm font-semibold text-rose-700 dark:text-rose-400">
+                            Nhập sau khi đã xuất{c.nhapSau.soHoaDon ? ` ${c.nhapSau.soHoaDon}` : ""}, đợt {c.nhapSau.nhanDot}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="hidden md:block overflow-x-auto max-h-[60vh] overflow-y-auto">
               <table className="w-full text-left">
                 <thead className="sticky top-0 bg-white z-10">
                   <tr>
@@ -620,7 +665,7 @@ export default function DebtExport({
                     {["Ngày giao", "Nơi nhận", "Hóa đơn cho", "Mặt hàng", "Thành tiền"].map((h) => (
                       <th
                         key={h}
-                        className="px-3 py-3 text-[11px] font-black uppercase tracking-widest text-slate-400 whitespace-nowrap"
+                        className="px-3 py-3 text-[13px] font-black text-slate-400 whitespace-nowrap"
                       >
                         {h}
                       </th>
@@ -653,7 +698,7 @@ export default function DebtExport({
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         {c.noiNhan}
                         {c.nhapSau && (
-                          <span className="block text-[11px] font-black text-rose-600">
+                          <span className="block text-[13px] font-black text-rose-600">
                             Nhập sau khi đã xuất{c.nhapSau.soHoaDon ? ` ${c.nhapSau.soHoaDon}` : ""} · đợt {c.nhapSau.nhanDot}
                           </span>
                         )}
@@ -671,6 +716,7 @@ export default function DebtExport({
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {/* ----- Các tờ sẽ lập + tải tệp ----- */}
@@ -682,7 +728,7 @@ export default function DebtExport({
                 </p>
                 <button
                   onClick={() => setChon(new Set())}
-                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-widest text-slate-500 hover:bg-white"
+                  className="px-2.5 py-1.5 rounded-lg text-[13px] font-black text-slate-500 hover:bg-white"
                 >
                   Bỏ chọn hết
                 </button>
@@ -692,7 +738,7 @@ export default function DebtExport({
                   <thead>
                     <tr>
                       {["Đơn vị", "Ngày giao", "Chuyến", "Số lượng", "Thành tiền", "Sau thuế"].map((h) => (
-                        <th key={h} className="px-3 py-2 text-[11px] font-black uppercase tracking-widest text-slate-400">
+                        <th key={h} className="px-3 py-2 text-[13px] font-black text-slate-400">
                           {h}
                         </th>
                       ))}
@@ -727,24 +773,24 @@ export default function DebtExport({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <label className="block">
-                  <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">Ngày chứng từ</span>
+                  <span className="text-[13px] font-black text-slate-400">Ngày chứng từ</span>
                   <ONgay
                     value={ngayChungTu}
                     onChange={(v: string) => setNgayChungTu(v)}
                     className="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-[15px] font-bold text-slate-900"
                   />
-                  <span className="block text-[11px] font-bold text-slate-400 mt-1">
+                  <span className="block text-[13px] font-bold text-slate-400 mt-1">
                     Ngày hạch toán, không phải ngày giao bia
                   </span>
                 </label>
                 <label className="block sm:col-span-2">
-                  <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">Tiêu đề chứng từ</span>
+                  <span className="text-[13px] font-black text-slate-400">Tiêu đề chứng từ</span>
                   <input
                     value={cauHinhSap.tieuDeChungTu}
                     onChange={(e) => suaCauHinh("tieuDeChungTu", e.target.value)}
                     className="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-[15px] font-bold text-slate-900 font-mono"
                   />
-                  <span className="block text-[11px] font-bold text-slate-400 mt-1">
+                  <span className="block text-[13px] font-bold text-slate-400 mt-1">
                     <strong>{"{T}"}</strong> tự đổi theo tháng giao của từng tờ. Ví dụ đơn giao tháng 10:{" "}
                     {dienThang(cauHinhSap.tieuDeChungTu, 10)}BNC
                   </span>
@@ -753,7 +799,7 @@ export default function DebtExport({
 
               <button
                 onClick={() => setMoCauHinh(!moCauHinh)}
-                className="text-[12px] font-black uppercase tracking-widest text-slate-500 hover:text-primary"
+                className="text-[12px] font-black text-slate-500 hover:text-primary"
               >
                 {moCauHinh ? "Ẩn" : "Sửa"} mã cố định (tài khoản, mã thuế, công ty)
               </button>
@@ -774,7 +820,7 @@ export default function DebtExport({
                     ] as [keyof CauHinhSap, string][]
                   ).map(([k, nhan]) => (
                     <label key={k} className="block">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{nhan}</span>
+                      <span className="text-xs font-black text-slate-400">{nhan}</span>
                       <input
                         value={cauHinhSap[k]}
                         onChange={(e) => suaCauHinh(k, e.target.value)}
@@ -793,14 +839,14 @@ export default function DebtExport({
                 <button
                   onClick={taiTepSap}
                   disabled={dangTaiSap || !tepSap.oDong.length}
-                  className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-[12px] font-black uppercase tracking-widest hover:brightness-125 transition-all flex items-center gap-2 disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-[12px] font-black hover:brightness-125 transition-all flex items-center gap-2 disabled:opacity-50"
                 >
                   <Download className="w-4 h-4" />
                   {dangTaiSap ? "Đang dựng tệp..." : `Tải tệp TEMPLATE (${tepSap.tong.soChungTu} chứng từ)`}
                 </button>
                 <button
                   onClick={handleDownload}
-                  className="px-4 py-2.5 rounded-xl bg-primary text-white text-[12px] font-black uppercase tracking-widest hover:brightness-110 transition-all flex items-center gap-2"
+                  className="px-4 py-2.5 rounded-xl bg-primary text-white text-[12px] font-black hover:brightness-110 transition-all flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" /> Tải file công nợ ({bangMoi.tong.soDong} dòng)
                 </button>
@@ -881,21 +927,21 @@ export default function DebtExport({
                 {toChoDien.length > 0 && (
                   <button
                     onClick={() => boNhieuKetXuat(toChoDien)}
-                    className="mr-auto px-3.5 py-2.5 rounded-lg text-[11px] font-black uppercase tracking-widest text-rose-600 hover:bg-rose-50"
+                    className="mr-auto px-3.5 py-2.5 rounded-lg text-[13px] font-black text-rose-600 hover:bg-rose-50"
                   >
                     Bỏ cả {toChoDien.length} tờ chờ
                   </button>
                 )}
                 <button
                   onClick={dienGoiY}
-                  className="px-3.5 py-2.5 rounded-lg bg-slate-100 text-[11px] font-black uppercase tracking-widest text-slate-600 hover:bg-slate-200"
+                  className="px-3.5 py-2.5 rounded-lg bg-slate-100 text-[13px] font-black text-slate-600 hover:bg-slate-200"
                 >
                   Điền số gợi ý
                 </button>
                 <button
                   onClick={luuHoaDon}
                   disabled={dangLuu}
-                  className="px-3.5 py-2.5 rounded-lg bg-slate-900 text-white text-[11px] font-black uppercase tracking-widest hover:brightness-125 disabled:opacity-40"
+                  className="px-3.5 py-2.5 rounded-lg bg-slate-900 text-white text-[13px] font-black hover:brightness-125 disabled:opacity-40"
                 >
                   {dangLuu ? "Đang lưu..." : "Lưu số hóa đơn"}
                 </button>

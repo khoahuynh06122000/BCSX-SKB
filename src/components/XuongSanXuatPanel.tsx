@@ -37,6 +37,7 @@ import {
 import { cn, formatNumber } from "../lib/utils";
 import { KhoiKyBienBan } from "./ChuKy";
 import { noiDungKiemKeBon } from "../lib/chuKy";
+import { ThanhThe } from "./GiaoDien";
 
 export type XuongSanXuatSubTab =
   | "lap-phieu"
@@ -44,6 +45,8 @@ export type XuongSanXuatSubTab =
   | "kiem-ke";
 
 interface Props {
+  /** Mục mở sẵn khi vào từ màn Việc của tôi. */
+  mucDau?: string;
   products: Product[];
   transactions: Transaction[];
   slips: ImportSlip[];
@@ -53,7 +56,6 @@ interface Props {
   danhGia: DanhGiaSanXuat[];
   kiemKeBon: KiemKeBon[];
   kiemKeKeg: KiemKeKegLit[];
-  currentUserName: string;
   busy: boolean;
   onGuiPhieuGiao: (input: {
     date: string;
@@ -93,6 +95,7 @@ interface Props {
 }
 
 export default function XuongSanXuatPanel({
+  mucDau,
   products,
   transactions,
   slips,
@@ -102,7 +105,6 @@ export default function XuongSanXuatPanel({
   danhGia,
   kiemKeBon,
   kiemKeKeg,
-  currentUserName,
   busy,
   onGuiPhieuGiao,
   onLuuDanhGia,
@@ -116,7 +118,9 @@ export default function XuongSanXuatPanel({
   onXoaKiemKeBon,
   onXoaKiemKeKeg,
 }: Props) {
-  const [subTab, setSubTab] = useState<XuongSanXuatSubTab>("lap-phieu");
+  const [subTab, setSubTab] = useState<XuongSanXuatSubTab>(
+    () => (["danh-gia", "kiem-ke"] as const).find((m) => m === mucDau) || "lap-phieu",
+  );
   const [lapPhieuView, setLapPhieuView] = useState<"form" | "nhat-ky">("form");
   const [kkMode, setKkMode] = useState<"keg-lit" | "bon" | "ton-dau">("keg-lit");
 
@@ -310,41 +314,15 @@ export default function XuongSanXuatPanel({
 
   return (
     <div className="space-y-6 anim-view-enter">
-      {/* Sub-header vai trò & 3 tab công việc */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-black text-slate-900">
-            Xưởng Sản Xuất Sun KraftBeer · {currentUserName}
-          </p>
-          <p className="text-xs font-medium text-slate-500 mt-0.5">
-            Kế thừa kế hoạch từ Quản lý xưởng, lập phiếu giao bia có ảnh hiện trạng và kiểm kê bồn FST/BBT.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
-          {(
-            [
-              { id: "lap-phieu" as const, label: "1. Lập phiếu giao bia" },
-              { id: "danh-gia" as const, label: "2. Đánh giá sản lượng ngày" },
-              { id: "kiem-ke" as const, label: "3. Kiểm kê (Keg/Lít & Bồn)" },
-            ]
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setSubTab(t.id)}
-              className={cn(
-                "px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all",
-                subTab === t.id
-                  ? "bg-[#141A23] text-amber-300 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/80",
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <ThanhThe
+        dang={subTab}
+        onChon={setSubTab}
+        the={[
+          { id: "lap-phieu", nhan: "Lập phiếu giao bia", so: returnedSlips.length },
+          { id: "danh-gia", nhan: "Đánh giá sản lượng" },
+          { id: "kiem-ke", nhan: "Kiểm kê" },
+        ]}
+      />
 
       {/* ================= TAB 1: LẬP PHIẾU GIAO BIA SANG KHO TỔNG ================= */}
       {subTab === "lap-phieu" && (
@@ -387,7 +365,7 @@ export default function XuongSanXuatPanel({
                     Nhật Ký Phiếu Nhập &amp; Chứng Từ Đã Lập
                   </h3>
                 </div>
-                <span className="text-[11px] font-bold text-slate-400">
+                <span className="text-[13px] font-bold text-slate-400">
                   Bao gồm toàn bộ phiếu cũ &amp; phiếu điện tử mới
                 </span>
               </div>
@@ -398,7 +376,7 @@ export default function XuongSanXuatPanel({
           {/* Phiếu bị trả lại cần sửa */}
           {returnedSlips.length > 0 && (
             <div className="p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 space-y-2">
-              <div className="flex items-center gap-2 text-rose-900 font-black text-xs uppercase tracking-wider">
+              <div className="flex items-center gap-2 text-rose-900 font-black text-xs">
                 <AlertTriangle className="w-4 h-4 text-rose-600" />
                 Có {returnedSlips.length} phiếu bị trả lại cần sửa & trình lại
               </div>
@@ -428,17 +406,17 @@ export default function XuongSanXuatPanel({
           {/* Kế hoạch sản xuất kế thừa từ Quản lý xưởng */}
           {planProgress.some((r) => r.plannedQty > 0) && (
             <div className="bg-white rounded-2xl border border-amber-300/80 shadow-sm overflow-hidden">
-              <div className="px-5 py-3 bg-[#141A23] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="px-4 sm:px-5 py-4 border-b border-slate-200 text-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-amber-400 pulse-dot" />
                   <span className="text-xs font-extrabold">
-                    Kế Hoạch Sản Xuất Ngày {date.split("-").reverse().join("/")} (Kế thừa từ Quản Lý Xưởng)
+                    Kế hoạch sản xuất ngày {date.split("-").reverse().join("/")} 
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={prefillFromPlan}
-                  className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold transition flex items-center gap-1.5 self-start sm:self-auto"
+                  className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[13px] font-extrabold transition flex items-center gap-1.5 self-start sm:self-auto"
                 >
                   <Sparkles className="w-3.5 h-3.5" /> Điền phần còn thiếu theo Kế hoạch
                 </button>
@@ -460,7 +438,7 @@ export default function XuongSanXuatPanel({
                           <span className="text-xs font-black text-amber-800 tabular-nums">
                             {formatNumber(r.sentFromBrewery)} / {formatNumber(r.plannedQty)} {r.unit}
                           </span>
-                          <span className="text-[11px] font-bold text-slate-500">
+                          <span className="text-[13px] font-bold text-slate-500">
                             {r.pctBrewery}%
                           </span>
                         </div>
@@ -473,7 +451,7 @@ export default function XuongSanXuatPanel({
                             style={{ width: `${Math.min(100, r.pctBrewery)}%` }}
                           />
                         </div>
-                        <p className="text-[10px] font-bold text-slate-500 mt-1.5">
+                        <p className="text-xs font-bold text-slate-500 mt-1.5">
                           {remain > 0
                             ? `Cần giao thêm: ${formatNumber(remain)} ${r.unit}`
                             : "✓ Đã giao đủ kế hoạch"}
@@ -487,15 +465,12 @@ export default function XuongSanXuatPanel({
 
           {/* Form Lập Phiếu Giao Bia Paperless */}
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 bg-[#141A23] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="px-4 sm:px-5 py-4 border-b border-slate-200 text-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
-                  {editingCode ? `CHỈNH SỬA PHIẾU ${editingCode}` : "XƯỞNG SẢN XUẤT ➔ KHO TỔNG"}
-                </span>
                 <h2 className="text-base font-extrabold mt-0.5">
                   {editingCode
-                    ? `Sửa & Trình Lại Phiếu ${editingCode}`
-                    : "Lập Phiếu Bàn Giao Bia Theo Lô (Paperless)"}
+                    ? `Sửa và trình lại phiếu ${editingCode}`
+                    : "Lập phiếu giao bia sang kho tổng"}
                 </h2>
               </div>
               {editingCode && (
@@ -506,7 +481,7 @@ export default function XuongSanXuatPanel({
                     setQuantities({});
                     setBatches({});
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-bold"
                 >
                   Huỷ chế độ sửa
                 </button>
@@ -547,7 +522,7 @@ export default function XuongSanXuatPanel({
                     />
                     <div>
                       <p className="font-extrabold leading-tight">{g.label}</p>
-                      <p className="text-[10px] font-semibold opacity-80">{g.sub}</p>
+                      <p className="text-xs font-semibold opacity-80">{g.sub}</p>
                     </div>
                   </div>
                 ))}
@@ -555,7 +530,7 @@ export default function XuongSanXuatPanel({
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
                 <div className="sm:col-span-4">
-                  <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+                  <label className="block text-[13px] font-extrabold text-slate-500 mb-1">
                     Ngày giao bia
                   </label>
                   <input
@@ -566,7 +541,7 @@ export default function XuongSanXuatPanel({
                   />
                 </div>
                 <div className="sm:col-span-8">
-                  <label className="block text-[11px] font-extrabold uppercase tracking-wider text-amber-800 mb-1">
+                  <label className="block text-[13px] font-extrabold text-amber-800 mb-1">
                     Mã lô chung (Tự áp cho các dòng chưa nhập lô riêng) *
                   </label>
                   <div className="flex gap-2">
@@ -588,7 +563,7 @@ export default function XuongSanXuatPanel({
               <div className="rounded-2xl border border-slate-200 overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
-                    <thead className="bg-slate-100 border-b border-slate-200 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                    <thead className="bg-slate-100 border-b border-slate-200 text-xs font-extrabold text-slate-500">
                       <tr>
                         <th className="py-2.5 px-3.5">Mặt hàng bia</th>
                         <th className="py-2.5 px-2 text-center w-14">ĐVT</th>
@@ -614,7 +589,7 @@ export default function XuongSanXuatPanel({
                             <td className="py-2.5 px-3.5">
                               <span className="font-bold text-slate-900 block">{p.name}</span>
                               {p.materialCode && (
-                                <span className="text-[10px] font-mono text-slate-400">
+                                <span className="text-xs font-mono text-slate-400">
                                   SAP: {p.materialCode}
                                 </span>
                               )}
@@ -646,7 +621,7 @@ export default function XuongSanXuatPanel({
                             <td className="py-2.5 px-2 text-center">
                               <span
                                 className={cn(
-                                  "inline-block px-2 py-1 rounded-lg font-mono text-[11px] font-bold",
+                                  "inline-block px-2 py-1 rounded-lg font-mono text-[13px] font-bold",
                                   qty > 0 ? "bg-[#141A23] text-amber-300" : "text-slate-300",
                                 )}
                               >
@@ -684,12 +659,12 @@ export default function XuongSanXuatPanel({
                     <p className="text-xs font-extrabold text-slate-900">
                       📸 Ảnh chụp hiện trạng giao bia (Bắt buộc đủ số Keg/Thùng)
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[13px] text-slate-500">
                       Giao 200L (10 Keg) phải chụp đủ 10 Keg. Không có ảnh hệ thống sẽ khoá nút Gửi.
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <label className="px-3.5 py-2 rounded-xl bg-[#141A23] text-white text-xs font-extrabold cursor-pointer hover:bg-slate-800 transition flex items-center gap-1.5">
+                    <label className="px-3.5 py-2 rounded-xl bg-[#141A23] text-[#fff] text-xs font-extrabold cursor-pointer hover:bg-[#243044] transition flex items-center gap-1.5">
                       <Camera className="w-3.5 h-3.5" /> Chụp ảnh
                       <input
                         type="file"
@@ -731,7 +706,7 @@ export default function XuongSanXuatPanel({
               </div>
 
               <div>
-                <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+                <label className="block text-[13px] font-extrabold text-slate-500 mb-1">
                   Ghi chú ca sản xuất / bàn giao (Tùy chọn)
                 </label>
                 <input
@@ -754,7 +729,7 @@ export default function XuongSanXuatPanel({
                   disabled={!canSubmit}
                   onClick={() => void submitHandover()}
                   className={cn(
-                    "px-6 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2",
+                    "px-6 py-3 rounded-xl font-extrabold text-xs transition-all flex items-center justify-center gap-2",
                     canSubmit
                       ? "bg-amber-600 hover:bg-amber-700 text-white shadow-lg shadow-amber-600/25 cursor-pointer"
                       : "bg-slate-200 text-slate-400 cursor-not-allowed",
@@ -775,13 +750,10 @@ export default function XuongSanXuatPanel({
       {subTab === "danh-gia" && (
         <div className="space-y-6 anim-view-enter">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 bg-[#141A23] text-white flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-4 border-b border-slate-200 text-slate-900 flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
-                  ĐÁNH GIÁ CUỐI CA / CUỐI NGÀY
-                </span>
                 <h2 className="text-base font-extrabold">
-                  Ghi Nhận & Đánh Giá Sản Lượng Sản Xuất Trong Ngày
+                  Ghi sản lượng sản xuất trong ngày
                 </h2>
               </div>
               <ClipboardCheck className="w-5 h-5 text-amber-400" />
@@ -790,7 +762,7 @@ export default function XuongSanXuatPanel({
             <div className="p-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                  <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                     Loại bia sản xuất
                   </label>
                   <select
@@ -806,7 +778,7 @@ export default function XuongSanXuatPanel({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                  <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                     Ca sản xuất
                   </label>
                   <select
@@ -820,7 +792,7 @@ export default function XuongSanXuatPanel({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                  <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                     Thực chiết tại xưởng
                   </label>
                   <input
@@ -833,7 +805,7 @@ export default function XuongSanXuatPanel({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                  <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                     Kết quả đánh giá
                   </label>
                   <select
@@ -850,7 +822,7 @@ export default function XuongSanXuatPanel({
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                 <div className="sm:col-span-9">
-                  <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                  <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                     Ghi chú kỹ thuật / Nguyên nhân chênh lệch mẻ chiết
                   </label>
                   <input
@@ -898,7 +870,7 @@ export default function XuongSanXuatPanel({
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={cn(
-                              "px-2.5 py-0.5 rounded-full text-[11px] font-extrabold",
+                              "px-2.5 py-0.5 rounded-full text-[13px] font-extrabold",
                               ev.rating.includes("Chậm")
                                 ? "bg-rose-100 text-rose-800"
                                 : "bg-emerald-100 text-emerald-800",
@@ -907,15 +879,15 @@ export default function XuongSanXuatPanel({
                             {ev.rating}
                           </span>
                           {ev.approvalStatus === "approved" ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">
                               ✓ QL Xưởng đã duyệt{ev.approvedBy ? ` · ${ev.approvedBy}` : ""}
                             </span>
                           ) : ev.approvalStatus === "returned" ? (
-                            <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black">
+                            <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black">
                               ⚠ Trả lại{ev.rejectedReason ? `: ${ev.rejectedReason}` : ""}
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
                               ⏳ Chờ QL Xưởng duyệt
                             </span>
                           )}
@@ -930,13 +902,13 @@ export default function XuongSanXuatPanel({
                       </div>
                       <div className="flex items-center gap-4 font-mono shrink-0">
                         <div className="text-right">
-                          <span className="text-[10px] text-slate-400 block">KẾ HOẠCH</span>
+                          <span className="text-xs text-slate-400 block">KẾ HOẠCH</span>
                           <span className="text-sm font-bold text-slate-700 tabular-nums">
                             {formatNumber(ev.plannedQty)} {p?.unit}
                           </span>
                         </div>
                         <div className="text-right">
-                          <span className="text-[10px] text-slate-400 block">THỰC CHIẾT</span>
+                          <span className="text-xs text-slate-400 block">THỰC CHIẾT</span>
                           <span className="text-sm font-black text-amber-700 tabular-nums">
                             {formatNumber(ev.actualBrewedQty)} {p?.unit}
                           </span>
@@ -1025,13 +997,10 @@ export default function XuongSanXuatPanel({
           ) : (
             <>
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 bg-[#141A23] text-white flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-4 border-b border-slate-200 text-slate-900 flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-sky-400">
-                  KIỂM KÊ THÁNG · BẮT BUỘC ẢNH MINH CHỨNG
-                </span>
                 <h2 className="text-base font-extrabold">
-                  Kiểm Kê Lượng Bia Tồn Tại Bồn FST & BBT
+                  Kiểm kê bia tồn trong bồn FST, BBT
                 </h2>
               </div>
               <Database className="w-5 h-5 text-sky-400" />
@@ -1040,7 +1009,7 @@ export default function XuongSanXuatPanel({
             <div className="p-6 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                  <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                     Tháng kiểm kê
                   </label>
                   <input
@@ -1051,7 +1020,7 @@ export default function XuongSanXuatPanel({
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                  <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                     Bồn FST / BBT *
                   </label>
                   <select
@@ -1067,7 +1036,7 @@ export default function XuongSanXuatPanel({
                   </select>
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                  <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                     Loại bia đang chứa *
                   </label>
                   <select
@@ -1085,7 +1054,7 @@ export default function XuongSanXuatPanel({
                   </select>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                  <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                     Mã lô trong bồn *
                   </label>
                   <input
@@ -1097,7 +1066,7 @@ export default function XuongSanXuatPanel({
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                  <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                     Số Lít đo được *
                   </label>
                   <input
@@ -1112,7 +1081,7 @@ export default function XuongSanXuatPanel({
               </div>
 
               <div>
-                <label className="block text-[11px] font-extrabold text-slate-600 mb-1">
+                <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                   Tình trạng bồn (lên men / ủ lạnh / chờ chiết)
                 </label>
                 <input
@@ -1135,7 +1104,7 @@ export default function XuongSanXuatPanel({
                         ? `📸 Ảnh chụp rõ bia trong bồn ${kkTank} (Bắt buộc)`
                         : `📸 Ảnh bảng hệ thống theo dõi trên bồn nấu ${kkTank} (Bắt buộc)`}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[13px] text-slate-500">
                       {DANH_SACH_BON_BIA.find((t) => t.id === kkTank)?.nhom === "BBT"
                         ? "Chụp thấy rõ mức bia trong bồn BBT để xác nhận đúng số lít tồn."
                         : "Chụp rõ màn hình hệ thống, thấy số lít đang hiển thị của bồn FST."}{" "}
@@ -1143,7 +1112,7 @@ export default function XuongSanXuatPanel({
                     </p>
                   </div>
                   <div className="flex gap-2 shrink-0">
-                    <label className="px-3.5 py-2 rounded-xl bg-[#141A23] text-white text-xs font-extrabold cursor-pointer hover:bg-slate-800 flex items-center gap-1.5">
+                    <label className="px-3.5 py-2 rounded-xl bg-[#141A23] text-[#fff] text-xs font-extrabold cursor-pointer hover:bg-[#243044] flex items-center gap-1.5">
                       <Camera className="w-3.5 h-3.5" /> Chụp ảnh bồn
                       <input
                         type="file"
@@ -1187,7 +1156,7 @@ export default function XuongSanXuatPanel({
                   disabled={!canSaveTank}
                   onClick={() => void handleSaveTank()}
                   className={cn(
-                    "px-6 py-3 rounded-xl font-extrabold text-xs uppercase tracking-wider transition",
+                    "px-6 py-3 rounded-xl font-extrabold text-xs transition",
                     canSaveTank
                       ? "bg-sky-600 hover:bg-sky-700 text-white shadow-lg shadow-sky-600/25 cursor-pointer"
                       : "bg-slate-200 text-slate-400 cursor-not-allowed",
@@ -1226,7 +1195,7 @@ export default function XuongSanXuatPanel({
                     <div className="flex flex-wrap items-center justify-between gap-1">
                       <span
                         className={cn(
-                          "px-2 py-0.5 rounded-md font-mono text-[11px] font-black",
+                          "px-2 py-0.5 rounded-md font-mono text-[13px] font-black",
                           kk.tankGroup === "FST"
                             ? "bg-indigo-100 text-indigo-800"
                             : "bg-sky-100 text-sky-800",
@@ -1236,19 +1205,19 @@ export default function XuongSanXuatPanel({
                       </span>
                       <div className="flex items-center gap-1.5">
                         {kk.approvalStatus === "approved" ? (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">
                             ✓ Đã duyệt
                           </span>
                         ) : kk.approvalStatus === "returned" ? (
-                          <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black">
+                          <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-black">
                             ⚠ Trả lại
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
                             ⏳ Chờ duyệt
                           </span>
                         )}
-                        <span className="text-[10px] font-bold text-slate-400">
+                        <span className="text-xs font-bold text-slate-400">
                           {anh.length} ảnh
                         </span>
                         {isAdmin && onXoaKiemKeBon && (
@@ -1267,7 +1236,7 @@ export default function XuongSanXuatPanel({
                     <p className="text-xs font-extrabold text-slate-900 truncate">
                       {p?.name || kk.productId}
                     </p>
-                    <p className="font-mono text-[11px] font-bold text-amber-700">
+                    <p className="font-mono text-[13px] font-bold text-amber-700">
                       Lô: {kk.batchNumber}
                     </p>
                     <div className="flex items-center justify-between text-xs font-mono">
