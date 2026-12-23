@@ -294,3 +294,11 @@ const TAB_CHINH: Record<string, string[]> = {
 export function tabChinhCua(vaiTro: string, tabCo: readonly string[]): string[] {
   return (TAB_CHINH[vaiTro] || []).filter((t) => tabCo.includes(t));
 }
+
+/** Độ khỏe tồn kho: làm tròn XUỐNG để còn mã âm thì không bao giờ hiện 100% / đủ vạch. */
+export function doKhoeTon(ton: { soLuong: number }[], soVach: number) {
+  const tongMa = ton.length;
+  const maKhoe = ton.filter((t) => t.soLuong >= 0).length;
+  const phan = tongMa ? maKhoe / tongMa : 0;
+  return { tongMa, maKhoe, tyLe: Math.floor(phan * 100), vachSang: Math.floor(phan * soVach) };
+}

@@ -250,3 +250,4 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
   - Đăng xuất: chờ ghi xong rồi mới đóng phiên PIN; còn số chưa gửi thì hỏi trước. Tải lại trang mà còn lệnh ghi chờ thì giữ phiên.
   - Gỡ code thừa: `verifyPin`, hiệu ứng `skb-shine` khi rê chuột, đoạn ép màu ô "Xem như".
   - **Còn lại**: khi bật cổng PIN, máy mất mạng quá 12 giờ rồi mới mở lại thì số nhập lúc mất mạng có thể bị từ chối. Bài học "Ảnh chứng từ không hiện" trong sổ tay trên máy chủ vẫn là bản cũ (bot chỉ thêm mục mới, không ghi đè) — admin sửa trong tab Sự cố hệ thống. Nút tạo dữ liệu thử không còn đưa hàng vào tồn vì phiếu thử không có chữ ký.
+- **Màn Việc của tôi**: thêm thanh "Độ khỏe tồn kho" chia vạch (`doKhoeTon` trong `lib/viecCuaToi.ts`, làm tròn xuống nên còn mã âm thì không hiện 100%). **Robot trợ lý** (bản thử của Antigravity) anh Khoa bảo BỎ — không đưa vào app; bản thử cất trong `git stash` trên máy anh.

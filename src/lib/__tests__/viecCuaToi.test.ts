@@ -5,7 +5,7 @@
 
 /** VIỆC CỦA TÔI: đúng việc cho đúng vai trò, đếm khớp màn duyệt, việc để lâu lên đầu; ô gõ số kiểu Việt Nam. */
 
-import { hoaDonChoSo, phieuKyDuoc, phieuODang, soNgayCho, tabChinhCua, viecChoLam, type NguonViec } from "../viecCuaToi";
+import { doKhoeTon, hoaDonChoSo, phieuKyDuoc, phieuODang, soNgayCho, tabChinhCua, viecChoLam, type NguonViec } from "../viecCuaToi";
 import { quyenCua } from "../quyen";
 import { docSoGo, formatNumber } from "../utils";
 
@@ -77,6 +77,11 @@ const hd = (id: string, ngayKetXuat: string, soHoaDon = "") => ({ id, ngayKetXua
 eq("hoa don cho so: bo to truoc khi app ghi so", hoaDonChoSo([hd("cu", "2026-09-01"), hd("co", "2026-10-01", "#1"), hd("moi", "2026-12-01")]).map((h) => h.id), ["moi"]);
 eq("hoa don cho so: chua to nao co so", hoaDonChoSo([hd("cu", "2026-09-01")]), []);
 eq("tab chinh chi lay tab duoc mo", tabChinhCua("OWNER", ["debt", "ql-xuong"]), ["ql-xuong", "debt"]);
+
+const tonThu = (duong: number, am: number) => [...Array(duong).fill({ soLuong: 1 }), ...Array(am).fill({ soLuong: -1 })];
+eq("do khoe: 1/200 ma am thi khong len 100%", doKhoeTon(tonThu(199, 1), 16), { tongMa: 200, maKhoe: 199, tyLe: 99, vachSang: 15 });
+eq("do khoe: khong ma am", doKhoeTon(tonThu(2, 0), 16), { tongMa: 2, maKhoe: 2, tyLe: 100, vachSang: 16 });
+eq("do khoe: chua co ma nao", doKhoeTon([], 16), { tongMa: 0, maKhoe: 0, tyLe: 0, vachSang: 0 });
 
 eq("go 12,5", docSoGo("12,5"), 12.5);
 eq("go 12.5", docSoGo("12.5"), 12.5);

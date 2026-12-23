@@ -26,7 +26,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Product } from "../types";
-import type { ViecCho } from "../lib/viecCuaToi";
+import { doKhoeTon, type ViecCho } from "../lib/viecCuaToi";
 import { quyDoiHienTrang } from "../lib/loBia";
 import { vnNorm } from "../lib/danhBa";
 import { cn, formatNumber } from "../lib/utils";
@@ -284,6 +284,55 @@ export default function ViecCuaToi({ viec, loiTat, onMo, tinhTrang, ton }: Props
             />
           )}
         </div>
+
+        {/* Thanh năng lượng chia vạch có tia sáng (tóm tắt độ khỏe kho) */}
+        {ton && ton.length > 0 && du && (() => {
+          const soVach = 16;
+          const { tongMa, maKhoe, tyLe, vachSang } = doKhoeTon(ton, soVach);
+          const hoanHao = soAm === 0 && viec.length === 0;
+          return (
+            <div className="relative mt-3 sm:mt-4 pt-3 border-t border-[#fff]/10">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-stone-300">
+                  {hoanHao ? "Sẵn sàng vận hành 100%" : `Độ khỏe tồn kho (${maKhoe}/${tongMa} mã không âm)`}
+                </span>
+                <span
+                  className={cn(
+                    "font-mono font-bold tabular-nums",
+                    hoanHao ? "text-emerald-300" : tyLe >= 80 ? "text-amber-300" : "text-rose-300",
+                  )}
+                >
+                  {tyLe}%
+                </span>
+              </div>
+              <div className="mt-1.5 flex items-center gap-1" aria-hidden="true">
+                {Array.from({ length: soVach }).map((_, idx) => {
+                  const bat = idx < vachSang;
+                  const dau = idx === vachSang - 1 && vachSang > 0;
+                  return (
+                    <span
+                      key={idx}
+                      className={cn(
+                        "relative h-2 flex-1 rounded-xs",
+                        bat
+                          ? hoanHao
+                            ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.45)]"
+                            : tyLe >= 80
+                              ? "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.4)]"
+                              : "bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.4)]"
+                          : "bg-[#fff]/10",
+                      )}
+                    >
+                      {dau && (
+                        <span className="skb-spark absolute -right-1 -top-0.5 w-3 h-3 rounded-full bg-[#fef3c7] shadow-[0_0_10px_#fbbf24]" />
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
       </section>
 
       <div className={cn("grid gap-6 items-start", ton && "xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]")}>
@@ -302,7 +351,8 @@ export default function ViecCuaToi({ viec, loiTat, onMo, tinhTrang, ton }: Props
                 </p>
               ) : (
               <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex items-center gap-4">
-                <span className="skb-pop w-12 h-12 shrink-0 rounded-xl bg-emerald-50 flex items-center justify-center">
+                <span className="relative skb-pop w-12 h-12 shrink-0 rounded-xl bg-emerald-50 flex items-center justify-center">
+                  <span aria-hidden className="skb-unlock-ring absolute inset-0 rounded-xl ring-2 ring-emerald-400/70" />
                   <Check className="w-7 h-7 text-emerald-600" />
                 </span>
                 <p className="text-sm text-slate-600">
