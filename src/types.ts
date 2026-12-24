@@ -72,7 +72,7 @@ export interface UserProfile {
   pinUpdatedAt?: string | null;
   /** Số lần nhập sai PIN liên tiếp (lưu trên máy chủ, 0..5). */
   pinFailCount?: number;
-  /** True khi nhập sai PIN 5 lần — chỉ mở khóa sau khi đăng nhập lại Google hoặc chủ sở hữu đặt lại. */
+  /** True khi nhập sai PIN 5 lần — mở khóa bằng mã gửi về email hoặc chủ sở hữu cấp lại. */
   pinLocked?: boolean;
   /** True khi vừa được chủ sở hữu cấp mã PIN tạm — bắt buộc đổi PIN mới sau khi mở khóa. */
   pinMustChange?: boolean;

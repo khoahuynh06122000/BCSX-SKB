@@ -10,7 +10,6 @@
 export const PIN_MAX_ATTEMPTS = 5;
 export const PIN_ITERATIONS = 310_000;
 export const PIN_LEGACY_ITERATIONS = 200_000;
-export const PIN_RESET_INTENT_TTL_MS = 15 * 60 * 1000;
 
 function toHex(buffer: ArrayBuffer | Uint8Array): string {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
@@ -87,7 +86,6 @@ export function generateStrongTempPin(): string {
  * Từ bản siết bảo mật: LUÔN xóa khóa này mỗi lần tải trang — KHÔNG tự mở khóa sau F5.
  */
 export const PIN_SESSION_KEY = 'bt_pin_unlocked';
-export const PIN_RESET_INTENT_KEY = 'skb_pin_reset_intent';
 
 /** Xóa sạch mọi dấu vết mở khóa PIN cũ trên trình duyệt. */
 export function clearLegacyPinStorage(): void {
@@ -100,46 +98,5 @@ export function clearLegacyPinStorage(): void {
     globalThis.localStorage?.removeItem(PIN_SESSION_KEY);
   } catch {
     // Bo qua trong moi truong khong co localStorage
-  }
-}
-
-export function savePinResetIntent(uid: string, email?: string): void {
-  try {
-    globalThis.localStorage?.setItem(
-      PIN_RESET_INTENT_KEY,
-      JSON.stringify({ uid, email: email || '', ts: Date.now() }),
-    );
-  } catch {
-    // Bo qua neu trinh duyet chan storage
-  }
-}
-
-export function getActivePinResetHint(now = Date.now()): { uid: string; email: string } | null {
-  try {
-    const raw = globalThis.localStorage?.getItem(PIN_RESET_INTENT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { uid?: string; email?: string; ts?: number };
-    if (!parsed || typeof parsed.uid !== 'string' || typeof parsed.ts !== 'number') {
-      return null;
-    }
-    if (now - parsed.ts < 0 || now - parsed.ts > PIN_RESET_INTENT_TTL_MS) {
-      return null;
-    }
-    return { uid: parsed.uid, email: parsed.email || '' };
-  } catch {
-    return null;
-  }
-}
-
-export function hasPinResetIntentFor(uid: string, now = Date.now()): boolean {
-  const active = getActivePinResetHint(now);
-  return Boolean(active && active.uid === uid);
-}
-
-export function clearPinResetIntent(): void {
-  try {
-    globalThis.localStorage?.removeItem(PIN_RESET_INTENT_KEY);
-  } catch {
-    // Bo qua neu khong co localStorage
   }
 }

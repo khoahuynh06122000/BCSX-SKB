@@ -6,6 +6,7 @@ import {
   KeyRound,
   Lock,
   LogOut,
+  Mail,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -13,7 +14,8 @@ import {
 } from "lucide-react";
 import { isWeakPin } from "../lib/pin";
 
-export type PinScreenMode = "nhap" | "dat" | "khoa" | "mang";
+/** "ma" = gõ mã 6 số trong email để đặt lại PIN. */
+export type PinScreenMode = "nhap" | "dat" | "khoa" | "mang" | "ma";
 export type PinStageState = "idle" | "verify" | "ok" | "sai";
 
 interface Props {
@@ -31,10 +33,15 @@ interface Props {
   pinError: string;
   failsRemaining?: number;
   offlineHint?: string;
+  /** Giờ gửi mã gần nhất, dạng "08:15". */
+  guiMaLuc?: string;
   onClearError: () => void;
   onVerifyPin: (pin: string) => void;
   onCreatePin: (pin: string, confirmPin: string) => void;
-  onForgotPin: () => void;
+  /** Gửi (hoặc gửi lại) mã đặt lại PIN về email đang đăng nhập. */
+  onGuiMa: () => void;
+  onNhapMa: (ma: string) => void;
+  onThoiMa: () => void;
   onRetryNetwork: () => void;
   onLogout: () => void;
 }
@@ -71,10 +78,13 @@ export default function ManHinhPin({
   pinError,
   failsRemaining,
   offlineHint,
+  guiMaLuc,
   onClearError,
   onVerifyPin,
   onCreatePin,
-  onForgotPin,
+  onGuiMa,
+  onNhapMa,
+  onThoiMa,
   onRetryNetwork,
   onLogout,
 }: Props) {
@@ -85,9 +95,8 @@ export default function ManHinhPin({
   const [value, setValue] = useState("");
   const [localError, setLocalError] = useState("");
   const [localSai, setLocalSai] = useState(false);
-  const [confirmForgot, setConfirmForgot] = useState(false);
 
-  const isInputMode = mode === "nhap" || mode === "dat";
+  const isInputMode = mode === "nhap" || mode === "dat" || mode === "ma";
   const needsSetup = mode === "dat";
   const locked = !isInputMode || pinBusy || pinStage === "verify" || pinStage === "ok";
   const effectiveStage: PinStageState =
@@ -107,7 +116,6 @@ export default function ManHinhPin({
     setPinValueSynced("");
     setLocalError("");
     setLocalSai(false);
-    setConfirmForgot(false);
   }, [mode, isResetRecovery, isTempChange]);
 
   useEffect(() => {
@@ -179,6 +187,11 @@ export default function ManHinhPin({
       onVerifyPin(digits);
       return;
     }
+    if (mode === "ma") {
+      setPinValueSynced("");
+      onNhapMa(digits);
+      return;
+    }
     if (mode !== "dat") return;
 
     if (step === 1) {
@@ -234,6 +247,8 @@ export default function ManHinhPin({
       ? "Chưa kết nối mạng"
       : mode === "khoa"
         ? "Mã PIN đang bị khóa"
+        : mode === "ma"
+          ? "Nhập mã trong email"
         : needsSetup
           ? step === 1
             ? isTempChange
@@ -249,13 +264,17 @@ export default function ManHinhPin({
       ? offlineHint ||
         "Mở app cần có mạng để kiểm tra mã PIN. Vui lòng kết nối Wi-Fi hoặc 4G rồi thử lại."
       : mode === "khoa"
-        ? "Nhập sai 5 lần liên tiếp. Cần đăng nhập lại bằng Google để đặt lại mã PIN mới."
+        ? "Đã nhập sai 5 lần liên tiếp. Lấy mã qua email để đặt mã PIN mới."
+        : mode === "ma"
+          ? pinStage === "verify"
+            ? "Đang kiểm mã..."
+            : `Đã gửi${guiMaLuc ? ` lúc ${guiMaLuc}` : ""} tới email trên. Mở thư "Xác minh email" (xem cả mục Thư rác), bấm liên kết rồi bấm Tiếp tục để xem mã 6 số.`
         : needsSetup
           ? step === 1
             ? isTempChange
               ? "Bạn đang dùng mã PIN tạm do quản trị cấp — chọn 6 chữ số riêng của bạn"
               : isResetRecovery
-                ? "Xác thực Google thành công — chọn 6 chữ số PIN mới"
+                ? "Mã đúng rồi. Chọn 6 chữ số làm mã PIN mới"
                 : "Đặt 6 chữ số bảo vệ cho tài khoản của anh/chị"
             : "Nhập lại đúng 6 chữ số vừa đặt"
           : pinStage === "verify"
@@ -337,19 +356,19 @@ export default function ManHinhPin({
                 <button
                   type="button"
                   disabled={pinBusy}
-                  onClick={onForgotPin}
+                  onClick={onGuiMa}
                   className="dn-nut-google w-full text-[13px] disabled:opacity-60"
                 >
                   <span className="dn-gicon">
                     <KeyRound className="h-4 w-4 text-[#b45309]" aria-hidden="true" />
                   </span>
                   <span className="text-center font-extrabold text-[#231303]">
-                    Đăng nhập lại Google để cấp PIN mới
+                    {pinBusy ? "Đang gửi mã..." : "Gửi mã về email để đặt lại PIN"}
                   </span>
                   <span className="w-5" aria-hidden="true" />
                 </button>
                 <p className="text-[11px] leading-relaxed text-white/55">
-                  Hoặc liên hệ Chủ sở hữu để mở khóa & cấp mã PIN tạm 6 số trong Cài đặt.
+                  Không mở được email thì nhờ admin cấp mã PIN tạm.
                 </p>
               </div>
             ) : (
@@ -478,48 +497,30 @@ export default function ManHinhPin({
               </div>
             )}
 
-            {/* Nút cấp lại khi quên PIN & đổi tài khoản Google */}
+            {/* Quên PIN, gửi lại mã, đổi tài khoản Google */}
             <div className="mt-4 pt-3 border-t border-white/10 flex flex-col items-center gap-2">
-              {mode === "nhap" && !confirmForgot && (
+              {(mode === "nhap" || mode === "ma") && (
                 <button
                   type="button"
                   disabled={pinBusy}
-                  onClick={() => setConfirmForgot(true)}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full border border-amber-300/30 bg-amber-400/12 text-[11.5px] font-bold text-amber-200 hover:bg-amber-400/20 hover:text-amber-100 transition-colors"
+                  onClick={onGuiMa}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-full border border-amber-300/30 bg-amber-400/12 text-[12.5px] font-bold text-amber-200 hover:bg-amber-400/20 hover:text-amber-100 transition-colors disabled:opacity-60"
                 >
-                  <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                  Quên mã PIN? Cấp lại qua Google
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  {mode === "ma" ? "Gửi lại mã" : "Quên mã PIN? Gửi mã về email"}
                 </button>
               )}
 
-              {mode === "nhap" && confirmForgot && (
-                <div className="w-full rounded-xl border border-amber-300/25 bg-amber-500/12 px-3 py-2.5 text-[11.5px] text-amber-100 space-y-2">
-                  <p className="font-semibold leading-snug">
-                    Đăng xuất và đăng nhập lại bằng Google để cấp mã PIN 6 số mới?
-                  </p>
-                  <p className="text-[10.5px] text-white/65 leading-snug">
-                    Hoặc liên hệ Chủ sở hữu để được cấp mã PIN tạm trong mục Cài đặt.
-                  </p>
-                  <div className="flex items-center justify-center gap-2 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConfirmForgot(false);
-                        onForgotPin();
-                      }}
-                      className="min-h-[36px] rounded-lg bg-amber-400/30 hover:bg-amber-400/40 border border-amber-300/40 px-3.5 py-1 font-bold text-amber-50 transition-colors"
-                    >
-                      Xác nhận cấp lại
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmForgot(false)}
-                      className="min-h-[36px] rounded-lg bg-white/10 hover:bg-white/15 px-3.5 py-1 font-semibold text-white/80 transition-colors"
-                    >
-                      Huỷ
-                    </button>
-                  </div>
-                </div>
+              {(mode === "ma" || (mode === "dat" && isResetRecovery)) && (
+                <button
+                  type="button"
+                  disabled={pinBusy}
+                  onClick={onThoiMa}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-full text-[12.5px] font-bold text-white/75 hover:text-white hover:bg-white/10 transition-colors"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  Quay lại
+                </button>
               )}
 
               <button

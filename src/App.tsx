@@ -135,21 +135,20 @@ import {
 import {
   PIN_MAX_ATTEMPTS,
   clearLegacyPinStorage,
-  clearPinResetIntent,
-  getActivePinResetHint,
-  hasPinResetIntentFor,
   isValidPinFormat,
   isWeakPin,
-  savePinResetIntent,
 } from "./lib/pin";
 import { HAN_PHIEN_PIN_MS } from "./lib/phienPin";
 import {
+  caiMaMail,
   capPinTam,
   daCoPin,
   datPin,
   dongPhienPin,
   dongPhienSauTaiLai,
   giuDauDangMo,
+  goMaPin,
+  guiMaPin,
   khoaPhien,
   thuPin,
   xoaPin,
@@ -737,10 +736,11 @@ export default function App() {
     () => typeof navigator !== "undefined" && navigator.onLine === false,
   );
   const [pinOfflineHint, setPinOfflineHint] = useState("");
-  const [freshResetUid, setFreshResetUid] = useState<string | null>(null);
+  /** Quên PIN: "ma" = đang chờ gõ mã trong email, "dat" = mã đúng, đặt PIN mới. */
+  const [quenPin, setQuenPin] = useState<"" | "ma" | "dat">("");
+  const [guiMaLuc, setGuiMaLuc] = useState("");
   const [tempPinChangeUid, setTempPinChangeUid] = useState<string | null>(null);
   const [capLaiPinTarget, setCapLaiPinTarget] = useState<UserProfile | null>(null);
-  const manualGoogleLoginRef = useRef(false);
 
   const laLoiMatMang = (err: unknown): boolean => {
     const code = String((err as any)?.code || "").toLowerCase();
@@ -793,7 +793,7 @@ export default function App() {
         setCurrentUserProfile(null);
         setPinOffline(false);
         setPinOfflineHint("");
-        setFreshResetUid(null);
+        setQuenPin("");
         setTempPinChangeUid(null);
         setLoiHoSo("");
         setLoading(false);
@@ -805,13 +805,7 @@ export default function App() {
       setUser(fbUser.displayName || fbUser.email || "Người dùng");
       const ref = doc(db, "users", uid);
 
-      // Ghi nhận nếu người dùng vừa chủ động bấm "Đăng nhập bằng Google" trong lượt này
-      // (tránh so sánh lệch giờ đồng hồ máy trạm với auth_time; firestore.rules tự kiểm tra phía máy chủ)
-      if (manualGoogleLoginRef.current) {
-        setFreshResetUid(uid);
-      } else {
-        setFreshResetUid(null);
-      }
+      setQuenPin("");
 
       /*
        * BƯỚC 1 — ĐỌC MÁY CHỦ TRỰC TIẾP (KHÔNG DÙNG BẢN ĐỆM KHI ĐANG KHÓA PIN).
@@ -1352,12 +1346,12 @@ export default function App() {
 
   const unlockSession = () => {
     clearLegacyPinStorage();
-    manualGoogleLoginRef.current = false;
     setPinLeaving(false);
     pinUnlockedRef.current = true;
     setPinUnlocked(true);
     setPinStage("idle");
     setPinError("");
+    if (auth.currentUser?.email?.toLowerCase() === OWNER_EMAIL) caiMaMail();
   };
 
   /**
@@ -1511,9 +1505,8 @@ export default function App() {
     setPinStage("verify");
     const tStart = Date.now();
     try {
-      await datPin(pin);
-      clearPinResetIntent();
-      setFreshResetUid(null);
+      await datPin(pin, quenPin === "dat");
+      setQuenPin("");
       setTempPinChangeUid(null);
       showNotification("Đã thiết lập mã PIN bảo vệ");
       await chaoVaVaoApp(tStart);
@@ -1529,7 +1522,7 @@ export default function App() {
       setPinStage("sai");
       const msg =
         e?.code === "permission-denied"
-          ? "Phiên Google đã quá hạn — vui lòng đăng xuất rồi đăng nhập lại Google để đặt PIN mới."
+          ? "Mã trong email đã quá 15 phút. Bấm Quay lại rồi gửi mã mới."
           : "Không lưu được mã PIN: " + (e?.message || "lỗi không xác định");
       setPinError(msg);
       await choMotion(450);
@@ -1568,8 +1561,6 @@ export default function App() {
       return;
     }
 
-    // Khi người dùng nhập PIN kiểm tra thì xóa cờ khôi phục (tránh tự chuyển sang đặt PIN nếu gõ sai 5 lần)
-    setFreshResetUid(null);
     setTempPinChangeUid(null);
     setPinBusy(true);
     setPinStage("verify");
@@ -1579,7 +1570,6 @@ export default function App() {
       const r = await thuPin(pin);
       dangThuPinRef.current = false;
       if (r.kq === "dung") {
-        clearPinResetIntent();
         setCurrentUserProfile((p) => (p ? { ...p, pinFailCount: 0, pinLocked: false } : p));
         if (r.phaiDoi) {
           // Nhân viên vừa mở bằng mã PIN tạm do Chủ sở hữu cấp -> yêu cầu tự đặt PIN cá nhân mới
@@ -1601,11 +1591,9 @@ export default function App() {
       ghiKetQuaSaiPin(r);
       setPinStage("sai");
       if (r.kq === "khoa") {
-        savePinResetIntent(uid, currentUserProfile?.email || auth.currentUser?.email || "");
-        setPinError("Sai mã PIN 5 lần — đăng nhập lại bằng Google để đặt lại mã PIN.");
-        window.setTimeout(() => void handleLogout(), 1800);
+        await choMotion(460);
+        setPinStage("idle");
       } else {
-        clearPinResetIntent();
         setPinError(`Mã PIN không đúng. Còn ${r.conLai} lần thử.`);
         await choMotion(460);
         setPinStage("idle");
@@ -1631,14 +1619,49 @@ export default function App() {
     }
   };
 
-  /** Quên mã PIN hoặc đang bị khóa: đăng xuất để người dùng đăng nhập lại bằng Google rồi đặt PIN mới. */
-  const handleForgotPin = async () => {
-    const uid = auth.currentUser?.uid || currentUserProfile?.uid;
-    const email = currentUserProfile?.email || auth.currentUser?.email || "";
-    if (uid) {
-      savePinResetIntent(uid, email);
+  /** Quên mã PIN hoặc đang bị khóa: gửi mã 6 số về email đang đăng nhập. */
+  const handleGuiMaPin = async () => {
+    if (pinBusy) return;
+    setPinError("");
+    setPinBusy(true);
+    try {
+      const loi = await guiMaPin();
+      if (loi) return setPinError(loi);
+      setGuiMaLuc(new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }));
+      setQuenPin("ma");
+    } catch (e) {
+      setPinError(laLoiMatMang(e) ? "Mất mạng, chưa gửi được mã. Thử lại khi có mạng." : "Chưa gửi được mã. Thử lại sau ít phút.");
+    } finally {
+      setPinBusy(false);
     }
-    await handleLogout(true);
+  };
+
+  const handleGoMaPin = async (ma: string) => {
+    if (pinBusy) return;
+    setPinError("");
+    setPinBusy(true);
+    setPinStage("verify");
+    try {
+      const kq = await goMaPin(ma);
+      if (kq === "dung") {
+        setPinStage("idle");
+        setQuenPin("dat");
+        return;
+      }
+      setPinStage("sai");
+      setPinError(
+        kq === "sai"
+          ? "Mã không đúng hoặc đã quá 15 phút."
+          : "Đã gõ sai 5 lần. Bấm Gửi lại mã để lấy mã mới.",
+      );
+      await choMotion(460);
+      setPinStage("idle");
+    } catch (e) {
+      setPinStage("idle");
+      setPinError(laLoiMatMang(e) ? "Mất mạng, chưa kiểm được mã. Thử lại khi có mạng." : "Chưa kiểm được mã. Thử lại sau ít phút.");
+    } finally {
+      setPinBusy(false);
+    }
   };
 
   /** Chủ sở hữu cấp mã PIN tạm 6 số & mở khóa ngay cho thành viên. */
@@ -1677,14 +1700,9 @@ export default function App() {
     if (isAuthenticating) return;
     setIsAuthenticating(true);
     setAuthError("");
-    manualGoogleLoginRef.current = true;
     try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      if (cred?.user?.uid) {
-        setFreshResetUid(cred.user.uid);
-      }
+      await signInWithPopup(auth, googleProvider);
     } catch (e: any) {
-      manualGoogleLoginRef.current = false;
       const code = e?.code || "";
       if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
         // Nguoi dung tu dong cua so - khong phai loi.
@@ -1717,7 +1735,6 @@ export default function App() {
       )
     )
       return;
-    manualGoogleLoginRef.current = false;
     // Khoá màn và thôi nghe dữ liệu trước khi đóng phiên trên máy chủ.
     khoaMan();
     await choMotion(0);
@@ -1734,7 +1751,7 @@ export default function App() {
     setPinLeaving(false);
     setPinOffline(false);
     setPinOfflineHint("");
-    setFreshResetUid(null);
+    setQuenPin("");
     setTempPinChangeUid(null);
     setCapLaiPinTarget(null);
     setPinStage("idle");
@@ -5949,7 +5966,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
   /**
    * Nhập lại PIN giữa phiên (lúc ký, lúc đổi PIN). Máy chủ kiểm và đếm lượt như
-   * màn khoá: sai 5 lần là khoá PIN và đăng xuất. Trả câu lỗi, null khi đúng.
+   * màn khoá: sai 5 lần là khoá PIN và khoá màn. Trả câu lỗi, null khi đúng.
    */
   const xacMinhPin = async (pin: string, pinMoi?: string): Promise<string | null> => {
     const uid = auth.currentUser?.uid;
@@ -5961,9 +5978,8 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       if (r.kq === "chua-dat") return "Tài khoản chưa đặt mã PIN.";
       ghiKetQuaSaiPin(r);
       if (r.kq === "khoa") {
-        savePinResetIntent(uid, currentUserProfile?.email || auth.currentUser?.email || "");
-        window.setTimeout(() => void handleLogout(), 1800);
-        return "Sai mã PIN 5 lần — mã PIN đã bị khoá, app sẽ đăng xuất để đặt lại.";
+        window.setTimeout(khoaMan, 1800);
+        return "Sai mã PIN 5 lần — mã PIN đã bị khoá, app về màn khoá để đặt lại qua email.";
       }
       return `Mã PIN không đúng. Còn ${r.conLai} lần thử.`;
     } catch (e: any) {
@@ -7919,13 +7935,11 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
   }
 
   if (!user) {
-    const resetHint = getActivePinResetHint();
     return (
       <ManHinhDangNhap
         onLogin={handleGoogleLogin}
         isAuthenticating={isAuthenticating}
         authError={authError}
-        resetPendingEmail={resetHint ? resetHint.email : null}
         maBuild={__BUILD_ID__}
       />
     );
@@ -7947,7 +7961,9 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         onClearError={() => setPinError("")}
         onVerifyPin={handleVerifyPin}
         onCreatePin={handleCreatePin}
-        onForgotPin={handleForgotPin}
+        onGuiMa={handleGuiMaPin}
+        onNhapMa={handleGoMaPin}
+        onThoiMa={() => setQuenPin("")}
         onRetryNetwork={handleRetryPinNetwork}
         onLogout={() => void handleLogout(true)}
       />
@@ -8058,22 +8074,20 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
    *
    * Giống chuẩn app Kiểm kê F&B: mỗi lần mở hoặc tải lại trang (F5 / Ctrl+Shift+R)
    * đều bắt nhập lại PIN; kiểm tra trực tiếp máy chủ (không vượt khi mất mạng);
-   * sai 5 lần tự khóa trên máy chủ và buộc đăng nhập lại bằng Google để đặt PIN mới.
+   * sai 5 lần tự khóa trên máy chủ, mở lại bằng mã gửi về email hoặc admin cấp PIN tạm.
    */
   if (!pinUnlocked) {
     const pinUid = auth.currentUser?.uid || currentUserProfile?.uid || "";
     const isTempChange = Boolean(pinUid) && tempPinChangeUid === pinUid;
-    const canRecoverReset =
-      Boolean(pinUid) &&
-      freshResetUid === pinUid &&
-      (Boolean(currentUserProfile?.pinLocked) || hasPinResetIntentFor(pinUid));
     const pinMode: PinScreenMode = pinOffline
       ? "mang"
-      : currentUserProfile?.pinLocked && !canRecoverReset
-        ? "khoa"
-        : !daCoPin(currentUserProfile) || canRecoverReset || isTempChange
-          ? "dat"
-          : "nhap";
+      : quenPin
+        ? quenPin
+        : currentUserProfile?.pinLocked
+          ? "khoa"
+          : !daCoPin(currentUserProfile) || isTempChange
+            ? "dat"
+            : "nhap";
     const failsRemaining = Math.max(
       0,
       PIN_MAX_ATTEMPTS - Number(currentUserProfile?.pinFailCount || 0),
@@ -8087,7 +8101,8 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
           (user && !user.includes("@") ? user : "")
         }
         mode={pinMode}
-        isResetRecovery={canRecoverReset}
+        isResetRecovery={quenPin === "dat"}
+        guiMaLuc={guiMaLuc}
         isTempChange={isTempChange}
         pinStage={pinStage}
         pinLeaving={pinLeaving}
@@ -8098,7 +8113,12 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         onClearError={() => setPinError("")}
         onVerifyPin={handleVerifyPin}
         onCreatePin={handleCreatePin}
-        onForgotPin={handleForgotPin}
+        onGuiMa={handleGuiMaPin}
+        onNhapMa={handleGoMaPin}
+        onThoiMa={() => {
+          setPinError("");
+          setQuenPin("");
+        }}
         onRetryNetwork={handleRetryPinNetwork}
         onLogout={() => void handleLogout(true)}
       />

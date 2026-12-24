@@ -3,6 +3,7 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import xoaAnhHandler from "./api/anh/xoa";
+import maPinHandler from "./api/pin/ma";
 import { GOC_TRUNG_CHUYEN, KHO_ANH } from "./src/anh/duongDan";
 
 dotenv.config();
@@ -15,6 +16,7 @@ app.use(express.json({ limit: '50mb' }));
 
 // So anh: cung hai ham Vercel dung, de chay tai may khong lech voi that.
 app.post("/api/anh/xoa", (req, res) => xoaAnhHandler(req, res));
+app.post("/api/pin/ma", (req, res) => maPinHandler(req, res));
 
 // Trung chuyen anh: tren Vercel do luat `rewrites` trong vercel.json lam; o may
 // thi hoi Cloudinary thay trinh duyet. Chi kho cua app (KHO_ANH).

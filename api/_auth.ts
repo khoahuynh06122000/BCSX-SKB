@@ -4,7 +4,7 @@
  */
 
 /**
- * CHẶN CỬA CHO CÁC ENDPOINT MÁY CHỦ (hiện là `/api/anh/xoa`).
+ * CHẶN CỬA CHO CÁC ENDPOINT MÁY CHỦ (`/api/anh/xoa`, `/api/pin/ma`).
  *
  * (Endpoint quét phiếu bằng AI Gemini đã gỡ hẳn 19/11/2026 — nay chụp ảnh
  * hiện trường, không quét giấy.)
@@ -120,7 +120,7 @@ export function gocFirestore(): string {
 }
 
 /** Email chủ sở hữu gốc — phải khớp `ownerEmail()` trong firestore.rules. */
-const EMAIL_CHU_SO_HUU = "khoa.huynh.06.12.2000@gmail.com";
+export const EMAIL_CHU_SO_HUU = "khoa.huynh.06.12.2000@gmail.com";
 
 /**
  * Vai trò của người gọi trong `users/{uid}` — đọc BẰNG CHÍNH TOKEN CỦA HỌ, và

@@ -63,7 +63,7 @@ them("kieu cu: go ma bam khong PIN",D,"A","users/A","update",{k:v for k,v in kie
 them("dong phien",A,"A","users/A","update",{**co,"pinPhien":{}},{**co,"pinPhien":{K:cu(hours=1)}},users=U(co),bimat={"A":B})
 them("dong phien nhung lam moi phien khac",D,"A","users/A","update",{**co,"pinPhien":{"555":t}},{**co,"pinPhien":{K:cu(hours=1),"555":cu(hours=11)}},users=U(co),bimat={"A":B})
 # dat PIN
-trong=hs(); dat={**trong,"pinSalt":"s","pinCo":True,"pinUpdatedAt":"x","pinFailCount":0,"pinLocked":False,"pinMustChange":False,"pinPhien":{K:t}}
+trong=hs(); dat={**trong,"pinSalt":"s2","pinCo":True,"pinUpdatedAt":"y","pinFailCount":0,"pinLocked":False,"pinMustChange":False,"pinPhien":{K:t}}
 them("dat PIN lan dau: users",A,"A","users/A","update",dat,trong,users=U(trong))
 them("dat PIN lan dau: bi mat",A,"A","pin_bi_mat/A","create",{"bam":B,"luc":t},users=U(trong))
 them("dat PIN lan dau: pin_thu",A,"A","pin_thu/A","create",{"lan":0,"doan":"","luc":t},users=U(trong))
@@ -101,6 +101,49 @@ for ten,h,kq in (("chua mo",co,D),("da mo",{**co,"pinPhien":{K:cu(hours=11)}},A)
     them("doc giao dich - "+ten,kq,"A","transactions/t","get",None,{"type":"IN"},users=U(h))
     them("doc hoa don - "+ten,kq,"A","hoa_don/t","list",None,{"x":1},users=U(h))
     them("ghi nhap - "+ten,kq,"A","transactions/t","create",{"type":"IN"},None,users=U(h))
+# QUEN PIN: ma 6 so gui ve email. Cong thuc phai khop src/lib/maPin.ts.
+import hashlib
+KHOA="c"*64; BM={"bi_mat_app/ma_mail":{"khoa":KHOA,"luc":cu(days=1)}}
+def ma(uid,d): return re.sub("[a-f]","",hashlib.sha256(f"{KHOA}|{uid}|{int(d.timestamp()*1000)}".encode()).hexdigest())[:6]
+def pm(phut=3,doan=None,**k):
+    l=NAY-timedelta(minutes=phut); return {"luc":iso(l),"dau":iso(l),"so":1,"phien":K,"lan":1,"doan":ma("A",l) if doan is None else doan,**k}
+SAI_MA=lambda: "000000" if ma("A",NAY-timedelta(minutes=3))!="000000" else "111111"
+xin={"luc":t,"dau":t,"so":1,"phien":K,"lan":0,"doan":""}
+bmMoi=({"bam":X,"luc":t},{"bam":B,"luc":cu(days=1)})
+khoaMan=U({**co,"pinFailCount":5,"pinLocked":True})
+def M(p): return {**BM,"pin_ma/A":p}
+them("ma mail: xin ma lan dau",A,"A","pin_ma/A","create",xin,users=U(co),them=BM)
+them("ma mail: chua cai bi mat thi khong xin duoc",D,"A","pin_ma/A","create",xin,users=U(co))
+them("ma mail: xin ho nguoi khac",D,"C","pin_ma/A","create",xin,users={"A":co,"C":hs("C")},them=BM)
+them("ma mail: email dang nhap khac ho so",D,"A","pin_ma/A","create",xin,users=U({**co,"email":"khac@t.vn"}),them=BM)
+them("ma mail: xin kem luon ma doan",D,"A","pin_ma/A","create",{**xin,"doan":"123456"},users=U(co),them=BM)
+cu2=pm(2); them("ma mail: xin lai sau 2 phut",A,"A","pin_ma/A","update",{**xin,"dau":cu2["dau"],"so":2},cu2,users=U(co),them=M(cu2))
+cu0=pm(0.5); them("ma mail: xin lai sau 30 giay",D,"A","pin_ma/A","update",{**xin,"dau":cu0["dau"],"so":2},cu0,users=U(co),them=M(cu0))
+cu5=pm(9,so=5); them("ma mail: ma thu 6 trong ngay",D,"A","pin_ma/A","update",{**xin,"dau":cu5["dau"],"so":6},cu5,users=U(co),them=M(cu5))
+them("ma mail: tu dat lai so ma trong ngay",D,"A","pin_ma/A","update",xin,cu5,users=U(co),them=M(cu5))
+cuN=pm(60*25,so=5); them("ma mail: hom sau dem lai",A,"A","pin_ma/A","update",xin,cuN,users=U(co),them=M(cuN))
+g0=pm(3,"",lan=0); them("ma mail: go ma",A,"A","pin_ma/A","update",{**g0,"lan":1,"doan":"123456"},g0,users=U(co),them=M(g0))
+g5=pm(3,"123456",lan=5); them("ma mail: go lan 6",D,"A","pin_ma/A","update",{**g5,"lan":6,"doan":"654321"},g5,users=U(co),them=M(g5))
+them("ma mail: go ma khong ton luot",D,"A","pin_ma/A","update",{**g5,"doan":"654321"},g5,users=U(co),them=M(g5))
+them("ma mail: xoa ma da go",A,"A","pin_ma/A","update",{**g5,"doan":""},g5,users=U(co),them=M(g5))
+them("ma mail: keo dai gio song",D,"A","pin_ma/A","update",{**g5,"luc":t},g5,users=U(co),them=M(g5))
+for ten,p,kq in (("dung",pm(3),A),("SAI",pm(3,SAI_MA()),D),("qua 16 phut",pm(16),D),("may khac xin",pm(3,phien="999"),D),("chua go",pm(3,""),D)):
+    them(f"ma mail, {ten}: hoi ma",kq,"A","pin_ma/A/dung/x","get",users=khoaMan,bimat={"A":B},them=M(p))
+    them(f"ma mail, {ten}: doi bi mat",kq,"A","pin_bi_mat/A","update",*bmMoi,users=khoaMan,bimat={"A":B},them=M(p))
+    them(f"ma mail, {ten}: mo khoa users",kq,"A","users/A","update",dat,{**co,"pinFailCount":5,"pinLocked":True},users=khoaMan,bimat={"A":B},them=M(p))
+    them(f"ma mail, {ten}: dua luot ve 0",kq,"A","pin_thu/A","update",{"lan":0,"doan":"","luc":t},{"lan":5,"doan":X,"luc":cu(minutes=1)},users=khoaMan,bimat={"A":B},them=M(p))
+    them(f"ma mail, {ten}: tai khoan kieu cu",kq,"A","users/A","update",moiK,{**kieucu,"pinFailCount":5,"pinLocked":True},users=U({**kieucu,"pinLocked":True}),them=M(p))
+gG={**co,"uid":"G","email":EMAIL_GOC,"role":"PENDING","pinFailCount":5,"pinLocked":True}; lG=NAY-timedelta(minutes=3)
+them("ma mail: chu so huu goc bi khoa, go dung ma",A,"G","users/G","update",{**gG,**{k:v for k,v in dat.items() if k.startswith("pin")}},gG,users={"G":gG},bimat={"G":B},them={**BM,"pin_ma/G":pm(3,ma("G",lG))})
+cs[-1][1]["request"]["auth"]["token"]["email"]=EMAIL_GOC
+them("doi email kem mo phien",D,"A","users/A","update",{**mo,"email":"khac@t.vn"},co,users=U(co),bimat={"A":B},thu={"A":(1,B,cu(seconds=5))})
+them("admin dat vai tro la",D,"O","users/A","update",{**co,"role":"VUA"},co,users={"O":O,"A":co})
+them("da co ma mail: dang nhap lai Google KHONG dat lai duoc PIN",D,"A","pin_bi_mat/A","update",*bmMoi,users=khoaMan,bimat={"A":B},at=AT_MOI,them=BM)
+them("doc bi mat chung",D,"A","bi_mat_app/ma_mail","get",truoc=BM["bi_mat_app/ma_mail"],users=U(co),them=BM)
+bm1={"khoa":"d"*64,"luc":t}; moPh={"pinPhien":{K:cu(hours=1)}}
+for ten,mail,them_,kq in (("chu so huu goc da nhap PIN",EMAIL_GOC,moPh,A),("chu so huu goc CHUA nhap PIN",EMAIL_GOC,{},D),("admin khac",None,{**moPh,"role":"OWNER"},D)):
+    them("cat bi mat chung: "+ten,kq,"G","bi_mat_app/ma_mail","update",bm1,BM["bi_mat_app/ma_mail"],users={"G":hs("G","PENDING",pinCo=True,**them_)} if mail else {"G":{**hs("G",pinCo=True),**them_}},them=BM)
+    if mail: cs[-1][1]["request"]["auth"]["token"]["email"]=mail
 # Chuyen tiep: loi PIN cu chi nhan khi cong TAT va tai khoan chua chuyen
 tat=[]; cs_bat,cs=cs,tat
 cuMoi={**trong,"pinHash":B,"pinSalt":"s","pinUpdatedAt":"x","pinFailCount":0,"pinLocked":False,"pinMustChange":False}
@@ -112,6 +155,8 @@ CU=[("dat PIN lan dau",A,"A",cuMoi,trong,U(trong),{}),
     ("tai khoan DA chuyen: xoa so lan sai",D,"A",co,{**co,"pinFailCount":2},U(co),{"A":B}),
     ("tai khoan DA chuyen: ghi lai ma bam",D,"O",{**co,"pinHash":X},co,{"O":O0,"A":co},{"A":B})]
 for n,k,u,moi_,truoc_,us,bm in CU: them("kieu cu: "+n,k,u,"users/A","update",moi_,truoc_,users=us,bimat=bm)
+them("kieu cu, da co ma mail: dang nhap lai Google KHONG dat lai duoc",D,"A","users/A","update",{**cuMoi,"pinHash":X},cuMoi,users=U(cuMoi),at=AT_MOI,them=BM)
+them("kieu cu, chua co ma mail: van dat lai duoc",A,"A","users/A","update",{**cuMoi,"pinHash":X},cuMoi,users=U(cuMoi),at=AT_MOI)
 cs=cs_bat
 for n,k,u,moi_,truoc_,us,bm in CU: them("cong bat, kieu cu: "+n,D,u,"users/A","update",moi_,truoc_,users=us,bimat=bm)
 if __name__=="__main__":

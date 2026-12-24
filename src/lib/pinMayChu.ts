@@ -56,14 +56,15 @@ const refThu = (uid: string) => doc(db, "pin_thu", uid);
 const refBiMat = (uid: string) => doc(db, "pin_bi_mat", uid);
 /** Lệnh đóng phiên đang chạy dở: mở phiên phải đợi, kẻo bị đóng nhầm ngay sau. */
 let dangDong: Promise<void> = Promise.resolve();
+const refMa = (uid: string) => doc(db, "pin_ma", uid);
 const luotSach = () => ({ lan: 0, doan: "", luc: serverTimestamp() });
 
 /**
  * Đặt PIN mới cho CHÍNH MÌNH và mở phiên luôn (các máy khác phải nhập lại).
- * Luật chỉ nhận khi: vừa đăng nhập Google, chưa từng có PIN, đang mang PIN tạm
- * đã mở phiên, hoặc vừa nhập đúng PIN cũ.
+ * Luật chỉ nhận khi: chưa từng có PIN, đang mang PIN tạm đã mở phiên, vừa nhập
+ * đúng PIN cũ, hoặc vừa gõ đúng mã gửi về email (`quaMa`: dùng xong bỏ mã đi).
  */
-export async function datPin(pin: string): Promise<void> {
+export async function datPin(pin: string, quaMa = false): Promise<void> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
   await dangDong;
@@ -83,7 +84,56 @@ export async function datPin(pin: string): Promise<void> {
     });
     tx.set(refBiMat(uid), { bam, luc: serverTimestamp() });
     tx.set(refThu(uid), luotSach());
+    if (quaMa) tx.update(refMa(uid), { doan: "" });
   });
+}
+
+/* ---- Quên PIN: mã 6 số gửi về email (xem api/pin/ma.ts, src/lib/maPin.ts) ---- */
+
+async function goiApiMa(body: object): Promise<Response> {
+  const u = auth.currentUser;
+  if (!u) throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+  return fetch("/api/pin/ma", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${await u.getIdToken()}` },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Xin gửi mã về email đang đăng nhập. Trả câu lỗi, null khi thư đã gửi. */
+export async function guiMaPin(): Promise<string | null> {
+  const r = await goiApiMa({});
+  if (r.ok) return null;
+  const loi = await r.json().catch(() => null);
+  return loi?.error || "Chưa gửi được mã. Thử lại sau ít phút.";
+}
+
+/** Gõ mã trong thư: tốn một lượt rồi máy chủ mới cho biết đúng sai. */
+export async function goMaPin(ma: string): Promise<"dung" | "sai" | "het"> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+  try {
+    await runTransaction(db, async (tx) => {
+      tx.update(refMa(uid), { lan: increment(1), doan: ma });
+    });
+  } catch (e) {
+    if (biTuChoi(e)) return "het";
+    throw e;
+  }
+  try {
+    await getDocFromServer(doc(db, "pin_ma", uid, "dung", "x"));
+    return "dung";
+  } catch (e) {
+    if (biTuChoi(e)) return "sai";
+    throw e;
+  }
+}
+
+/** Admin vừa mở khoá màn: để máy chủ cất bí mật chung, có nó mới gửi mã được. */
+export function caiMaMail(): void {
+  goiApiMa({ cai: true })
+    .then((r) => r.ok || console.warn("Chua cai duoc ma dat lai PIN qua email:", r.status))
+    .catch((e) => console.warn("Chua cai duoc ma dat lai PIN qua email:", e));
 }
 
 export type KetQuaThuPin =
@@ -266,6 +316,7 @@ export async function xoaTaiKhoan(uid: string): Promise<void> {
   await runTransaction(db, async (tx) => {
     tx.delete(refBiMat(uid));
     tx.delete(refThu(uid));
+    tx.delete(refMa(uid));
     tx.delete(refHoSo(uid));
   });
 }
