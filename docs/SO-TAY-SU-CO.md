@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 01:05 24/12/2026 · 9 hướng dẫn · 26 bài học · 0 sự cố 30 ngày
+Cập nhật: 15:30 24/12/2026 · 9 hướng dẫn · 27 bài học · 0 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -95,6 +95,15 @@ Cập nhật: 01:05 24/12/2026 · 9 hướng dẫn · 26 bài học · 0 sự c�
 - **Xử lý:** Lấy người duyệt theo trạng thái, chỉ cộng bản đã chốt, thêm cột keg cả bản, mở nhóm chỉ thu hẹp bộ lọc, làm tròn keg theo phiếu và mặt hàng, chưa đủ dữ liệu thì không hiện 0
 - **Chặn tái phát:** Số của một nhóm phải bằng số sau khi mở nhóm đó và bằng tệp Excel; đọc approvedBy phải xét approvalStatus; tồn kiểm kê chỉ cộng bản đã chốt
 - **Sửa ở:** 6585ed1 2026-12-24
+
+### Quên PIN chỉ cần đăng nhập lại Google là đặt được PIN mới
+
+- **Mức:** 🟠 NẶNG
+- **Triệu chứng:** Máy lưu sẵn Google thì ai ngồi vào cũng đặt lại được PIN của người khác.
+- **Nguyên nhân:** Luật coi một lần đăng nhập Google mới là đủ chứng minh chính chủ, trong khi trình duyệt tự đăng nhập không hỏi gì.
+- **Xử lý:** Gửi mã 6 số về email đăng nhập app; máy chủ chấm mã bằng luật Firestore. Lối đăng nhập lại Google tự đóng khi mã qua email sẵn sàng.
+- **Chặn tái phát:** Đường khôi phục phải đòi một thứ ngoài chiếc máy đang ngồi. Sửa công thức mã ở src/lib/maPin.ts thì sửa cả firestore.rules và chạy agent/thu_luat/pin.py.
+- **Sửa ở:** 63e496b 2026-12-24
 
 ### Bot báo nhầm "TÁI PHÁT" và mở hai sự cố cho cùng một lỗi
 
