@@ -31,6 +31,7 @@
 import type { Partner, Product, Transaction } from "../types";
 import { nhomCuaBoPhan } from "./nhomBNC";
 import { ngayCham } from "./oNgay";
+import { maChuyenHoaDon } from "./hoaDonTheoChuyen";
 
 /** Mã kho nhận hàng của một điểm bán. */
 export interface KhoDiemBan {
@@ -265,7 +266,7 @@ export function khungDong(d: DongDieuChuyen): ODc[] {
 
 function themThieu(m: Map<string, MucThieu>, ten: string, soLuong: number) {
   const o = m.get(ten) ?? { ten, soDong: 0, soLuong: 0 };
-  o.soDong += 1;
+  o.soDong += soLuong > 0 ? 1 : 0;
   o.soLuong += soLuong;
   m.set(ten, o);
 }
@@ -293,7 +294,7 @@ export function dungFileDieuChuyen(
     const n = nhomCuaBoPhan(t.partnerId);
     if (!n || n === "NB") return;
     const sl = Number(t.quantity) || 0;
-    if (sl <= 0) return;
+    if (!sl) return;
     const ngay = ngayCua(t.date);
     if (tu && ngay < tu) return;
     if (den && ngay > den) return;
@@ -318,11 +319,12 @@ export function dungFileDieuChuyen(
   const thieuMa = new Map<string, MucThieu>();
   /** Khoá gom: chuyến giao + mã vật tư. */
   const gom = new Map<string, DongDieuChuyen>();
-  const don = new Set<string>();
 
+  // Dòng ÂM là phần giảm của hóa đơn thay thế: phải trừ vào đúng chuyến gốc,
+  // bỏ qua thì tệp điều chuyển vẫn ghi số cũ.
   cua.forEach((t) => {
     const sl = Number(t.quantity) || 0;
-    if (sl <= 0) return;
+    if (!sl) return;
 
     const ten =
       input.tenBoPhan?.get(t.partnerId) || t.partnerName || t.partnerId;
@@ -341,9 +343,8 @@ export function dungFileDieuChuyen(
       return;
     }
 
-    const chuyen = t.referenceGroupId || t.id;
-    don.add(chuyen);
-    const khoa = `${chuyen}|${maVatTu}`;
+    const chuyen = maChuyenHoaDon(t);
+    const khoa = `${chuyen}|${t.partnerId}|${maVatTu}`;
     const co = gom.get(khoa);
     if (co) {
       co.soLuong += sl;
@@ -367,8 +368,11 @@ export function dungFileDieuChuyen(
   // Làm tròn về ba số lẻ SAU KHI cộng dồn. Cộng 41,2 với 20,6 trong số thực
   // ra 61,800000000000004; ghi nguyên con số ấy vào tệp thì hệ thống bên kia
   // nhận một số lượng không ai đọc được, mà tệp mẫu cũng chỉ hiện ba số lẻ.
-  gom.forEach((d) => {
+  const don = new Set<string>();
+  gom.forEach((d, khoa) => {
     d.soLuong = Math.round(d.soLuong * 1000) / 1000;
+    if (d.soLuong > 0) don.add(khoa.split("|", 2).join("|"));
+    else gom.delete(khoa);
   });
 
   // Xếp theo ngày rồi theo điểm bán rồi theo mã vật tư — đúng thứ tự tệp mẫu,
@@ -381,7 +385,9 @@ export function dungFileDieuChuyen(
   );
 
   const xepThieu = (m: Map<string, MucThieu>) =>
-    Array.from(m.values()).sort((a, b) => b.soLuong - a.soLuong);
+    Array.from(m.values())
+      .filter((o) => o.soLuong > 1e-6)
+      .sort((a, b) => b.soLuong - a.soLuong);
 
   // Đánh số chứng từ theo thứ tự đã xếp: cùng ngày cùng điểm bán là một chứng
   // từ, dù có mấy mặt hàng.

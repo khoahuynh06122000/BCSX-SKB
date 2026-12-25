@@ -14,6 +14,7 @@ import { Plus, Replace, RotateCcw, X } from "lucide-react";
 import type { Partner, Product } from "../types";
 import { tenTrenHoaDon } from "../lib/congNo";
 import { khoaHoaDon } from "../lib/hoaDon";
+import { khoaConTrong } from "../lib/hoaDonTheoChuyen";
 import { stableHash } from "../lib/hash";
 import { ngayCham } from "../lib/oNgay";
 import {
@@ -31,11 +32,14 @@ import {
 } from "../lib/hoaDonThayThe";
 import { cn, formatNumber, homNayDiaPhuong } from "../lib/utils";
 import ONgay from "./ONgay";
+import { OSoGon } from "./GiaoDien";
 
 interface Props {
   goc: ToHoaDon;
   /** Tờ đang hiệu lực của (đợt × mã BP) — để biết đơn vị nhận đã có hóa đơn chưa. */
   toCua: (tuNgay: string, denNgay: string, maBp: string) => ToHoaDon | undefined;
+  /** Mã của mọi tờ còn hiệu lực — tờ mới không được lấy lại (kể cả tờ chờ số). */
+  khoaDangDung: ReadonlySet<string>;
   giaoDichTheoId: ReadonlyMap<string, GiaoDichChuyen>;
   partners: Partner[];
   products: Product[];
@@ -59,6 +63,7 @@ const giongNhau = (c: ChuyenSua) =>
 export default function LapHoaDonThayThe({
   goc,
   toCua,
+  khoaDangDung,
   giaoDichTheoId,
   partners,
   products,
@@ -96,11 +101,15 @@ export default function LapHoaDonThayThe({
   const donViCua = (partnerId: string): DonViDot | undefined => {
     const p = donViDung.find((x) => x.id === partnerId);
     if (!p) return undefined;
+    const to = toCua(g.tuNgay, g.denNgay, p.sapCode);
     return {
       maBp: p.sapCode,
       donVi: tenTrenHoaDon(p.name),
-      khoa: khoaHoaDon(g.tuNgay, g.denNgay, p.sapCode, stableHash),
-      to: toCua(g.tuNgay, g.denNgay, p.sapCode),
+      // Có tờ đã có số thì ghi đè đúng tờ đó; không thì mở một mã còn trống.
+      khoa:
+        to?.ban.id ??
+        khoaConTrong(khoaHoaDon(g.tuNgay, g.denNgay, p.sapCode, stableHash), khoaDangDung),
+      to,
     };
   };
 
@@ -242,16 +251,13 @@ export default function LapHoaDonThayThe({
                         </option>
                       ))}
                     </select>
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
+                    <OSoGon
                       value={Number.isFinite(x.soLuong) && x.soLuong !== 0 ? x.soLuong : ""}
-                      onChange={(e) =>
+                      onChange={(n) =>
                         sua(i, (y) => ({
                           ...y,
                           dongMoi: y.dongMoi.map((d, j) =>
-                            j === k ? { ...d, soLuong: parseFloat(e.target.value) || 0 } : d,
+                            j === k ? { ...d, soLuong: n } : d,
                           ),
                         }))
                       }

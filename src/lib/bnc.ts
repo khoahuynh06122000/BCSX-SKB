@@ -32,13 +32,14 @@ import {
   type MaNhomBNC,
 } from "./nhomBNC";
 import { diaDiemTuGhiChu } from "./ghiChu";
+import { maChuyenHoaDon } from "./hoaDonTheoChuyen";
 
 // Định nghĩa nhóm và cách nhận ra bộ phận của BNC nằm ở `nhomBNC.ts` — một nơi
 // duy nhất, để ô chọn khi lập đơn và báo cáo này không bao giờ chia khác nhau.
 export const laBoPhanBNC = laBoPhanBNCGoc;
 
 export interface DonBNC {
-  /** = referenceGroupId, hoặc id giao dịch nếu là dòng lẻ. */
+  /** `mã chuyến|đơn vị`: một chuyến đổi đơn vị nhận thì tách làm hai đơn. */
   id: string;
   /** yyyy-MM-dd */
   ngay: string;
@@ -208,7 +209,9 @@ export function dungBangBNC(input: BangBNCInput): BangBNC {
   const gom = new Map<string, DonBNC>();
 
   cua.forEach((t) => {
-    const khoa = t.referenceGroupId || t.id;
+    // Dòng của hóa đơn thay thế gắn về chuyến gốc; chuyến dời sang điểm bán
+    // khác thì mỗi điểm bán một đơn, không trộn số của hai nơi.
+    const khoa = `${maChuyenHoaDon(t)}|${t.partnerId}`;
     const sp = sanPham.get(t.productId);
     const lit = litQuyDoiCuaDong(t, sp);
     const laLon = (sp?.category ?? t.category) === "Lon";
@@ -245,7 +248,7 @@ export function dungBangBNC(input: BangBNCInput): BangBNC {
       return;
     }
 
-    d.soMatHang += 1;
+    if (!t.dieuChinh) d.soMatHang += 1;
     if (laLon) d.soLuongLon += sl;
     else d.soLuongLit += sl;
     d.litQuyDoi += lit;
@@ -257,7 +260,10 @@ export function dungBangBNC(input: BangBNCInput): BangBNC {
     d.coAnh = d.anh.length > 0;
   });
 
-  const don = Array.from(gom.values()).sort(
+  // Chuyến dời hết sang nơi khác thì cộng lại bằng 0, không còn là một đơn.
+  const conHang = (d: DonBNC) =>
+    [d.soLuongLit, d.soLuongLon, d.haoHut].some((n) => Math.abs(n) > 1e-6);
+  const don = Array.from(gom.values()).filter(conHang).sort(
     (a, b) => b.ngay.localeCompare(a.ngay) || a.boPhan.localeCompare(b.boPhan, "vi"),
   );
 

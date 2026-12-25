@@ -10,7 +10,7 @@
  * nơi một cỡ chữ. Màn mới hoặc màn sửa lại thì lấy ở đây.
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, ExternalLink, Search, X } from "lucide-react";
 import OAnhLuoi from "../anh/OAnhLuoi";
@@ -118,6 +118,54 @@ export function OTim({
 
 /* ------------------------------ Ô số ------------------------------ */
 
+/** "1.236" có thể là một nghìn hai trăm hoặc một phẩy hai. Nói ra app hiểu thế nào. */
+export function NhacHangNghin({ chu }: { chu: string }) {
+  if (!/^\d{1,3}\.\d{3}$/.test(chu.trim())) return null;
+  return (
+    <span className="block mt-1 text-[13px] font-semibold text-rose-700 dark:text-rose-400">
+      App đang hiểu là {formatNumber(docSoGo(chu) ?? 0)}. Nếu là hàng nghìn thì gõ liền: {chu.trim().replace(".", "")}
+    </span>
+  );
+}
+
+/**
+ * Ô số nhỏ dùng trong bảng, không nhãn. Cùng cách đọc số với `OSo`: nhận cả
+ * "12,5" và "12.5". `chuoi` rỗng khi ô để trống (khác với gõ số 0).
+ */
+export function OSoGon({
+  value,
+  onChange,
+  ...con
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> & {
+  value: number | string;
+  onChange: (n: number, chuoi: string) => void;
+}) {
+  const thanhChu = (v: number | string) => (v || v === "0" ? String(v).replace(".", ",") : "");
+  const [chu, setChu] = useState(() => thanhChu(value));
+  useEffect(() => {
+    setChu((cu) =>
+      docSoGo(cu) === Number(value || 0) && !(value === "" && !docSoGo(cu)) ? cu : thanhChu(value),
+    );
+  }, [value]);
+  return (
+    <>
+      <input
+        {...con}
+        type="text"
+        inputMode="decimal"
+        value={chu}
+        onChange={(e) => {
+          const n = docSoGo(e.target.value);
+          if (n === null) return; // chữ, dấu thừa: không nhận, ô giữ số đang có
+          setChu(e.target.value);
+          onChange(n, e.target.value.trim() === "" ? "" : String(n));
+        }}
+      />
+      <NhacHangNghin chu={chu} />
+    </>
+  );
+}
+
 /**
  * Ô nhập số lượng. KHÔNG dùng `type="number"`: ô đó nuốt dấu phẩy, gõ "12,5"
  * ra 125 mà không báo gì.
@@ -133,38 +181,19 @@ export function OSo({
   nhan: string;
   className?: string;
 }) {
-  const thanhChu = (n: number) => (n ? String(n).replace(".", ",") : "");
-  const [chu, setChu] = useState(() => thanhChu(value));
-  // Số đổi từ ngoài vào (nút "Áp dụng chuẩn", xoá form) thì ô chạy theo.
-  useEffect(() => {
-    setChu((cu) => (docSoGo(cu) === value ? cu : thanhChu(value)));
-  }, [value]);
   return (
     <label className="block w-full">
       <span className="block mb-1.5 text-sm font-semibold text-slate-600">{nhan}</span>
-      <input
-        type="text"
-        inputMode="decimal"
-        value={chu}
+      <OSoGon
+        value={value}
         placeholder="0"
         onFocus={(e) => e.target.select()}
-        onChange={(e) => {
-          const n = docSoGo(e.target.value);
-          if (n === null) return; // chữ, dấu thừa: không nhận, ô giữ số đang có
-          setChu(e.target.value);
-          onChange(n);
-        }}
+        onChange={onChange}
         className={cn(
           "w-full h-13 px-4 rounded-xl border border-slate-300 bg-white text-xl font-bold text-slate-900 tabular-nums shadow-sm outline-none transition-shadow focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15",
           className,
         )}
       />
-      {/* "1.236" có thể là một nghìn hai trăm hoặc một phẩy hai. Nói ra app hiểu thế nào. */}
-      {/^\d{1,3}\.\d{3}$/.test(chu.trim()) && (
-        <span className="block mt-1 text-[13px] font-semibold text-rose-700 dark:text-rose-400">
-          App đang hiểu là {formatNumber(value)}. Nếu là hàng nghìn thì gõ liền: {chu.trim().replace(".", "")}
-        </span>
-      )}
     </label>
   );
 }

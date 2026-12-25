@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { Partner, Product, Transaction } from "../types";
 import type { HoaDonGhiNhan } from "../lib/hoaDon";
+import { hoaDonHieuLuc } from "../lib/hoaDonTheoChuyen";
 import { invoiceUnitOf } from "../lib/invoice";
 import { ngayCham } from "../lib/oNgay";
 import { taoWorkbookCongNo } from "../lib/congNoExcel";
@@ -119,7 +120,7 @@ export default function TraCuuHoaDon({
   const daLoc = Boolean(tuNgay || denNgay || tuKhoa || loai);
 
   /* ------------------------------------------- hóa đơn thay thế */
-  /** Tờ đang hiệu lực của (đợt × mã BP), kèm dòng hàng hiện tại. */
+  /** Tờ ĐÃ CÓ SỐ của (đợt × mã BP), kèm dòng hàng hiện tại. */
   const toCua = (tu: string, den: string, maBp: string): ToHoaDon | undefined => {
     const ban = nen.daCoSo.find(
       (h) =>
@@ -141,13 +142,15 @@ export default function TraCuuHoaDon({
     [hoaDon],
   );
   const banDangThay = dangThay ? nen.daCoSo.find((h) => h.id === dangThay) : undefined;
-  const toDangThay = banDangThay
-    ? toCua(
-        String(banDangThay.tuNgay).slice(0, 10),
-        String(banDangThay.denNgay).slice(0, 10),
-        banDangThay.maBp || banDangThay.donVi,
-      )
+  /* Lấy ĐÚNG tờ người dùng bấm. Dò lại theo (đợt × mã BP) thì đơn vị có tờ bổ
+     sung cùng khoảng ngày (`-2`) sẽ mở nhầm tờ kia. */
+  const toDangThay: ToHoaDon | undefined = banDangThay
+    ? { ban: banDangThay, dong: nen.theoKhoa.get(banDangThay.id) || [] }
     : undefined;
+  const khoaDangDung = useMemo(
+    () => new Set(hoaDon.filter(hoaDonHieuLuc).map((h) => h.id)),
+    [hoaDon],
+  );
   const ghiChuThayThe = (h: HoaDonDaXuat) =>
     h.biThayTheBoi ? (
       <span className="text-[13px] font-black text-rose-600">
@@ -485,6 +488,7 @@ export default function TraCuuHoaDon({
               key={toDangThay.ban.id}
               goc={toDangThay}
               toCua={toCua}
+              khoaDangDung={khoaDangDung}
               giaoDichTheoId={giaoDichTheoId}
               partners={partners}
               products={products}

@@ -153,17 +153,17 @@ eq("mot don con di duong", b.tong.donChuaXong, 1);
 // Don C (Cau Vang) va don le NG deu hoan tat ma khong co anh nao.
 eq("hai don hoan tat ma thieu anh", b.tong.donThieuAnh, 2);
 
-const donA = b.don.find((d) => d.id === "gA")!;
+const donA = b.don.find((d) => d.id.split("|")[0] === "gA")!;
 eq("don A hai mat hang", donA.soMatHang, 2);
 eq("don A hao hut khong vao san luong", [donA.soLuongLit, donA.haoHut], [103, 0.6]);
 eq("don A da hoan tat", donA.trangThai, "hoan_tat");
 eq("don A co anh", donA.coAnh, true);
 eq("don A giu ghi chu chuyen", donA.ghiChu.includes("Chuyến 1/2"), true);
 
-const donB = b.don.find((d) => d.id === "gB")!;
+const donB = b.don.find((d) => d.id.split("|")[0] === "gB")!;
 eq("don B con di duong", donB.trangThai, "di_duong");
 
-eq("don le van la mot don", b.don.some((d) => d.id === "le1"), true);
+eq("don le van la mot don", b.don.some((d) => d.id.split("|")[0] === "gd:le1"), true);
 
 // Mới nhất lên trước.
 eq(
@@ -487,6 +487,22 @@ eq(
   eq("chi tiet khong gom hao hut", o.chiTiet[0].soLuong, 100);
   // Nhung hao hut van duoc dem o cot rieng cua bo phan.
   eq("hao hut van dem rieng", o.haoHut, 3);
+}
+
+/* Chuyến dời sang điểm bán khác bằng hóa đơn thay thế: mỗi nơi giữ đúng số của mình. */
+{
+  const dc = { ngayGoc: "2026-12-05", lyDo: "", tuDoiTac: "", sangDoiTac: "", chungTuGoc: "cg" };
+  const kq = dungBangBNC({
+    transactions: [
+      tx({ partnerId: "AD0103-1901", referenceGroupId: "cg", quantity: 100 }),
+      tx({ partnerId: "AD0103-1901", referenceGroupId: "tt-1", quantity: -100, dieuChinh: dc }),
+      tx({ partnerId: "AD0103-CV", referenceGroupId: "tt-1", quantity: 100, dieuChinh: dc }),
+    ],
+    products, tuNgay: "", denNgay: "", boPhan: "", tenBoPhan: ten, anhCua,
+  });
+  const cua = (id: string) => kq.theoBoPhan.find((x) => x.partnerId === id);
+  eq("noi cu khong con don", cua("AD0103-1901")?.soDon ?? 0, 0);
+  eq("noi moi du 100", (cua("AD0103-CV")?.soLuongLit ?? 0) + (cua("AD0103-CV")?.soLuongLon ?? 0), 100);
 }
 
 console.log(`\n${pass} DUNG / ${fail} SAI`);

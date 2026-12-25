@@ -19,8 +19,10 @@
  *
  * Phân bổ một dòng (đơn vị u, chuyến m, ngày n) vào tờ:
  *   1. Tờ còn hiệu lực của u có m trong `chuyen`.
- *   2. Dòng ĐIỀU CHỈNH (hóa đơn thay thế / điều chỉnh công nợ cũ): tờ của u
- *      có khoảng chứa n — chuyến dời sang đơn vị đã có tờ đợt đó.
+ *   2. Dòng điều chỉnh công nợ KIỂU CŨ (không có chuyến gốc): tờ của u có
+ *      khoảng chứa n. Dòng của hóa đơn thay thế thì có chuyến gốc, và tờ của
+ *      đơn vị nhận đã ghi chuyến đó (bước 1) — không có trong tờ nào nghĩa là
+ *      chưa xuất, đừng nhét vào một tờ đã phát hành chỉ vì trùng ngày.
  *   3. Tờ CŨ của u (chưa có `chuyen`) có khoảng chứa n.
  *   Không khớp → chưa xuất.
  */
@@ -133,7 +135,7 @@ export function phanBoGiaoDich(
     const n = ngay10(t.date);
     let id = theoChuyen.get(`${u}|${maChuyenHoaDon(t)}`);
     const ds = theoDonVi.get(u) || [];
-    if (!id && t.dieuChinh) id = ds.find((h) => trongKhoang(h, n))?.id;
+    if (!id && t.dieuChinh && !t.dieuChinh.chungTuGoc) id = ds.find((h) => trongKhoang(h, n))?.id;
     if (!id) id = ds.find((h) => !Array.isArray(h.chuyen) && trongKhoang(h, n))?.id;
     if (!id) {
       chuaXuat.push(t);
@@ -228,6 +230,22 @@ export interface ChuyenChuaXuat {
    * lùi ngày sau khi tờ đó đã xuất. Báo ra để người làm biết là hóa đơn bổ sung.
    */
   nhapSau?: { soHoaDon: string; nhanDot: string };
+  /**
+   * Số dòng của CÙNG chuyến còn đang đi đường. Xuất hóa đơn lúc này thì phần
+   * xác nhận sau sẽ chui vào tờ đã phát hành, nên chưa cho chọn.
+   */
+  conDiDuong?: number;
+}
+
+/** Mã chuyến → số dòng xuất còn đang đi đường. */
+export function chuyenConDiDuong(transactions: readonly Transaction[]): Map<string, number> {
+  const m = new Map<string, number>();
+  transactions.forEach((t) => {
+    if (t.type !== "OUT" || t.status !== "in_transit") return;
+    const ma = maChuyenHoaDon(t);
+    m.set(ma, (m.get(ma) || 0) + 1);
+  });
+  return m;
 }
 
 export function chuyenChuaXuat(
@@ -235,6 +253,8 @@ export function chuyenChuaXuat(
   products: Product[],
   partners: Partner[],
   hoaDon: HoaDonGhiNhan[],
+  /** Từ `chuyenConDiDuong`. Không truyền thì không đánh dấu. */
+  diDuong: ReadonlyMap<string, number> = new Map(),
 ): ChuyenChuaXuat[] {
   const doiTac = new Map(partners.map((p) => [p.id, p]));
   const sanPham = new Map(products.map((p) => [p.id, p]));
@@ -281,6 +301,7 @@ export function chuyenChuaXuat(
     .map((c) => ({ ...c, dong: c.dong.filter((x) => Math.abs(x.soLuong) > 1e-9) }))
     // Chuyến cộng lại bằng 0 (dời hết sang đơn vị khác) không còn gì để xuất.
     .filter((c) => c.dong.length > 0)
+    .map((c) => (diDuong.has(c.ma) ? { ...c, conDiDuong: diDuong.get(c.ma) } : c))
     .map((c) => {
       const to = hl.find(
         (h) =>
@@ -359,6 +380,13 @@ export function chuyenBoSungCuaTo(
 /*  LẬP TỜ MỚI TỪ CÁC CHUYẾN ĐÃ CHỌN                                    */
 /* ------------------------------------------------------------------ */
 
+/** Khoá chưa có tờ còn hiệu lực nào giữ: `goc`, rồi `goc-2`, `goc-3`… */
+export function khoaConTrong(goc: string, dangDung: ReadonlySet<string>): string {
+  let id = goc;
+  for (let i = 2; dangDung.has(id); i += 1) id = `${goc}-${i}`;
+  return id;
+}
+
 /**
  * Mỗi đơn vị (mã BP) một tờ; khoảng ngày = ngày sớm nhất → muộn nhất của các
  * chuyến chọn. Khoá như cũ (`khoaHoaDon`); trùng một tờ CÒN HIỆU LỰC (hóa đơn
@@ -385,9 +413,7 @@ export function lapHoaDonMoi(
       const ngays = ds.map((c) => c.ngay).sort();
       const tuNgay = ngays[0];
       const denNgay = ngays[ngays.length - 1];
-      const goc = khoaHoaDon(tuNgay, denNgay, khoaDv, bam);
-      let id = goc;
-      for (let i = 2; dangDung.has(id); i += 1) id = `${goc}-${i}`;
+      const id = khoaConTrong(khoaHoaDon(tuNgay, denNgay, khoaDv, bam), dangDung);
       dangDung.add(id);
       ra.push({
         id,
@@ -457,6 +483,50 @@ export function bangTuDong(dong: DongCongNo[]): BangCongNo {
     soHoaDonTiepTheo: 0,
     chuaCoSoThat: 0,
   };
+}
+
+/**
+ * Tiền tố đang dùng, vd `C26TKB#`: lấy theo tờ có ngày hóa đơn MỚI NHẤT. Sang
+ * năm ký hiệu hóa đơn đổi, điền số đầu tiên của năm mới là gợi ý chạy theo.
+ */
+export function tienToHoaDon(hoaDon: HoaDonGhiNhan[], macDinh: string): string {
+  let ngay = "";
+  let kq = macDinh;
+  hoaDon.forEach((h) => {
+    const m = /^(.*\D)\d+$/.exec(String(h.soHoaDon || "").trim());
+    const n = ngay10(h.ngayHoaDon);
+    if (m && n >= ngay) {
+      ngay = n;
+      kq = m[1];
+    }
+  });
+  return kq;
+}
+
+/**
+ * Số hóa đơn bị dùng hai lần: trùng trong lượt đang lưu, hoặc trùng một tờ khác
+ * đã ghi (kể cả tờ đã bị thay thế). Rỗng = không trùng.
+ */
+export function soHoaDonTrung(
+  sapLuu: readonly Pick<HoaDonGhiNhan, "id" | "soHoaDon">[],
+  tatCa: readonly HoaDonGhiNhan[],
+): string[] {
+  const chuan = (s: unknown) => String(s || "").trim().toUpperCase();
+  const dangLuu = new Set(sapLuu.map((h) => h.id));
+  const daCo = new Set(
+    tatCa.flatMap((h) => [
+      ...(dangLuu.has(h.id) ? [] : [chuan(h.soHoaDon)]),
+      ...(h.thayTheCho || []).map((x) => chuan(x.soHoaDon)),
+    ]),
+  );
+  const trung = new Set<string>();
+  sapLuu.forEach((h) => {
+    const s = chuan(h.soHoaDon);
+    if (!s) return;
+    if (daCo.has(s)) trung.add(h.soHoaDon.trim());
+    daCo.add(s);
+  });
+  return [...trung];
 }
 
 /**

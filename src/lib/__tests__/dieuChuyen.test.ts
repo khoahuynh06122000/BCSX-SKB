@@ -729,5 +729,19 @@ eq(
   eq("tieu de dung chu viet suy tu ten", f.dong.find((d) => d.partnerId === "AD0103-QUANMOI")?.tieuDe.startsWith("ĐC Bia QUÁN MỚI"), true);
 }
 
+/* ---- Hóa đơn thay thế: phần giảm phải trừ vào chuyến gốc ---- */
+{
+  const sp = INITIAL_PRODUCTS.find((p) => p.materialCode && p.category !== "Lon")!;
+  const g = (o: Record<string, unknown>) =>
+    ({ type: "OUT", status: "completed", productId: sp.id, productName: sp.name, category: sp.category, partnerName: "", date: "2026-12-05T08:00:00.000Z", ...o }) as never;
+  const goc = g({ id: "g1", partnerId: "AD0103-LHB", referenceGroupId: "c1", quantity: 100 });
+  const dc = (o: Record<string, unknown>) => g({ referenceGroupId: "tt-1", dieuChinh: { ngayGoc: "2026-12-05", lyDo: "", chungTuGoc: "c1" }, ...o });
+  const lam = (ds: never[]) => dungFileDieuChuyen({ transactions: ds, products: INITIAL_PRODUCTS, tuNgay: "", denNgay: "" });
+  eq("giam 30: mot dong 70", lam([goc, dc({ id: "d1", partnerId: "AD0103-LHB", quantity: -30 })]).dong.map((d) => d.soLuong), [70]);
+  const doi = lam([goc, dc({ id: "d2", partnerId: "AD0103-LHB", quantity: -100 }), dc({ id: "d3", partnerId: "AD0103-CV", quantity: 100 })]);
+  eq("doi diem ban: chi con diem moi", doi.dong.map((d) => [d.partnerId, d.soLuong]), [["AD0103-CV", 100]]);
+  eq("doi diem ban: mot chuyen", doi.soDon, 1);
+}
+
 console.log(`\n${pass} DUNG / ${fail} SAI`);
 process.exit(fail > 0 ? 1 : 0);

@@ -7,7 +7,7 @@
 import type { Partner, Product, Transaction } from "../../types";
 import { stableHash } from "../hash";
 import { khoaHoaDon, type HoaDonGhiNhan } from "../hoaDon";
-import {
+import { soHoaDonTrung, tienToHoaDon, khoaConTrong, chuyenConDiDuong,
   chuyenBoSungCuaTo,
   bangCuaToMoi,
   chuyenChuaXuat,
@@ -187,6 +187,38 @@ eq("tra cuu #313 khong co 206 L Wings", tongSL(kq.hoaDon.find((h) => h.soHoaDon 
   eq("ghi so to cu", bs[0]?.soHoaDonCu, "C26TKB#00000313");
   eq("ngay chuyen nhap sau", bs[0]?.ngay, "2026-11-25");
   eq("to #313 khong bi bao", chuyenBoSungCuaTo(hd1[0], pb1.theoHoaDon.get(hd1[0].id) || [], hd1, products).length, 0);
+}
+
+/* ---------- 11. Kiểm toàn app 25/12/2026 ---------- */
+{
+  const to = (id: string, maBp: string, donVi: string, them: Partial<HoaDonGhiNhan>): HoaDonGhiNhan =>
+    ({ id, tuNgay: "2026-12-01", denNgay: "2026-12-10", maBp, donVi, soHoaDon: "", ngayHoaDon: "", ...them }) as HoaDonGhiNhan;
+  // Hàng dời sang bằng hóa đơn thay thế không tự chui vào tờ khác của đơn vị nhận.
+  const spaId = partners.find((p) => p.sapCode === "AA0101")!.id;
+  const doi = gd({ id: "tt1", partnerId: spaId, quantity: 50, date: "2026-12-05T08:00:00.000Z", referenceGroupId: "tt-x",
+    dieuChinh: { ngayGoc: "2026-12-05", lyDo: "", chungTuGoc: "chuyen-goc" } } as Partial<Transaction>);
+  const daPhatHanh = [to("hd-spa9", "AA0101", "SPA", { soHoaDon: "C26TKB#00000400", ngayKetXuat: "2026-12-11", chuyen: ["khac"] })];
+  eq("hang doi sang nam o Chua xuat", phanBoGiaoDich([doi], partners, daPhatHanh).chuaXuat.length, 1);
+  eq("to nhan co ghi chuyen thi vao to", phanBoGiaoDich([doi], partners, [{ ...daPhatHanh[0], chuyen: ["chuyen-goc"] }]).chuaXuat.length, 0);
+  const kieuCu = { ...doi, dieuChinh: { ngayGoc: "2026-12-05", lyDo: "" } } as Transaction;
+  eq("dieu chinh kieu cu van theo khoang ngay", phanBoGiaoDich([kieuCu], partners, daPhatHanh).chuaXuat.length, 0);
+
+  // Chuyến còn dòng đi đường thì bị đánh dấu.
+  const a = gd({ id: "x1", partnerId: spaId, productId: products[0].id, quantity: 20, referenceGroupId: "cx", date: "2026-12-20T08:00:00.000Z" });
+  const b = { ...a, id: "x2", status: "in_transit" } as Transaction;
+  const dd = chuyenConDiDuong([a, b]);
+  eq("dem dong di duong", dd.get("cx"), 1);
+  eq("chuyen bi danh dau", chuyenChuaXuat([a], products, partners, [], dd)[0].conDiDuong, 1);
+  eq("chuyen xong thi khong", chuyenChuaXuat([a], products, partners, [], chuyenConDiDuong([a]))[0].conDiDuong, undefined);
+
+  // Mã tờ, tiền tố, số trùng.
+  eq("ma con trong", [khoaConTrong("g", new Set()), khoaConTrong("g", new Set(["g", "g-2"]))], ["g", "g-3"]);
+  const so = [to("1", "A", "A", { soHoaDon: "C26TKB#00000320", ngayHoaDon: "2026-12-31" }), to("2", "B", "B", { soHoaDon: "C27TKB#00000001", ngayHoaDon: "2027-01-02" })];
+  eq("tien to theo to moi nhat", [tienToHoaDon(so, "X#"), tienToHoaDon([], "X#")], ["C27TKB#", "X#"]);
+  eq("so ke tiep cua nam moi", soGoiYKeTiep(so, "C27TKB#"), 2);
+  eq("trung voi to khac", soHoaDonTrung([{ id: "3", soHoaDon: "c26tkb#00000320" }], so), ["c26tkb#00000320"]);
+  eq("trung trong luot luu", soHoaDonTrung([{ id: "3", soHoaDon: "N1" }, { id: "4", soHoaDon: "N1" }], so), ["N1"]);
+  eq("sua chinh no thi khong trung", soHoaDonTrung([{ id: "1", soHoaDon: "C26TKB#00000320" }], so), []);
 }
 
 console.log(`\n${pass} DUNG / ${fail} SAI`);

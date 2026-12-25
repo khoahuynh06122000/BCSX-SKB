@@ -320,7 +320,7 @@ export function dungTepSap(input: DungTepSapInput): TepSap {
     dat("COPA_PRCTR", chu(c.profitCenter));
     dat("PRCTR", chu(c.profitCenter));
     dat("SGTXT", chu(tieuDe));
-    if (opt.soLuong !== undefined) dat("MENGE", so(opt.soLuong));
+    if (opt.soLuong !== undefined) dat("MENGE", so(Math.round(opt.soLuong * 1000) / 1000));
     if (opt.dvt) dat("MEINS", chu(opt.dvt));
     return o;
   };

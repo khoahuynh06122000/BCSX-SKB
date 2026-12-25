@@ -16,10 +16,13 @@ import {
   bangTuDong,
   chuyenBoSungCuaTo,
   chuyenChuaXuat,
+  chuyenConDiDuong,
   dongTheoHoaDon,
   hoaDonHieuLuc,
   lapHoaDonMoi,
   soGoiYKeTiep,
+  soHoaDonTrung,
+  tienToHoaDon,
   type ChuyenChuaXuat,
 } from "../lib/hoaDonTheoChuyen";
 import { dotTuHoaDon } from "../lib/traCuuHoaDon";
@@ -76,7 +79,10 @@ interface Props {
   phan?: "chua" | "da";
   /** Hóa đơn đã ghi (tờ bị thay thế đã lọc bỏ ở nơi gọi). */
   hoaDon: HoaDonGhiNhan[];
-  onSaveHoaDon: (ds: HoaDonGhiNhan[]) => Promise<void>;
+  /** Mọi tờ, kể cả tờ đã bị thay thế — để số hóa đơn mới không trùng số cũ. */
+  tatCaHoaDon: HoaDonGhiNhan[];
+  /** Trả `true` khi đã lưu. Không truyền = vai trò chỉ xem. */
+  onSaveHoaDon?: (ds: HoaDonGhiNhan[]) => Promise<boolean>;
   /** Ghi một lần điều chỉnh công nợ. Không truyền = vai trò chỉ xem. */
   onGhiDieuChinh?: (dong: DongGhiDieuChinh[]) => Promise<boolean>;
   /** Xoá một lần điều chỉnh (cả cặp). Chỉ admin. */
@@ -106,11 +112,12 @@ export default function DebtExport({
   products,
   partners,
   hoaDon,
+  tatCaHoaDon,
   onSaveHoaDon,
   onGhiDieuChinh,
   onXoaDieuChinh,
 }: Props) {
-  const [tienTo] = useState("C26TKB#");
+  const tienTo = useMemo(() => tienToHoaDon(hoaDon, "C26TKB#"), [hoaDon]);
   /** Đang dựng tệp TEMPLATE. Chặn bấm hai lần vì phải tải tệp mẫu về trước. */
   const [dangTaiSap, setDangTaiSap] = useState(false);
 
@@ -120,8 +127,8 @@ export default function DebtExport({
     [transactions, products, partners, hoaDon],
   );
   const dsChuyen = useMemo(
-    () => chuyenChuaXuat(phanBo.chuaXuat, products, partners, hoaDon),
-    [phanBo, products, partners, hoaDon],
+    () => chuyenChuaXuat(phanBo.chuaXuat, products, partners, hoaDon, chuyenConDiDuong(transactions)),
+    [phanBo, products, partners, hoaDon, transactions],
   );
 
   /* ---------------- Thẻ "Chưa xuất": lọc + chọn ---------------- */
@@ -154,10 +161,12 @@ export default function DebtExport({
 
   /** Chỉ những chuyến còn trong danh sách — chọn rồi mà chuyến đã xuất ở máy khác thì tự rơi ra. */
   const chuyenChon = useMemo(
-    () => dsChuyen.filter((c) => chon.has(c.khoa)),
+    () => dsChuyen.filter((c) => chon.has(c.khoa) && !c.conDiDuong),
     [dsChuyen, chon],
   );
-  const hetHienDaChon = hienRa.length > 0 && hienRa.every((c) => chon.has(c.khoa));
+  /** Chuyến còn dòng đang đi đường thì chưa chọn được: xác nhận giao xong đã. */
+  const chonDuoc = hienRa.filter((c) => !c.conDiDuong);
+  const hetHienDaChon = chonDuoc.length > 0 && chonDuoc.every((c) => chon.has(c.khoa));
   const doiChon = (k: string) =>
     setChon((s) => {
       const t = new Set(s);
@@ -168,8 +177,8 @@ export default function DebtExport({
   const chonHetHien = () =>
     setChon((s) => {
       const t = new Set(s);
-      if (hetHienDaChon) hienRa.forEach((c) => t.delete(c.khoa));
-      else hienRa.forEach((c) => t.add(c.khoa));
+      if (hetHienDaChon) chonDuoc.forEach((c) => t.delete(c.khoa));
+      else chonDuoc.forEach((c) => t.add(c.khoa));
       return t;
     });
 
@@ -286,10 +295,16 @@ export default function DebtExport({
       alert("Không có ô nào thay đổi.");
       return;
     }
+    const trung = soHoaDonTrung(ds, tatCaHoaDon);
+    if (trung.length) {
+      alert(`Số hóa đơn bị trùng: ${trung.join(", ")}.\n\nMỗi tờ một số riêng. Kiểm lại rồi lưu. Chưa lưu gì.`);
+      return;
+    }
+    if (!onSaveHoaDon) return;
     setDangLuu(true);
     try {
-      await onSaveHoaDon(ds);
-      setNhap({});
+      // Lưu hỏng thì giữ nguyên số đang gõ để bấm lại.
+      if (await onSaveHoaDon(ds)) setNhap({});
     } finally {
       setDangLuu(false);
     }
@@ -312,6 +327,7 @@ export default function DebtExport({
     chuyen: [],
   });
   const boKetXuat = async (d: ToDaXuat) => {
+    if (!onSaveHoaDon) return;
     if (d.soDaGhi) {
       alert(
         `Tờ ${d.donVi} đã có số hóa đơn ${d.soDaGhi} — không đưa về "chưa xuất" được.\n\n` +
@@ -330,7 +346,7 @@ export default function DebtExport({
   };
   const boNhieuKetXuat = async (ds: ToDaXuat[]) => {
     const bo = ds.filter((d) => !d.soDaGhi);
-    if (!bo.length) return;
+    if (!bo.length || !onSaveHoaDon) return;
     if (
       !window.confirm(
         `Bỏ ${bo.length} tờ đang chờ điền số hóa đơn?\n\n` +
@@ -397,7 +413,7 @@ export default function DebtExport({
    * kẻ ô, tô màu, gộp ô, vùng in, tên sheet còn nguyên.
    */
   const taiTepSap = async () => {
-    if (!tepSap.oDong.length || dangTaiSap) return;
+    if (!tepSap.oDong.length || dangTaiSap || !onSaveHoaDon) return;
     const lech = kiemCanChungTu(tepSap);
     if (lech.length) {
       alert(
@@ -449,17 +465,18 @@ export default function DebtExport({
         MUC_BO,
       );
 
+      /*
+       * TỆP DỰNG XONG, GHI TỜ ĐƯỢC RỒI MỚI ĐƯA TỆP: mỗi đơn vị một tờ, mang
+       * đúng danh sách chuyến vừa kết xuất. Đưa tệp trước mà ghi hỏng thì tệp
+       * đã nằm trong máy, các chuyến vẫn ở "Chưa xuất" và bị xuất lần hai.
+       */
+      if (!(await onSaveHoaDon(lapHoaDonMoi(chuyenChon, hoaDon, stableHash, new Date().toISOString()))))
+        return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `TEMPLATE xuat hoa don ${ngayChungTu}.xlsx`;
       a.click();
       URL.revokeObjectURL(a.href);
-
-      /*
-       * TẢI XONG MỚI GHI TỜ: mỗi đơn vị một tờ, mang đúng danh sách chuyến
-       * vừa kết xuất. Các chuyến rời thẻ này sang "Đã xuất · chờ điền số".
-       */
-      await onSaveHoaDon(lapHoaDonMoi(chuyenChon, hoaDon, stableHash, new Date().toISOString()));
       setChon(new Set());
     } catch (e) {
       alert(`Không tạo được tệp TEMPLATE: ${e instanceof Error ? e.message : String(e)}`);
@@ -622,7 +639,8 @@ export default function DebtExport({
                     >
                       <input
                         type="checkbox"
-                        checked={chon.has(c.khoa)}
+                        checked={chon.has(c.khoa) && !c.conDiDuong}
+                        disabled={!!c.conDiDuong}
                         onChange={() => doiChon(c.khoa)}
                         className="w-5 h-5 mt-0.5 shrink-0"
                       />
@@ -638,6 +656,11 @@ export default function DebtExport({
                           {c.donVi !== c.noiNhan && `, hóa đơn cho ${c.donVi}`}
                         </span>
                         <span className="block mt-1 text-sm text-slate-600">{soLuongDong(c)}</span>
+                        {c.conDiDuong && (
+                          <span className="block mt-1 text-sm font-semibold text-amber-800">
+                            Còn {c.conDiDuong} dòng đang đi đường. Xác nhận giao xong mới xuất được.
+                          </span>
+                        )}
                         {c.nhapSau && (
                           <span className="block mt-1 text-sm font-semibold text-rose-700 dark:text-rose-400">
                             Nhập sau khi đã xuất{c.nhapSau.soHoaDon ? ` ${c.nhapSau.soHoaDon}` : ""}, đợt {c.nhapSau.nhanDot}
@@ -676,9 +699,10 @@ export default function DebtExport({
                   {hienRa.map((c) => (
                     <tr
                       key={c.khoa}
-                      onClick={() => doiChon(c.khoa)}
+                      onClick={() => !c.conDiDuong && doiChon(c.khoa)}
                       className={cn(
-                        "border-t border-slate-100 text-[13px] font-bold text-slate-600 cursor-pointer",
+                        "border-t border-slate-100 text-[13px] font-bold text-slate-600",
+                        c.conDiDuong ? "cursor-not-allowed" : "cursor-pointer",
                         chon.has(c.khoa) ? "bg-amber-50" : "hover:bg-slate-50",
                         c.nhapSau && "bg-rose-50/60",
                       )}
@@ -686,7 +710,8 @@ export default function DebtExport({
                       <td className="px-3 py-2.5">
                         <input
                           type="checkbox"
-                          checked={chon.has(c.khoa)}
+                          checked={chon.has(c.khoa) && !c.conDiDuong}
+                          disabled={!!c.conDiDuong}
                           onChange={() => doiChon(c.khoa)}
                           onClick={(e) => e.stopPropagation()}
                           className="w-4 h-4"
@@ -697,6 +722,11 @@ export default function DebtExport({
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         {c.noiNhan}
+                        {c.conDiDuong && (
+                          <span className="block text-[13px] font-semibold text-amber-800">
+                            Còn {c.conDiDuong} dòng đang đi đường, xác nhận giao xong mới xuất được
+                          </span>
+                        )}
                         {c.nhapSau && (
                           <span className="block text-[13px] font-black text-rose-600">
                             Nhập sau khi đã xuất{c.nhapSau.soHoaDon ? ` ${c.nhapSau.soHoaDon}` : ""} · đợt {c.nhapSau.nhanDot}
@@ -836,14 +866,14 @@ export default function DebtExport({
               )}
 
               <div className="flex gap-2 flex-wrap">
-                <button
+                {onSaveHoaDon && <button
                   onClick={taiTepSap}
                   disabled={dangTaiSap || !tepSap.oDong.length}
                   className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-[12px] font-black hover:brightness-125 transition-all flex items-center gap-2 disabled:opacity-50"
                 >
                   <Download className="w-4 h-4" />
                   {dangTaiSap ? "Đang dựng tệp..." : `Tải tệp TEMPLATE (${tepSap.tong.soChungTu} chứng từ)`}
-                </button>
+                </button>}
                 <button
                   onClick={handleDownload}
                   className="px-4 py-2.5 rounded-xl bg-primary text-white text-[12px] font-black hover:brightness-110 transition-all flex items-center gap-2"
@@ -851,10 +881,10 @@ export default function DebtExport({
                   <Download className="w-4 h-4" /> Tải file công nợ ({bangMoi.tong.soDong} dòng)
                 </button>
               </div>
-              <p className="text-[12px] font-bold text-slate-500 leading-relaxed">
+              {onSaveHoaDon && <p className="text-[12px] font-bold text-slate-500 leading-relaxed">
                 Tải tệp TEMPLATE xong là các tờ trên chuyển sang thẻ <strong>Đã xuất hóa đơn</strong> để điền số. Bấm
                 nhầm thì ở thẻ đó có nút <strong>Đưa về chưa xuất</strong> (khi tờ chưa có số).
-              </p>
+              </p>}
             </div>
           )}
         </div>
@@ -916,14 +946,14 @@ export default function DebtExport({
                     ) : undefined,
                   };
                 })}
-                onSua={(khoa, truong, giaTri) => suaO(khoa, truong, giaTri)}
+                onSua={onSaveHoaDon && ((khoa, truong, giaTri) => suaO(khoa, truong, giaTri))}
                 goiYSo={(khoa) => dsTo.find((x) => x.khoa === khoa)?.soGoiY || ""}
-                onBo={(khoa) => {
+                onBo={onSaveHoaDon && ((khoa) => {
                   const d = dsTo.find((x) => x.khoa === khoa);
                   if (d) void boKetXuat(d);
-                }}
+                })}
               />
-              <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex gap-2 justify-end flex-wrap">
+              {onSaveHoaDon && <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex gap-2 justify-end flex-wrap">
                 {toChoDien.length > 0 && (
                   <button
                     onClick={() => boNhieuKetXuat(toChoDien)}
@@ -945,7 +975,7 @@ export default function DebtExport({
                 >
                   {dangLuu ? "Đang lưu..." : "Lưu số hóa đơn"}
                 </button>
-              </div>
+              </div>}
             </>
           )}
         </div>
