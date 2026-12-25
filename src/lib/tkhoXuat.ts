@@ -247,6 +247,8 @@ export function toTkhoNumber(cell: any): number {
  * liệu thế kỷ trước.
  */
 export function parseTkhoDate(cell: any): string | null {
+  const that = ngayThatCuaExcel(cell);
+  if (that) return that;
   const s = S(cell);
   if (!s) return null;
   const m = s.match(/^(\d{1,2})[.\/-]+(\d{1,2})[.\/-]+(\d{2,4})$/);
@@ -257,6 +259,20 @@ export function parseTkhoDate(cell: any): string | null {
   if (y < 100) y += 2000;
   if (d < 1 || d > 31 || mo < 1 || mo > 12) return null;
   return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+/**
+ * Ô kiểu NGÀY thật của Excel: đọc thô ra số thứ tự ngày (46235 = 01/08/2026),
+ * không phải chuỗi "01.08.26". Bỏ qua thì cả cột đó mất ngày, và số của nó dồn
+ * sang ngày của cột đứng trước. Chỉ nhận khoảng 2020–2050 để khỏi lẫn số lượng.
+ */
+function ngayThatCuaExcel(cell: unknown): string | null {
+  let ms: number;
+  if (cell instanceof Date) ms = Date.UTC(cell.getFullYear(), cell.getMonth(), cell.getDate());
+  else if (typeof cell === "number" && Number.isInteger(cell) && cell >= 43831 && cell <= 55153)
+    ms = (cell - 25569) * 86400000;
+  else return null;
+  return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : null;
 }
 
 /**
@@ -327,12 +343,9 @@ export function parseTkhoXuat(
   if (hRow < 0) {
     for (let r = 0; r < Math.min(rows.length, 8) && hRow < 0; r++) {
       const row = rows[r] || [];
-      for (let c = 0; c < row.length; c++) {
-        if (parseTkhoDate(row[c])) {
-          hRow = r;
-          break;
-        }
-      }
+      // Một con số lẻ loi có thể là tổng lít chứ không phải ngày: cần từ hai ô.
+      const coNgay = row.filter((o) => parseTkhoDate(o));
+      if (coNgay.some((o) => typeof o !== "number") || coNgay.length > 1) hRow = r;
     }
     if (hRow < 0) return empty;
 
@@ -747,4 +760,36 @@ export function parseTkhoNhap(
   }
 
   return { sheetName, drafts, thang, totalChecks, tonDauCount, nhapCount };
+}
+
+/**
+ * TỒN ĐẦU KỲ TRONG TỆP ĐÃ NẰM TRONG SỔ CHƯA.
+ *
+ * Tồn đầu tháng 9 chính là tồn cuối tháng 8. App đã có sổ tháng 8 mà nạp thêm
+ * dòng tồn đầu tháng 9 là cộng số dư đó HAI LẦN.
+ *
+ * `thua`: mặt hàng đã có HÀNG VÀO (nhập / tồn đầu) trước ngày đó, hoặc đã khai
+ * tồn đầu đúng ngày đó → bỏ dòng tồn đầu trong tệp. Chỉ có dòng xuất thì số dư
+ * chưa hề nằm trong sổ, phải nạp. Dòng tồn đầu đã nạp từ chính tệp này thì ghi
+ * đè như cũ, không xét lại.
+ * `nguoc`: app đang giữ tồn đầu của một ngày SAU (nạp tháng sau trước, tháng
+ * trước sau) → phải gỡ tồn đầu kia trước, không tự xử được.
+ */
+export function xetTonDau(
+  drafts: readonly TkhoNhapDraft[],
+  daCo: readonly { id?: string; type: string; productId: string; date: string }[],
+  khoa: (d: TkhoNhapDraft) => string,
+): { thua: TkhoNhapDraft[]; nguoc: TkhoNhapDraft[] } {
+  const thua: TkhoNhapDraft[] = [];
+  const nguoc: TkhoNhapDraft[] = [];
+  drafts.forEach((d) => {
+    if (d.type !== "OPENING") return;
+    const ma = khoa(d);
+    if (daCo.some((t) => t.id === ma)) return;
+    const vao = daCo.filter((t) => t.productId === d.productId && (t.type === "IN" || t.type === "OPENING"));
+    const ngay = (t: { date: string }) => String(t.date).slice(0, 10);
+    if (vao.some((t) => ngay(t) < d.dateKey || (t.type === "OPENING" && ngay(t) === d.dateKey))) thua.push(d);
+    else if (vao.some((t) => t.type === "OPENING")) nguoc.push(d);
+  });
+  return { thua, nguoc };
 }

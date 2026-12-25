@@ -32,7 +32,7 @@ import {
 import { isoSangVn } from "../lib/oNgay";
 import ONgay from "./ONgay";
 import DuyetPhieu from "./DuyetPhieu";
-import { ThanhThe } from "./GiaoDien";
+import { OSoGon, ThanhThe } from "./GiaoDien";
 import { SoLieuDanhGia, SoLieuGiaoBia, SoLieuKiemKeBon } from "./SoLieuXuong";
 
 export type QuanLyXuongSubTab =
@@ -431,12 +431,9 @@ export default function QuanLyXuongPanel({
                           </td>
                           <td className="py-2 px-2 font-bold">{p.unit}</td>
                           <td className="py-2 px-2 text-right">
-                            <input
-                              type="number"
-                              min="0"
-                              step="any"
+                            <OSoGon
                               value={o.sl}
-                              onChange={(e) => doiO(p.id, "sl", e.target.value)}
+                              onChange={(_n, chuoi) => doiO(p.id, "sl", chuoi)}
                               placeholder="—"
                               className="w-24 px-2 py-1.5 rounded-lg border border-slate-300 focus:border-amber-500 text-right font-mono font-black tabular-nums outline-none bg-white text-slate-900"
                             />

@@ -213,8 +213,11 @@ import {
 import { DANH_SACH_VAI_TRO, canChuKy, quyenCua, tenVaiTro, vaiTroDeChon } from "./lib/quyen";
 import { bangNghe } from "./lib/bangNghe";
 import { dauCuaLoai } from "./lib/tonKho";
-import type { TkhoNhapDraft } from "./lib/tkhoXuat";
-import { ganKhoaBbgn, type BbgnDraft, dongCuNgoaiTep, tachDongLech } from "./lib/bbgn";
+import { xetTonDau, type TkhoNhapDraft } from "./lib/tkhoXuat";
+import { ganKhoaBbgn, type BbgnDraft, dongCuNgoaiTep, maChuyenTheoTep, tachDongLech } from "./lib/bbgn";
+import { coHaoHut, xetThucNhan } from "./lib/xacNhanDon";
+import { dangChoMa, nhoChoMa, quenChoMa } from "./lib/choMaPin";
+import { xoaBoNhoDanhBa } from "./lib/boNhoDanhBa";
 import DebtExport from "./components/DebtExport";
 import TraCuuHoaDon from "./components/TraCuuHoaDon";
 import DanhBa from "./components/DanhBa";
@@ -253,10 +256,11 @@ import { DaiSucKhoe } from "./components/DaiSucKhoe";
 import { ThanhBen, ThanhDuoi, ThanhTren } from "./components/KhungApp";
 import { NguonTinhTrang } from "./components/BangDuLieu";
 import ViecCuaToi, { type TinhTrangTai } from "./components/ViecCuaToi";
-import { OSo, ThanhThe } from "./components/GiaoDien";
+import { NhacHangNghin, OSo, ThanhThe } from "./components/GiaoDien";
 import ChonMatHang from "./components/ChonMatHang";
+import ManCho from "./components/ManCho";
 import { phieuKyDuoc, phieuODang, tabChinhCua, viecChoLam } from "./lib/viecCuaToi";
-import { chuyenChuaXuat, dongTheoHoaDon } from "./lib/hoaDonTheoChuyen";
+import { chuyenChuaXuat, chuyenConDiDuong, dongTheoHoaDon, hoaDonHieuLuc } from "./lib/hoaDonTheoChuyen";
 import { nguonMoCoi, soPhieuMoCoi } from "./lib/nguonMoCoi";
 import type { KetQuaThayThe } from "./lib/hoaDonThayThe";
 
@@ -453,6 +457,9 @@ const Select = ({ label, options, ...props }: any) => (
 );
 
 // --- Main Application ---
+
+/** Số dòng vẽ thêm mỗi lượt ở bảng nhật ký nhập / xuất. */
+const DONG_MOI_LUOT = 200;
 
 export default function App() {
   const { toggleTheme, isDark } = useTheme();
@@ -709,12 +716,27 @@ export default function App() {
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   // Cac o nhap mat khau / PIN da duoc go bo: viec xac thuc nay do Google lo.
 
+  const gioPhut = (luc: number) =>
+    new Date(luc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  const henTatThongBao = useRef<number | undefined>(undefined);
+  /**
+   * Mất mạng thì không cho lưu: lệnh ghi treo vô hạn, màn hình chờ mãi, và
+   * người dùng tải lại trang rồi nhập lần nữa là thành hai phiếu.
+   */
+  const dangMatMang = (): boolean => {
+    if (typeof navigator === "undefined" || navigator.onLine !== false) return false;
+    alert("Máy đang mất mạng nên chưa lưu gì. Số vừa nhập vẫn còn trên màn hình, có mạng rồi bấm lưu lại.");
+    return true;
+  };
+
   const showNotification = (
     message: string,
     type: "success" | "error" = "success",
   ) => {
     setNotification({ message, type });
-    setTimeout(() => setNotification(null), 3000);
+    // Bỏ hẹn của lần trước, không thì nó tắt luôn thông báo vừa hiện.
+    window.clearTimeout(henTatThongBao.current);
+    henTatThongBao.current = window.setTimeout(() => setNotification(null), 3000);
   };
 
   const [pinUnlocked, setPinUnlocked] = useState(false);
@@ -806,7 +828,9 @@ export default function App() {
       setUser(fbUser.displayName || fbUser.email || "Người dùng");
       const ref = doc(db, "users", uid);
 
-      setQuenPin("");
+      const choMaTu = dangChoMa(uid);
+      setQuenPin(choMaTu ? "ma" : "");
+      if (choMaTu) setGuiMaLuc(gioPhut(choMaTu));
 
       /*
        * BƯỚC 1 — ĐỌC MÁY CHỦ TRỰC TIẾP (KHÔNG DÙNG BẢN ĐỆM KHI ĐANG KHÓA PIN).
@@ -828,8 +852,8 @@ export default function App() {
             const fresh: UserProfile = {
               uid,
               email: emailLower,
-              name: fbUser.displayName || undefined,
-              photoURL: fbUser.photoURL || undefined,
+              ...(fbUser.displayName ? { name: fbUser.displayName } : {}),
+              ...(fbUser.photoURL ? { photoURL: fbUser.photoURL } : {}),
               role: "PENDING",
               createdAt: new Date().toISOString(),
             };
@@ -882,7 +906,16 @@ export default function App() {
         ref,
         (snap) => {
           setLoading(false);
-          if (!snap.exists()) return;
+          const tuBoDem = snap.metadata.fromCache;
+          if (!snap.exists()) {
+            // Admin vừa xoá tài khoản này: khoá màn và dọn dữ liệu trên trang,
+            // không để ngồi xem tiếp số liệu đã tải.
+            if (!tuBoDem && emailLower !== OWNER_EMAIL) {
+              setUserRole("PENDING");
+              khoaMan();
+            }
+            return;
+          }
           const data = snap.data() as UserProfile;
           // Phiên PIN của máy này bị đóng từ nơi khác (đổi PIN ở máy khác, admin
           // cấp lại PIN), hoặc PIN bị khoá vì sai 5 lần ở máy khác: khoá màn ngay, đừng để ngồi ở màn mà lệnh nào cũng hỏng.
@@ -963,6 +996,7 @@ export default function App() {
     setChuKyMau([]);
     setDaTaiChuKyMau(false);
     setDiemBanOverrides([]);
+    xoaBoNhoDanhBa();
   };
 
   useEffect(() => {
@@ -1416,8 +1450,8 @@ export default function App() {
         const fresh: UserProfile = {
           uid: fbUser.uid,
           email: emailLower,
-          name: fbUser.displayName || undefined,
-          photoURL: fbUser.photoURL || undefined,
+          ...(fbUser.displayName ? { name: fbUser.displayName } : {}),
+          ...(fbUser.photoURL ? { photoURL: fbUser.photoURL } : {}),
           role: "PENDING",
           createdAt: new Date().toISOString(),
         };
@@ -1508,6 +1542,7 @@ export default function App() {
     try {
       await datPin(pin, quenPin === "dat");
       setQuenPin("");
+      quenChoMa();
       setTempPinChangeUid(null);
       showNotification("Đã thiết lập mã PIN bảo vệ");
       await chaoVaVaoApp(tStart);
@@ -1628,8 +1663,9 @@ export default function App() {
     try {
       const loi = await guiMaPin();
       if (loi) return setPinError(loi);
-      setGuiMaLuc(new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }));
+      setGuiMaLuc(gioPhut(Date.now()));
       setQuenPin("ma");
+      if (auth.currentUser) nhoChoMa(auth.currentUser.uid);
     } catch (e) {
       setPinError(laLoiMatMang(e) ? "Mất mạng, chưa gửi được mã. Thử lại khi có mạng." : "Chưa gửi được mã. Thử lại sau ít phút.");
     } finally {
@@ -2418,6 +2454,34 @@ export default function App() {
       "tkho-" +
       stableHash([d.dateKey, d.type, d.productId].join("|"));
 
+    const { thua, nguoc } = xetTonDau(
+      drafts,
+      // Nguồn "Nạp Excel tồn kho" có câu hỏi riêng ở dưới.
+      countedTransactions.filter((t) => !t.id?.startsWith("dongbo-")),
+      khoa,
+    );
+    if (nguoc.length) {
+      alert(
+        `${nguoc.length} mặt hàng đang có TỒN ĐẦU KỲ ghi SAU ngày tồn đầu trong tệp (tệp của tháng cũ). ` +
+          "Nạp thêm tệp này là hàng bị cộng hai lần.\n\n" +
+          "Nhờ admin xoá dòng tồn đầu kỳ đó trước, rồi nạp lại. Chưa ghi gì.",
+      );
+      return null;
+    }
+    if (thua.length) {
+      if (
+        !window.confirm(
+          `App đã có sổ của ${thua.length} mặt hàng tới ngày tồn đầu kỳ trong tệp, ` +
+            "nên số dư đó đã nằm trong tồn kho rồi.\n\n" +
+            "OK = nạp tệp, bỏ phần tồn đầu của các mặt hàng này\nCancel = dừng lại, chưa ghi gì",
+        )
+      )
+        return null;
+      const bo = new Set(thua);
+      drafts = drafts.filter((d) => !bo.has(d));
+      if (!drafts.length) return [];
+    }
+
     /*
      * Dòng cùng mã thì lệnh `set` bên dưới GHI ĐÈ thẳng — không xoá trước.
      * Bản cũ xoá rồi ghi lại đúng mã đó: thừa một lượt xoá mỗi dòng, và luật
@@ -2514,7 +2578,9 @@ export default function App() {
         status: "completed",
       };
       batch.set(doc(db, "transactions", id), transaction);
-      loMoi.push({ productId: product.id, quantity: d.quantity, date });
+      // Nạp lại thì dòng cũ đã nằm trong tồn: chỉ phần chênh là hàng mới vào.
+      const daTinh = Number(countedTransactions.find((t) => t.id === id)?.quantity) || 0;
+      loMoi.push({ productId: product.id, quantity: d.quantity - daTinh, date });
       opCount++;
       if (opCount >= CHUNK) {
         await batch.commit();
@@ -2584,7 +2650,7 @@ export default function App() {
     loMoi: { productId: string; quantity: number; date: string }[] = [],
     quaDiDuong: boolean = true,
   ) => {
-    if (!drafts.length || loading) return;
+    if (!drafts.length || loading || dangMatMang()) return;
 
     // Đếm trước số dòng của lần nạp trước sẽ bị ghi đè, để người bấm biết đây
     // là nạp lại hay nạp mới — con số này là khác biệt giữa "cộng thêm" và
@@ -2601,7 +2667,7 @@ export default function App() {
       ),
     ).length;
 
-    const soDon = new Set(drafts.map((d) => `${d.dateKey}|${d.partnerId}`)).size;
+    const soDon = new Set(drafts.map((d) => `${d.dateKey}|${d.partnerId}|${d.cot ?? -1}`)).size;
 
     if (
       !window.confirm(
@@ -2715,7 +2781,6 @@ export default function App() {
       loMoi.forEach((lo) => {
         tonTam.set(lo.productId, (tonTam.get(lo.productId) ?? 0) + lo.quantity);
       });
-      const groupIds = new Map<string, string>();
       let seq = 0;
       let shortfall = 0;
 
@@ -2756,6 +2821,14 @@ export default function App() {
       // điểm bán không còn ghi đè nhau khi tệp nạp lại chỉ có một chuyến.
       const khoaDong = ganKhoaBbgn(drafts, transactions, stableHash);
       let viTri = -1;
+      const khoaChuyen = (d: BbgnDraft) => `${d.dateKey}|${d.partnerId}|${d.cot ?? -1}`;
+      const maChuyenDong = maChuyenTheoTep({
+        dong: drafts.map((d, i) => ({ chuyen: khoaChuyen(d), id: `${khoaDong[i]}-0` })),
+        dongCo: transactions,
+        daHuy: nguonPhieuDaHuy(soPhieu),
+        daXuatHoaDon: new Set(hoaDon.filter(hoaDonHieuLuc).flatMap((h) => h.chuyen || [])),
+        taoMa: (chuyen, tranh) => maChuyenTranhHuy(chuyen, tranh, stableHash),
+      });
 
       // Các chuyến của từng (ngày × đơn vị), xếp theo thứ tự cột trong sheet.
       const chuyenTrongNgay = new Map<string, number[]>();
@@ -2797,8 +2870,9 @@ export default function App() {
         seGhi.add(id);
         if ((Number(drafts[i].haoHut) || 0) > 0) seGhi.add(`${k}-hao-0`);
         const cu = transactions.find((x) => x.id === id);
+        // Không xét người nạp có tích "Đơn đi đường" hay không: bỏ tích mà ghi
+        // lại thì số thực nhận và dòng hao hụt lúc xác nhận bị đè mất.
         if (
-          quaDiDuong &&
           cu?.status === "completed" &&
           cu.productId === drafts[i].productId &&
           Number(cu.originalQuantity ?? cu.quantity) === Number(drafts[i].quantity)
@@ -2889,12 +2963,7 @@ export default function App() {
         // MỘT CHUYẾN GIAO LÀ MỘT ĐƠN. Cột trong sheet chính là chuyến: cùng
         // ngày mà một điểm bán nhận hai chuyến thì sheet ghi hai cột, và đó là
         // hai biên bản riêng, hai lần ký riêng — phải tải được ảnh riêng.
-        const groupKey = `${d.dateKey}|${d.partnerId}|${d.cot ?? -1}`;
-        if (!groupIds.has(groupKey)) {
-          // Mã của phiếu đã hủy thì lấy mã mới, không thì đơn bị ẩn và không có số.
-          groupIds.set(groupKey, maChuyenTranhHuy(groupKey, nguonPhieuDaHuy(soPhieu), stableHash));
-        }
-        const referenceGroupId = groupIds.get(groupKey)!;
+        const referenceGroupId = maChuyenDong[viTri];
 
         /*
          * Đánh số chuyến khi một điểm bán nhận nhiều lần trong cùng ngày.
@@ -3038,9 +3107,9 @@ export default function App() {
         string,
         { documentDate: string; donVi: string; soDong: number; soLuong: number }
       >();
-      drafts.forEach((d) => {
+      drafts.forEach((d, i) => {
         if (!products.some((p) => p.id === d.productId)) return;
-        const nguon = groupIds.get(`${d.dateKey}|${d.partnerId}|${d.cot ?? -1}`);
+        const nguon = maChuyenDong[i];
         if (!nguon || bangSo.has(`XUAT|${nguon}`)) return;
         const cu = donCanSo.get(nguon) || {
           documentDate: d.dateKey,
@@ -3173,6 +3242,7 @@ export default function App() {
    * Xem `src/lib/hoaDonThayThe.ts`.
    */
   const handleThayTheHoaDon = async (kq: KetQuaThayThe): Promise<boolean> => {
+    if (dangMatMang()) return false;
     try {
       const batch = writeBatch(db);
       for (const d of kq.giaoDich) {
@@ -3235,8 +3305,8 @@ export default function App() {
     }
   };
 
-  const handleSaveHoaDon = async (ds: HoaDonGhiNhan[]) => {
-    if (!ds.length) return;
+  const handleSaveHoaDon = async (ds: HoaDonGhiNhan[]): Promise<boolean> => {
+    if (!ds.length || dangMatMang()) return false;
     try {
       const batch = writeBatch(db);
       const luc = new Date().toISOString();
@@ -3252,9 +3322,11 @@ export default function App() {
         );
       });
       await batch.commit();
-      showNotification(`Đã lưu ${ds.length} số hóa đơn`);
+      showNotification(`Đã lưu ${ds.length} tờ hóa đơn`);
+      return true;
     } catch (e) {
       alert(handleFirestoreError(e, OperationType.WRITE, "hoa_don"));
+      return false;
     }
   };
 
@@ -4072,6 +4144,8 @@ export default function App() {
    * lấy nhóm của bộ phận đang chọn, để mở lại đơn cũ là thấy đúng nhóm.
    */
   const [nhomBNCChon, setNhomBNCChon] = useState<MaNhomBNC | "">("");
+  /** Đổi sau mỗi lần lưu để bảng nhập nhanh trắng lại, khỏi trình hai lần. */
+  const [lanLuuNhap, setLanLuuNhap] = useState(0);
   const nhomBNCDangChon: MaNhomBNC | "" =
     nhomBNCChon || nhomCuaBoPhan(newTransaction.partnerId) || "";
 
@@ -4081,7 +4155,9 @@ export default function App() {
       items: [
         ...prev.items,
         {
-          productId: products[0]?.id || "",
+          // Nút ghi "cùng loại bia": lấy loại của dòng cuối, đừng lấy loại đầu
+          // danh mục (từng ghi nhầm hàng sang Eclipse).
+          productId: [...prev.items].reverse().find((i) => i.productId)?.productId || "",
           quantity: 0,
         },
       ],
@@ -4339,12 +4415,17 @@ export default function App() {
     const nhom = new Set(
       group.map((t) => t.referenceGroupId).filter((x): x is string => !!x),
     );
+    // Đơn đã xác nhận MỘT PHẦN thì hao hụt của phần đã giao phải ở lại: chỉ xoá
+    // hao hụt còn đang chờ, của đúng những mặt hàng sắp xoá.
+    const matHangXoa = new Set(group.map((t) => t.productId));
     const haoKemTheo =
       nhom.size > 0
         ? transactions.filter(
             (t) =>
               t.id &&
               laDongHaoHut(t) &&
+              t.status === "in_transit" &&
+              matHangXoa.has(t.productId) &&
               t.referenceGroupId &&
               nhom.has(t.referenceGroupId),
           )
@@ -4551,6 +4632,24 @@ export default function App() {
       return;
     }
 
+    const loiThucNhan = xetThucNhan(trxsToConfirm, actualReceivedQtyMap);
+    if (loiThucNhan) {
+      const ten = products.find((p) => p.id === loiThucNhan.productId)?.name || loiThucNhan.productId;
+      alert(
+        loiThucNhan.loai === "du"
+          ? `"${ten}": số thực nhận ${formatNumber(loiThucNhan.nhan)} LỚN HƠN số xuất ${formatNumber(loiThucNhan.xuat)}.\n\n` +
+              "Sửa lại số thực nhận, hoặc lập thêm phiếu xuất cho phần dư. Chưa lưu gì."
+          : `"${ten}" có hao hụt mà đang nằm ở ${loiThucNhan.soChuyen} chuyến khác nhau, ` +
+              "app không biết chuyến nào bị hụt.\n\nXác nhận riêng từng chuyến. Chưa lưu gì.",
+      );
+      return;
+    }
+    if (coHaoHut(trxsToConfirm, actualReceivedQtyMap) && !lossReason.trim()) {
+      alert("Có hao hụt mà chưa ghi lý do. Điền ô \"Lý do hao hụt\" rồi bấm lại. Chưa lưu gì.");
+      return;
+    }
+    if (dangMatMang()) return;
+
     /*
      * ẢNH BIÊN BẢN GẮN VÀO CHUYẾN, KHÔNG THAY ẢNH CŨ.
      *
@@ -4712,6 +4811,37 @@ export default function App() {
       }
 
       /*
+       * LẬT LUÔN HAO HỤT ĐI KÈM ĐƠN NÀY SANG ĐÃ XONG, CÙNG MỘT LÔ GHI.
+       *
+       * Hao hụt đọc từ tệp BBGN được ghi sẵn lúc nạp nhưng để `in_transit`,
+       * chờ đúng lúc này. Ghi bằng lô thứ hai thì mạng rớt giữa chừng là đơn
+       * đã xong mà hao hụt treo mãi ở đi đường, không vào báo cáo.
+       *
+       * Khớp theo CẢ nhóm chứng từ VÀ mặt hàng: xác nhận có thể chỉ khớp được
+       * một phần mặt hàng trong đơn, và hao hụt của mặt hàng chưa khớp thì
+       * phải tiếp tục chờ lượt sau.
+       */
+      const daXacNhan = new Set(
+        trxsToConfirm
+          .filter((t) => t.referenceGroupId)
+          .map((t) => `${t.referenceGroupId}|${t.productId}`),
+      );
+      const haoChoTheo = transactions.filter(
+        (t) =>
+          laDongHaoHut(t) &&
+          t.status === "in_transit" &&
+          t.referenceGroupId &&
+          daXacNhan.has(`${t.referenceGroupId}|${t.productId}`),
+      );
+      haoChoTheo.forEach((t) => {
+        batch.update(doc(db, "transactions", t.id), {
+          status: "completed",
+          date: t.date,
+          updatedAt: now,
+        });
+      });
+
+      /*
        * GHI CÁC DÒNG XUẤT XUỐNG FIRESTORE.
        *
        * Dòng này từng bị xoá nhầm (9a3de54): cả lô cập nhật được dựng đầy đủ
@@ -4778,41 +4908,6 @@ export default function App() {
             (conTreo.length > 3 ? `\n… và ${conTreo.length - 3} dòng nữa` : ""),
         );
         return;
-      }
-
-      /*
-       * LẬT LUÔN HAO HỤT ĐI KÈM ĐƠN NÀY SANG ĐÃ XONG.
-       *
-       * Hao hụt đọc từ tệp BBGN được ghi sẵn lúc nạp nhưng để `in_transit`,
-       * chờ đúng lúc này. Không lật thì nó treo mãi ở trạng thái đi đường và
-       * không bao giờ vào báo cáo, dù đơn đã xác nhận xong.
-       *
-       * Khớp theo CẢ nhóm chứng từ VÀ mặt hàng: xác nhận có thể chỉ khớp được
-       * một phần mặt hàng trong đơn, và hao hụt của mặt hàng chưa khớp thì
-       * phải tiếp tục chờ lượt sau.
-       */
-      const daXacNhan = new Set(
-        trxsToConfirm
-          .filter((t) => t.referenceGroupId)
-          .map((t) => `${t.referenceGroupId}|${t.productId}`),
-      );
-      const haoChoTheo = transactions.filter(
-        (t) =>
-          laDongHaoHut(t) &&
-          t.status === "in_transit" &&
-          t.referenceGroupId &&
-          daXacNhan.has(`${t.referenceGroupId}|${t.productId}`),
-      );
-      if (haoChoTheo.length > 0) {
-        const batchHao = writeBatch(db);
-        haoChoTheo.forEach((t) => {
-          batchHao.update(doc(db, "transactions", t.id), {
-            status: "completed",
-            date: t.date,
-            updatedAt: now,
-          });
-        });
-        await batchHao.commit();
       }
 
       showNotification(
@@ -5184,9 +5279,9 @@ export default function App() {
     return "Toàn bộ dữ liệu";
   }, [reportTuNgay, reportDenNgay]);
 
-  const filteredTransactionsForReport = useMemo(() => {
-    const pq = reportPartnerSearch.toLowerCase().trim();
-
+  /* Theo KỲ thôi. Bảng nhập xuất tồn tính từ đây: lọc thêm đối tác thì cột
+     nhập, xuất hụt đi mà tồn cuối vẫn đủ, tồn đầu suy ra thành số sai. */
+  const giaoDichTrongKy = useMemo(() => {
     // Bao cao phai khop voi ton kho, nen cung bo hang chua co anh phieu ky.
     // De lot vao day thi cot "Tong Nhap" se cao hon "Ton cuoi" mot cach khong
     // giai thich duoc, va file Excel xuat ra cung sai theo.
@@ -5201,19 +5296,26 @@ export default function App() {
       filtered = filtered.filter((t) => parseISO(t.date) <= reportHetNgayDen);
     }
 
-    if (pq) {
-      filtered = filtered.filter((t) =>
-        t.partnerName?.toLowerCase().includes(pq),
-      );
-    }
-
     return filtered;
-  }, [
-    countedTransactions,
-    reportTuNgay,
-    reportHetNgayDen,
-    reportPartnerSearch,
-  ]);
+  }, [countedTransactions, reportTuNgay, reportHetNgayDen]);
+
+  const filteredTransactionsForReport = useMemo(() => {
+    const pq = reportPartnerSearch.toLowerCase().trim();
+    if (!pq) return giaoDichTrongKy;
+    return giaoDichTrongKy.filter((t) =>
+      t.partnerName?.toLowerCase().includes(pq),
+    );
+  }, [giaoDichTrongKy, reportPartnerSearch]);
+
+  /** Dòng của bảng nhật ký nhập / xuất. Vẽ từng đợt: vẽ một lượt gần 2.000 dòng là máy yếu đứng hình. */
+  const dongBaoCao = useMemo(
+    () => filteredTransactionsForReport.filter(reportSubTab === "in" ? trongNhatKyNhap : trongNhatKyXuat),
+    [filteredTransactionsForReport, reportSubTab],
+  );
+  const [soDongBaoCao, setSoDongBaoCao] = useState(DONG_MOI_LUOT);
+  useEffect(() => {
+    setSoDongBaoCao(DONG_MOI_LUOT);
+  }, [reportSubTab, reportTuNgay, reportDenNgay, reportPartnerSearch]);
 
   /*
    * SỐ PHIẾU NGAY TRÊN BÁO CÁO NHẬP / XUẤT — thay cho màn hình Sổ số phiếu
@@ -5295,7 +5397,7 @@ export default function App() {
     // 1. Calculate In/Out for the period
     const productPriceMap = new Map(products.map((p) => [p.id, p.price]));
 
-    filteredTransactionsForReport.forEach((t) => {
+    giaoDichTrongKy.forEach((t) => {
       // Đang đi đường thì chưa tính — hao hụt đi kèm đơn cũng vậy, nên chặn
       // theo TRẠNG THÁI chứ không theo loại.
       if (t.status === "in_transit") return;
@@ -5382,7 +5484,7 @@ export default function App() {
 
     return Array.from(summaryMap.values());
   }, [
-    filteredTransactionsForReport,
+    giaoDichTrongKy,
     countedTransactions,
     products,
     reportHetNgayDen,
@@ -5469,6 +5571,7 @@ export default function App() {
   }, [tonTheoMatHang, products, transactions, approvedSlips]);
 
   const handleAddTransaction = async (type: TransactionType) => {
+    if (dangMatMang()) return;
     /*
      * Tra trên `donVi` (danh mục GHÉP) chứ không tra trên `partners`.
      *
@@ -5542,7 +5645,9 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         const canDung = canTheoMatHang.get(item.productId) || 0;
         // Phai cong ca hao hut: hang di ra khoi kho la ca hai phan, khong chi
         // phan ghi cong no. Bo qua thi ton kho tut xuong am ma khong ai chan.
-        if (!currentItem || currentItem.stock < canDung) {
+        // Dung sai cho số lẻ: 61,8 trừ hai lần 20,6 ra 20,599999… chứ không
+        // phải 20,6, và keg cuối cùng bị báo là không đủ.
+        if (!currentItem || currentItem.stock + 1e-6 < canDung) {
           alert(
             `Sản phẩm "${products.find((p) => p.id === item.productId)?.name}" không đủ số lượng trong kho!`,
           );
@@ -5842,6 +5947,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       }
       // Form về mặc định (SKB-BNC) — đó là giá trị SÓT, không phải chủ ý trả nhà máy.
       traVeNhaMayRef.current = false;
+      setLanLuuNhap((n) => n + 1);
       setNewTransaction({
         type: "IN",
         partnerId:
@@ -5880,7 +5986,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
    * điện tử (anh Khoa 23/11/2026). Gắn tài khoản do admin làm ở mục Danh bạ.
    */
   const [hoSoDanhBa, setHoSoDanhBa] = useState<NhanSu | null>(null);
-  const taiHoSoDanhBa = useCallback(async (): Promise<NhanSu | null> => {
+  /** Hồ sơ dùng cho lần ký đang mở: admin gắn giữa phiên thì state chưa kịp đổi. */
+  const hoSoKyRef = useRef<NhanSu | null>(null);
+  /** `null` = chưa gắn danh bạ; `undefined` = không hỏi được máy chủ. */
+  const taiHoSoDanhBa = useCallback(async (): Promise<NhanSu | null | undefined> => {
     const uid = auth.currentUser?.uid;
     if (!uid) return null;
     try {
@@ -5897,7 +6006,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       return r;
     } catch (e) {
       console.warn("ho so danh ba", e);
-      return null;
+      return undefined;
     }
   }, []);
   useEffect(() => {
@@ -5997,7 +6106,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
    */
   const xinKy = async (yc: YeuCauKy): Promise<ChuKyMau | null> => {
     /* Chữ ký phải mang họ tên, email MySun, mã CBNV theo danh bạ. */
-    const hs = hoSoDanhBa || (await taiHoSoDanhBa());
+    // Hỏi lại mỗi lần ký: admin có thể vừa gắn sang hồ sơ khác trong lúc app đang mở.
+    const moi = await taiHoSoDanhBa();
+    const hs = moi === undefined ? hoSoDanhBa : moi;
+    hoSoKyRef.current = hs;
     if (!hs) {
       alert(
         "Tài khoản của anh/chị chưa gắn với danh bạ nhân viên, nên chữ ký chưa có họ tên, email MySun và mã CBNV.\n\n" +
@@ -6017,7 +6129,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
   const taoChuKy = (code: string, vaiTro: string, mau: ChuKyMau, bam: string): ChuKyDienTu => {
     const signedAt = new Date().toISOString();
     const email = currentUserProfile?.email || auth.currentUser?.email || "";
-    const hs = hoSoDanhBa;
+    const hs = hoSoKyRef.current;
     return {
       name: hs?.ho_ten || mau.ten,
       email,
@@ -7023,13 +7135,14 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
   const goiHomNay = useMemo(() => {
     const hom = doLuong.find((x) => x.ngay === ngayHanMuc());
     const phut = phutDaQua();
-    return (["doc", "ghi", "xoa"] as LoaiGoi[]).map((loai) => {
-      const da = hom ? hom[loai] : 0;
+    // Hạn mức ghi của Google tính CẢ xoá, nên gộp rồi mới so.
+    return (["doc", "ghi"] as LoaiGoi[]).map((loai) => {
+      const da = !hom ? 0 : loai === "ghi" ? hom.ghi + hom.xoa : hom[loai];
       const moc = MOC_THAM_CHIEU[loai];
       const duBao = duBaoCuoiNgay(da, phut);
       return {
         loai,
-        ten: loai === "doc" ? "Lượt đọc" : loai === "ghi" ? "Lượt ghi" : "Lượt xoá",
+        ten: loai === "doc" ? "Lượt đọc" : "Lượt ghi và xoá",
         da,
         moc,
         phanTram: moc ? (da / moc) * 100 : 0,
@@ -7061,7 +7174,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       partners: donVi,
       hoaDon: hd,
     });
-    return chuyenChuaXuat(phanBo.chuaXuat, products, donVi, hd);
+    // Chuyến còn dòng đi đường chưa tích được ở thẻ đó, nên chưa phải việc của ai.
+    return chuyenChuaXuat(phanBo.chuaXuat, products, donVi, hd, chuyenConDiDuong(giaoDichConHieuLuc)).filter(
+      (c) => !c.conDiDuong,
+    );
   }, [vaiTroXem, giaoDichConHieuLuc, products, donVi, hoaDon]);
 
   /** Việc đang chờ vai trò đang xem — màn mở đầu của app. */
@@ -7292,7 +7408,15 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
   const moTab = (id: string, muc?: string) => {
     setMucDau(muc);
     if (id === "debt" && (muc === "chua-xuat" || muc === "da-xuat")) setTheCongNo(muc);
-    if (id === "export") setNewTransaction((prev) => ({ ...prev, isInTransit: true }));
+    if (id === "export") {
+      // App mở qua đêm: form còn trống thì ngày phải là HÔM NAY, không phải ngày
+      // mở app lần trước. Đang nhập dở thì giữ nguyên ngày người ta đã chọn.
+      setNewTransaction((prev) => ({
+        ...prev,
+        isInTransit: true,
+        ...(prev.items.some((x) => x.productId || x.quantity) ? {} : { date: homNayDiaPhuong() }),
+      }));
+    }
     setActiveTab(id);
     if (window.innerWidth < 1024) setSidebarOpen(false);
   };
@@ -7591,6 +7715,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                 </p>
               </div>
               <BulkImportGrid
+                key={lanLuuNhap}
                 products={products}
                 inventory={inventory}
                 initialRows={newTransaction.items.map((i) => ({
@@ -7967,7 +8092,10 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         onCreatePin={handleCreatePin}
         onGuiMa={handleGuiMaPin}
         onNhapMa={handleGoMaPin}
-        onThoiMa={() => setQuenPin("")}
+        onThoiMa={() => {
+          setQuenPin("");
+          quenChoMa();
+        }}
         onRetryNetwork={handleRetryPinNetwork}
         onLogout={() => void handleLogout(true)}
       />
@@ -8122,6 +8250,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
         onThoiMa={() => {
           setPinError("");
           setQuenPin("");
+          quenChoMa();
         }}
         onRetryNetwork={handleRetryPinNetwork}
         onLogout={() => void handleLogout(true)}
@@ -8356,26 +8485,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
       />
 
       {/* Processing Overlay */}
-      {loading && user && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white/5 backdrop-blur-[1px]">
-          <div className="bg-white/90 backdrop-blur-3xl p-8 rounded-3xl shadow-2xl border border-white flex flex-col items-center gap-6 scale-up-center">
-            <div className="relative">
-              <div className="w-16 h-16 border-[5px] border-slate-100 border-t-primary rounded-full animate-spin" />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <RefreshCw className="w-6 h-6 text-primary/30 animate-spin-slow" />
-              </div>
-            </div>
-            <div className="text-center">
-              <p className="text-[13px] font-black text-slate-900 mb-1">
-                Tin Tin đang xử lý
-              </p>
-              <p className="text-xs font-bold text-slate-400">
-                Vui lòng đợi trong giây lát...
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
+      {loading && user && createPortal(<ManCho onDong={() => setLoading(false)} />, document.body)}
 
       {/* Non-blocking Notification */}
       {notification && (
@@ -9152,12 +9262,8 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
-                            {filteredTransactionsForReport
-                              .filter((t) =>
-                                reportSubTab === "in"
-                                  ? trongNhatKyNhap(t)
-                                  : trongNhatKyXuat(t),
-                              )
+                            {dongBaoCao
+                              .slice(0, soDongBaoCao)
                               /*
                                 ĐÃ BỎ HẾT DẤU HIỆU "DÒNG GỘP" (16/09/2026):
                                 nhãn chữ, vạch vàng bên trái, icon xếp lớp và
@@ -9309,11 +9415,19 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                   </tr>
                                 );
                               })}
-                            {filteredTransactionsForReport.filter((t) =>
-                              reportSubTab === "in"
-                                ? trongNhatKyNhap(t)
-                                : trongNhatKyXuat(t),
-                            ).length === 0 && (
+                            {dongBaoCao.length > soDongBaoCao && (
+                              <tr>
+                                <td colSpan={8} className="py-4 px-6 text-center">
+                                  <button
+                                    onClick={() => setSoDongBaoCao((n) => n + DONG_MOI_LUOT)}
+                                    className="min-h-11 px-5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700 hover:border-primary hover:text-primary"
+                                  >
+                                    Hiện thêm (đang hiện {formatNumber(soDongBaoCao)} trên {formatNumber(dongBaoCao.length)} dòng)
+                                  </button>
+                                </td>
+                              </tr>
+                            )}
+                            {dongBaoCao.length === 0 && (
                               <tr>
                                 <td
                                   colSpan={isOwner ? 8 : 7}
@@ -10079,6 +10193,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
                                                     {product?.unit || "đơn vị"}
                                                   </span>
                                                 </div>
+                                                <NhacHangNghin chu={soThucNhanText[item.productId] ?? ""} />
                                                 {currentQty < item.totalQuantity && (
                                                   <div className="mt-2 flex items-center gap-1.5 text-rose-500 text-xs font-bold italic bg-rose-50 p-2 rounded-lg border border-rose-100 shadow-sm leading-relaxed">
                                                     <AlertTriangle className="w-3 h-3" />
@@ -10913,10 +11028,9 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                     </div>
 
                     <p className="text-[13px] font-bold text-slate-400 leading-relaxed border-t border-slate-100 pt-4">
-                      Mốc so sánh là hạn mức miễn phí mỗi ngày của Firestore bản Standard
-                      (50.000 đọc · 20.000 ghi · 20.000 xoá). Cơ sở dữ liệu của app là bản
-                      ENTERPRISE nên hạn mức và cách tính tiền có thể khác — số chính xác
-                      xem ở Firebase Console → Usage and billing. Mỗi lần mở app tốn khoảng{" "}
+                      Mốc so sánh là hạn mức miễn phí mỗi ngày của Firestore: 50.000 lượt đọc,
+                      40.000 lượt ghi (tính cả xoá). Số "Google tính" là số chuẩn. Mỗi lần mở app
+                      tốn khoảng{" "}
                       <strong className="text-slate-600">{formatNumber(storageForecast.docsPerAppOpen)}</strong>{" "}
                       lượt đọc (đọc trọn các bảng).
                     </p>
@@ -11116,7 +11230,9 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                       partners={donVi}
                       /* Tờ đã bị thay thế (bản lưu) không thuộc công nợ. */
                       hoaDon={hoaDon.filter((h) => !h.biThayTheBoi)}
-                      onSaveHoaDon={handleSaveHoaDon}
+                      tatCaHoaDon={hoaDon}
+                      /* DNC chỉ xem: luật máy chủ cũng không cho ghi. */
+                      onSaveHoaDon={quyen.doanhThu ? handleSaveHoaDon : undefined}
                       /* Không truyền onGhiDieuChinh: điều chỉnh vào lượt kế
                          tiếp đã thay bằng HÓA ĐƠN THAY THẾ (21/11/2026) — khung
                          cũ chỉ còn xem lại lần đã ghi. */
@@ -11414,15 +11530,17 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                       </div>
                     </Card>
                   ))}
-                  <button
-                    onClick={() => setShowAddPartner(true)}
-                    className="border-2 border-dashed border-gray-200 rounded-xl p-8 flex flex-col items-center justify-center gap-3 text-gray-400 hover:border-blue-400 hover:text-blue-500 hover:bg-blue-50 transition-all group"
-                  >
-                    <PlusCircle className="w-8 h-8 group-hover:scale-110 transition-transform" />
-                    <span className="text-sm font-medium">
-                      Thêm đối tác mới
-                    </span>
-                  </button>
+                  {quyen.ghiXuat && (
+                    <button
+                      onClick={() => setShowAddPartner(true)}
+                      className="border-2 border-dashed border-gray-200 rounded-xl p-8 flex flex-col items-center justify-center gap-3 text-gray-400 hover:border-blue-400 hover:text-blue-500 hover:bg-blue-50 transition-all group"
+                    >
+                      <PlusCircle className="w-8 h-8 group-hover:scale-110 transition-transform" />
+                      <span className="text-sm font-medium">
+                        Thêm đối tác mới
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}

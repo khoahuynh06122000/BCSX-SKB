@@ -16,6 +16,7 @@ import {
 import { cn, formatNumber, homNayDiaPhuong } from "../lib/utils";
 import { isoSangVn } from "../lib/oNgay";
 import ONgay from "./ONgay";
+import { OSoGon } from "./GiaoDien";
 
 /**
  * CÂN ĐỐI KEG: tổng keg sở hữu = keg có bia (kho, xưởng, đang chuyển, đi
@@ -229,12 +230,9 @@ export default function CanDoiKegSection({
                 onChange={(v) => v && setNgayGhi(v)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white outline-none"
               />
-              <input
-                type="number"
-                min="1"
-                step="1"
+              <OSoGon
                 value={soLuong}
-                onChange={(e) => setSoLuong(e.target.value)}
+                onChange={(_n, chuoi) => setSoLuong(chuoi)}
                 placeholder="Số keg"
                 className="px-3 py-2 rounded-xl border border-slate-300 text-right font-mono font-black text-sm bg-white outline-none"
               />

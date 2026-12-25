@@ -18,7 +18,7 @@ import {
   soLuongTuKien,
 } from "../lib/loBia";
 import { cn, formatNumber, homNayDiaPhuong } from "../lib/utils";
-import { nut } from "./GiaoDien";
+import { nut, OSoGon } from "./GiaoDien";
 import { SoLieuKiemKeKeg } from "./SoLieuXuong";
 
 interface Props {
@@ -366,13 +366,9 @@ export default function KiemKeKegLitSection({
                 <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                   Số keg đếm thực tế
                 </label>
-                <input
-                  type="number"
-                  min={0}
-                  step={1}
-                  inputMode="numeric"
+                <OSoGon
                   value={soKegDem}
-                  onChange={(e) => setSoKegDem(e.target.value)}
+                  onChange={(_n, chuoi) => setSoKegDem(chuoi)}
                   placeholder="Đếm tay"
                   title="Đếm số keg vật lý tại chỗ — không quy đổi từ số lít bia"
                   className="w-full px-3 py-2.5 rounded-xl border border-amber-300 font-mono text-xs font-bold bg-amber-50"
@@ -485,26 +481,20 @@ export default function KiemKeKegLitSection({
                         <td className="py-2.5 px-3 text-right">
                           {isKho ? (
                             <div className="flex items-center justify-end gap-1.5">
-                              <input
-                                type="number"
-                                min="0"
-                                step="1"
+                              <OSoGon
                                 value={kienMap[row.product.id] ?? ""}
-                                onChange={(e) =>
-                                  setKienMap((prev) => ({ ...prev, [row.product.id]: e.target.value }))
+                                onChange={(_n, chuoi) =>
+                                  setKienMap((prev) => ({ ...prev, [row.product.id]: chuoi }))
                                 }
                                 placeholder={row.product.category === "Lon" ? "Thùng" : "Keg đầy"}
                                 title={row.product.category === "Lon" ? "Số thùng nguyên (24 lon)" : "Số keg đầy (20,6 L)"}
                                 className="w-20 px-2 py-1.5 rounded-lg border border-slate-300 focus:border-amber-500 text-right font-mono font-black tabular-nums outline-none bg-white"
                               />
                               <span className="text-xs font-bold text-slate-400">+</span>
-                              <input
-                                type="number"
-                                min="0"
-                                step="any"
+                              <OSoGon
                                 value={leMap[row.product.id] ?? ""}
-                                onChange={(e) =>
-                                  setLeMap((prev) => ({ ...prev, [row.product.id]: e.target.value }))
+                                onChange={(_n, chuoi) =>
+                                  setLeMap((prev) => ({ ...prev, [row.product.id]: chuoi }))
                                 }
                                 placeholder={row.product.category === "Lon" ? "Lon lẻ" : "Lít lẻ"}
                                 className="w-16 px-2 py-1.5 rounded-lg border border-slate-200 text-right font-mono font-bold tabular-nums outline-none bg-white"
@@ -539,15 +529,12 @@ export default function KiemKeKegLitSection({
                             </p>
                           )}
                           {isKho ? null : (
-                          <input
-                            type="number"
-                            min="0"
-                            step="any"
+                          <OSoGon
                             value={qtyMap[row.product.id] ?? ""}
-                            onChange={(e) =>
+                            onChange={(_n, chuoi) =>
                               setQtyMap((prev) => ({
                                 ...prev,
-                                [row.product.id]: e.target.value,
+                                [row.product.id]: chuoi,
                               }))
                             }
                             placeholder="0"

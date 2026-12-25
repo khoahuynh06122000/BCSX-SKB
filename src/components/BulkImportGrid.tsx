@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { Product, InventoryItem } from "../types";
 import { cn, formatNumber } from "../lib/utils";
+import { OSoGon } from "./GiaoDien";
 import { MAU, taoSheetDep, XLSXDep } from "../lib/excelDep";
 
 /**
@@ -174,6 +175,8 @@ export default function BulkImportGrid({
 
       const next = { ...rows };
       let matched = 0;
+      const thay = new Set<string>();
+      const khacLo = new Set<string>();
       const unmatched: string[] = [];
 
       json.forEach((r) => {
@@ -198,11 +201,26 @@ export default function BulkImportGrid({
         }
         if (!qty || qty <= 0) return;
 
-        next[p.id] = {
-          productId: p.id,
-          quantity: qty,
-          batchNumber: maLo || next[p.id]?.batchNumber || "",
-        };
+        /*
+         * Hai dòng cùng loại bia trong tệp thì CỘNG, đừng lấy dòng sau đè dòng
+         * trước. Lưới chỉ có một ô mã lô mỗi loại: hai lô khác nhau thì báo ra.
+         */
+        if (thay.has(p.id)) {
+          const truoc = next[p.id];
+          if (maLo && truoc.batchNumber && maLo !== truoc.batchNumber) khacLo.add(p.name);
+          next[p.id] = {
+            ...truoc,
+            quantity: Math.round((truoc.quantity + qty) * 1000) / 1000,
+            batchNumber: truoc.batchNumber || maLo,
+          };
+        } else {
+          thay.add(p.id);
+          next[p.id] = {
+            productId: p.id,
+            quantity: qty,
+            batchNumber: maLo || next[p.id]?.batchNumber || "",
+          };
+        }
         matched++;
       });
 
@@ -210,7 +228,9 @@ export default function BulkImportGrid({
       setImportNote(
         unmatched.length
           ? `Đã nạp ${matched} dòng. Không khớp tên: ${unmatched.slice(0, 3).join(", ")}${unmatched.length > 3 ? ` và ${unmatched.length - 3} dòng khác` : ""}.`
-          : `Đã nạp ${matched} dòng từ Excel. Vui lòng rà lại trước khi lưu.`,
+          : khacLo.size
+            ? `Đã nạp ${matched} dòng. ${[...khacLo].join(", ")}: tệp có hai mã lô, app đã cộng số vào mã lô đầu. Muốn tách lô thì lập hai phiếu.`
+            : `Đã nạp ${matched} dòng từ Excel. Vui lòng rà lại trước khi lưu.`,
       );
     } catch (err: any) {
       setImportNote("Không đọc được tệp Excel: " + err.message);
@@ -349,16 +369,9 @@ export default function BulkImportGrid({
                     </td>
 
                     <td className="py-2.5 px-3">
-                      <input
-                        type="number"
-                        min={0}
-                        inputMode="decimal"
+                      <OSoGon
                         value={row.quantity || ""}
-                        onChange={(e) =>
-                          update(p.id, {
-                            quantity: Number(e.target.value) || 0,
-                          })
-                        }
+                        onChange={(n) => update(p.id, { quantity: n })}
                         placeholder="0"
                         className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-bold text-right outline-none focus:border-primary transition-all"
                       />

@@ -92,7 +92,11 @@ function timSheetDungDuoc(
   products: Product[],
   bang: Map<string, DiemBanEntry>,
 ): string[] {
+  // Sheet ẨN là bảng tháng cũ người lập cất đi (tệp T12 còn sheet ẩn "Tkho T6").
+  // Bày ra thì app chọn đúng nó làm mặc định rồi nạp hàng tháng 6.
+  const an = new Set((wb.Workbook?.Sheets || []).filter((s) => s.Hidden).map((s) => s.name));
   return wb.SheetNames.filter((n) => {
+    if (an.has(n)) return false;
     const ws = wb.Sheets[n];
     if (!ws) return false;
     try {
@@ -171,13 +175,24 @@ export default function TkhoImport({
     });
     const r = parseTkhoXuat(rows, ten, products, bangDiemBan);
     setResult(r);
-    setNhap(parseTkhoNhap(rows, ten, products));
+    const n = parseTkhoNhap(rows, ten, products);
+    setNhap(n);
     if (!r.drafts.length && !r.unknownOutlets.length) {
       setError(
         `Sheet "${ten}" không đọc được phần Xuất kho. Kiểm tra xem sheet có ô "MÃ HÀNG" và ô "Xuất kho" ở hàng tiêu đề không.`,
       );
     } else {
       setError(null);
+    }
+    // Gõ thiếu một số ở năm ("01.06.285") thì hàng rơi vào năm 285, không báo cáo nào thấy.
+    const namMax = `${new Date().getFullYear() + 1}-12-31`;
+    const ngayLa = [...new Set([...r.drafts, ...n.drafts].map((d) => d.dateKey))].filter(
+      (d) => !/^\d{4}-/.test(d) || d < "2020-01-01" || d > namMax,
+    );
+    if (ngayLa.length) {
+      setResult(null);
+      setNhap(null);
+      setError(`Sheet "${ten}" có ngày gõ sai: ${ngayLa.join(", ")}. Sửa ô ngày trong tệp rồi chọn lại. Chưa ghi gì.`);
     }
   };
 
@@ -200,7 +215,7 @@ export default function TkhoImport({
           setError(
             `Không sheet nào trong tệp đọc ra được bảng xuất kho. ` +
               `Bảng cần có ô "MÃ HÀNG", một hàng ngày dạng 01.08.26 và hàng ` +
-              `điểm bán ngay dưới đó.\n\nCác sheet đang có: ${wb.SheetNames.join(", ")}`,
+              `điểm bán ngay dưới đó.\n\nCác sheet đang có: ${wb.SheetNames.join(", ")}. Sheet đang ẩn thì app không đọc.`,
           );
           return;
         }

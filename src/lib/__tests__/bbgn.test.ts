@@ -11,7 +11,7 @@
  * cùng ngày không đè nhau.
  */
 
-import { danhKhoaBbgn, dongCuNgoaiTep, ganKhoaBbgn, tachDongLech } from "../bbgn";
+import { danhKhoaBbgn, dongCuNgoaiTep, ganKhoaBbgn, maChuyenTheoTep, tachDongLech } from "../bbgn";
 import { stableHash } from "../hash";
 
 let pass = 0;
@@ -163,6 +163,44 @@ const eq = (name: string, a: unknown, b: unknown) => {
     ganKhoaBbgn([d(41.2), d(41.2)], [{ id: `${g}-l0-0`, status: "completed", quantity: 41.2 }, { id: `${g}-l1-0`, status: "completed", quantity: 41.2 }], bam),
     [`${g}-l0`, `${g}-l1`],
   );
+}
+
+/* Mã chuyến giữ nguyên khi tệp nạp lại bị chèn cột (25/12/2026) */
+{
+  const taoMa = (c: string, tranh: Set<string>) => { let m = "m:" + c; let k = 0; while (tranh.has(m)) m = `m:${c}#${++k}`; return m; };
+  const co = [
+    { id: "a-0", status: "completed", referenceGroupId: "m:c5" },
+    { id: "b-0", status: "in_transit", referenceGroupId: "m:c5" },
+  ];
+  const lam = (dong: { chuyen: string; id: string }[], them = {}) =>
+    maChuyenTheoTep({ dong, dongCo: co, daHuy: new Set<string>(), daXuatHoaDon: new Set<string>(), taoMa, ...them });
+  eq("chen cot: ca chuyen giu ma cu", lam([{ chuyen: "c6", id: "a-0" }, { chuyen: "c6", id: "b-0" }, { chuyen: "c6", id: "moi-0" }]), ["m:c5", "m:c5", "m:c5"]);
+  eq("chuyen moi o cot cu khong lan vao chuyen da giao", lam([{ chuyen: "c5", id: "x-0" }]), ["m:c5#1"]);
+  eq("chuyen da xuat hoa don: dong moi mang ma rieng", lam([{ chuyen: "c6", id: "a-0" }, { chuyen: "c6", id: "moi-0" }, { chuyen: "c6", id: "moi2-0" }], { daXuatHoaDon: new Set(["m:c5"]) }), ["m:c5", "m:c6|bosung", "m:c6|bosung"]);
+  eq("ma da huy khong dung lai", lam([{ chuyen: "c6", id: "a-0" }], { daHuy: new Set(["m:c5"]) }), ["m:c6"]);
+}
+
+/* Bớt / chèn một chuyến còn đi đường: hai chuyến không được lẫn dòng vào nhau (soát 25/12/2026) */
+{
+  const bam = (x: string) => x.replace(/\|/g, "_");
+  const taoMa = (c: string, tranh: Set<string>) => { let m = "m:" + c; let k = 0; while (tranh.has(m)) m = `m:${c}#${++k}`; return m; };
+  const o = (cot: number, productId: string, quantity: number) => ({ dateKey: "07", partnerId: "LHB", productId, outlet: "LHB", quantity, cot });
+  type D = ReturnType<typeof o>;
+  const nap = (tep: D[], co: { id: string; status: string; quantity: number; referenceGroupId: string }[]) => {
+    const khoa = ganKhoaBbgn(tep, co, bam);
+    const ma = maChuyenTheoTep({ dong: tep.map((d, i) => ({ chuyen: `c${d.cot}`, id: `${khoa[i]}-0` })), dongCo: co, daHuy: new Set<string>(), daXuatHoaDon: new Set<string>(), taoMa });
+    return tep.map((d, i) => ({ id: `${khoa[i]}-0`, status: "in_transit", quantity: d.quantity, referenceGroupId: ma[i] }));
+  };
+  const A = [o(5, "golden", 20)], B = [o(6, "golden", 40), o(6, "wings", 10)];
+  const l1 = nap([...A, ...B], []);
+  eq("nap lan dau: hai chuyen", l1.map((x) => x.referenceGroupId), ["m:c5", "m:c6", "m:c6"]);
+  eq("nap lai y nguyen: khong doi gi", nap([...A, ...B], l1), l1);
+  const boA = nap(B.map((d) => ({ ...d, cot: 5 })), l1);
+  eq("bot chuyen A: chuyen B giu nguyen ma ca chuyen", boA, l1.slice(1));
+  const chen = nap([o(5, "golden", 7), ...A.map((d) => ({ ...d, cot: 6 })), ...B.map((d) => ({ ...d, cot: 7 }))], l1);
+  eq("chen chuyen moi truoc A: A, B giu ma, chuyen moi ma rieng", chen.map((x) => x.referenceGroupId), ["m:c5#1", "m:c5", "m:c6", "m:c6"]);
+  const doiSo = nap([o(5, "golden", 41), o(5, "wings", 10)], l1);
+  eq("bot A va sua so cua B: van mot chuyen mot ma", new Set(doiSo.map((x) => x.referenceGroupId)).size, 1);
 }
 
 console.log(`\n=========== ${pass} DUNG / ${fail} SAI ===========\n`);

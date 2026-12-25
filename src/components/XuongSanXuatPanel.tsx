@@ -37,7 +37,7 @@ import {
 import { cn, formatNumber } from "../lib/utils";
 import { KhoiKyBienBan } from "./ChuKy";
 import { noiDungKiemKeBon } from "../lib/chuKy";
-import { ThanhThe } from "./GiaoDien";
+import { OSoGon, ThanhThe } from "./GiaoDien";
 
 export type XuongSanXuatSubTab =
   | "lap-phieu"
@@ -598,16 +598,13 @@ export default function XuongSanXuatPanel({
                               {p.unit}
                             </td>
                             <td className="py-2.5 px-2 text-right">
-                              <input
-                                type="number"
-                                min="0"
-                                step="any"
+                              <OSoGon
                                 value={qty > 0 ? qty : ""}
                                 placeholder="0"
-                                onChange={(e) =>
+                                onChange={(n) =>
                                   setQuantities((cu) => ({
                                     ...cu,
-                                    [p.id]: Number(e.target.value) || 0,
+                                    [p.id]: n,
                                   }))
                                 }
                                 className={cn(
@@ -795,11 +792,9 @@ export default function XuongSanXuatPanel({
                   <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                     Thực chiết tại xưởng
                   </label>
-                  <input
-                    type="number"
-                    min="0"
+                  <OSoGon
                     value={evalActual || ""}
-                    onChange={(e) => setEvalActual(Number(e.target.value) || 0)}
+                    onChange={(n) => setEvalActual(n)}
                     placeholder="0"
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-200 font-mono text-sm font-black"
                   />
@@ -1069,11 +1064,9 @@ export default function XuongSanXuatPanel({
                   <label className="block text-[13px] font-extrabold text-slate-600 mb-1">
                     Số Lít đo được *
                   </label>
-                  <input
-                    type="number"
-                    min="0"
+                  <OSoGon
                     value={kkLiters || ""}
-                    onChange={(e) => setKkLiters(Number(e.target.value) || 0)}
+                    onChange={(n) => setKkLiters(n)}
                     placeholder="0"
                     className="w-full px-3 py-2.5 rounded-xl border border-amber-400 font-mono text-sm font-black text-right"
                   />

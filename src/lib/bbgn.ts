@@ -193,16 +193,17 @@ export function ganKhoaBbgn(
   const daDung = new Set<string>();
   const kq: (string | null)[] = drafts.map(() => null);
   const soCua = (t: (typeof dongCo)[number]) => Number(t.originalQuantity ?? t.quantity);
-  // Lượt 1: dòng đã xác nhận cùng số lượng giữ đúng mã của nó.
-  drafts.forEach((d, i) => {
+  // Lượt 1: dòng cùng số lượng giữ đúng mã của nó — dòng đã xác nhận chọn trước,
+  // rồi tới dòng còn đi đường (tệp bớt chuyến một thì chuyến hai không chiếm chỗ).
+  const nhanLai = (chiDaChot: boolean) => drafts.forEach((d, i) => {
     const co = coTheo.get(goc[i]);
-    if (!co) return;
+    if (!co || kq[i]) return;
     const uuTien = co.get(macDinh[i]);
     const ung = [uuTien, ...co.values()].find(
       (t, j) =>
         t &&
         (j === 0 || t !== uuTien) &&
-        t.status === "completed" &&
+        (t.status === "completed") === chiDaChot &&
         soCua(t) === Number(d.quantity) &&
         !daDung.has(String(t.id).slice(0, -2)),
     );
@@ -212,6 +213,8 @@ export function ganKhoaBbgn(
       daDung.add(k);
     }
   });
+  nhanLai(true);
+  nhanLai(false);
   // Lượt 2: còn lại — mã mặc định nếu trống / chưa xác nhận, không thì mã trống.
   drafts.forEach((_d, i) => {
     if (kq[i]) return;
@@ -227,4 +230,81 @@ export function ganKhoaBbgn(
     daDung.add(k);
   });
   return kq as string[];
+}
+
+/**
+ * MÃ CHUYẾN CHO TỪNG DÒNG TỆP, giữ mã cũ khi nạp lại.
+ *
+ * Mã chuyến băm từ vị trí cột. Tệp nạp lần sau chèn thêm một cột là mọi chuyến
+ * bên phải đổi mã: dòng đã xác nhận giữ mã cũ, dòng còn lại sang mã mới, một
+ * chuyến tách làm hai số phiếu và ảnh chỉ theo một nửa.
+ *
+ * Nay: dòng đã giao giữ mã của nó; dòng còn đi đường và dòng mới theo mã chung
+ * của cả chuyến. Hai ngoại lệ:
+ *  - chuyến ĐÃ NẰM TRONG HÓA ĐƠN → mã riêng, để dòng đó hiện ở "Chưa xuất" chứ
+ *    không chui vào tờ đã phát hành;
+ *  - chuyến mới hẳn → mã băm, tránh mã đã hủy và mã của chuyến khác đã giao.
+ */
+export function maChuyenTheoTep(input: {
+  /** Mỗi dòng tệp: khoá chuyến và mã giao dịch của dòng (có đuôi `-0`). */
+  dong: readonly { chuyen: string; id: string }[];
+  dongCo: readonly { id: string; status?: string; referenceGroupId?: string }[];
+  daHuy: ReadonlySet<string>;
+  /** Mã chuyến nằm trong tờ hóa đơn còn hiệu lực. */
+  daXuatHoaDon: ReadonlySet<string>;
+  taoMa: (chuyen: string, tranh: Set<string>) => string;
+}): string[] {
+  const nhomCua = new Map<string, { nhom: string; chot: boolean }>();
+  const daGiao: string[] = [];
+  input.dongCo.forEach((t) => {
+    const nhom = String(t.referenceGroupId || "");
+    if (!nhom || input.daHuy.has(nhom)) return;
+    const chot = t.status === "completed";
+    nhomCua.set(t.id, { nhom, chot });
+    if (chot) daGiao.push(nhom);
+  });
+
+  /*
+   * Mỗi chuyến trong tệp nhận MỘT mã cũ, mỗi mã cũ chỉ về một chuyến. Dòng đã
+   * giao nặng hơn mọi dòng còn đi đường (ảnh và số phiếu theo nó), còn lại theo
+   * số dòng trùng. Để mỗi dòng tự giữ mã của mình thì bớt một chuyến trong tệp
+   * là hai chuyến lẫn dòng vào nhau.
+   */
+  const diem = new Map<string, { chuyen: string; nhom: string; nang: number }>();
+  input.dong.forEach(({ chuyen, id }) => {
+    const cu = nhomCua.get(id);
+    if (!cu) return;
+    const k = `${chuyen}\n${cu.nhom}`;
+    const o = diem.get(k) || { chuyen, nhom: cu.nhom, nang: 0 };
+    o.nang += cu.chot ? 10_000 : 1;
+    diem.set(k, o);
+  });
+  const cuaChuyen = new Map<string, string>();
+  const daNhan = new Set<string>();
+  [...diem.values()]
+    .sort((a, z) => z.nang - a.nang)
+    .forEach(({ chuyen, nhom }) => {
+      if (cuaChuyen.has(chuyen) || daNhan.has(nhom)) return;
+      cuaChuyen.set(chuyen, nhom);
+      daNhan.add(nhom);
+    });
+  const tranh = new Set([...input.daHuy, ...daGiao, ...daNhan]);
+  const cap = (nho: Map<string, string>, chuyen: string, goc: string) => {
+    let ma = nho.get(chuyen);
+    if (!ma) {
+      ma = input.taoMa(goc, tranh);
+      nho.set(chuyen, ma);
+      tranh.add(ma);
+    }
+    return ma;
+  };
+  const boSung = new Map<string, string>();
+  return input.dong.map(({ chuyen, id }) => {
+    const cu = nhomCua.get(id);
+    const nhom = cuaChuyen.get(chuyen);
+    // Dòng đã giao không bao giờ đổi chuyến; dòng còn đi đường theo cả chuyến.
+    if (cu && (cu.chot || cu.nhom === nhom)) return cu.nhom;
+    if (nhom && input.daXuatHoaDon.has(nhom)) return cap(boSung, chuyen, `${chuyen}|bosung`);
+    return cap(cuaChuyen, chuyen, chuyen);
+  });
 }

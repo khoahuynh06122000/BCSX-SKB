@@ -13,7 +13,7 @@ import {
   toTkhoNumber,
 } from "../tkhoXuat";
 import { buildDiemBanLookup, lookupDiemBan } from "../diemBan";
-import { parseTkhoNhap } from "../tkhoXuat";
+import { parseTkhoNhap, xetTonDau } from "../tkhoXuat";
 
 let pass = 0;
 let fail = 0;
@@ -620,6 +620,24 @@ eq("o trong", docCotHaoHut(""), { laHao: false, tenGoc: "" });
   ];
   const kn = parseTkhoNhap(nhap, "T Kho T12", coMaTam);
   eq("phan nhap doc ma 101", kn.drafts.filter((d) => d.productId === "p19").length, 2);
+}
+
+/* Ngày thật của Excel, tồn đầu kỳ hai tháng liền (25/12/2026) */
+{
+  eq("so thu tu ngay Excel", parseTkhoDate(46235), "2026-08-01");
+  eq("chuoi ngay van doc", parseTkhoDate("01.08.26"), "2026-08-01");
+  eq("so luong khong phai ngay", [parseTkhoDate(1236), parseTkhoDate(46235.5), parseTkhoDate(12)], [null, null, null]);
+  const d = (dateKey: string, type: "OPENING" | "IN" = "OPENING") => ({ dateKey, type, productId: "p1", productName: "", quantity: 1 });
+  const k = (x: { dateKey: string; type: string }) => x.dateKey + x.type;
+  const t = (id: string, type: string, date: string) => ({ id, type, productId: "p1", date: date + "T07:00:00.000Z" });
+  const xet = (co: ReturnType<typeof t>[]) => { const r = xetTonDau([d("2026-09-01"), d("2026-09-02", "IN")], co, k); return [r.thua.length, r.nguoc.length]; };
+  eq("kho trong: nap ton dau", xet([]), [0, 0]);
+  eq("da co so thang truoc: ton dau thua", xet([t("a", "OPENING", "2026-08-01"), t("b", "OUT", "2026-08-05")]), [1, 0]);
+  eq("truoc do chi co dong xuat le: van phai nap ton dau", xet([t("x", "OUT", "2026-08-31")]), [0, 0]);
+  eq("da nap roi, sau moi them dong nhap lui ngay: khong bo dong da nap", xet([t("2026-09-01OPENING", "OPENING", "2026-09-01"), t("n", "IN", "2026-08-20")]), [0, 0]);
+  eq("da khai tay ton dau dung ngay do: bo dong trong tep", xet([t("tay", "OPENING", "2026-09-01")]), [1, 0]);
+  eq("nap lai cung tep: khong thua", xet([t("2026-09-01OPENING", "OPENING", "2026-09-01"), t("c", "OUT", "2026-09-05")]), [0, 0]);
+  eq("ton dau thang sau da co: nguoc", xet([t("z", "OPENING", "2026-10-01")]), [0, 1]);
 }
 
 console.log(`\n=========== ${pass} DUNG / ${fail} SAI ===========\n`);

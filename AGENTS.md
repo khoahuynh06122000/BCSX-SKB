@@ -293,3 +293,11 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
   - Bot: lấy **số thật của Google** (Cloud Monitoring, `so_google` trong `agent/canh_bao.py`), ghi vào `do_luong/google`, báo động theo số này; không lấy được mới dùng số app đếm. Cài đặt → bảng 7 ngày có cột "Google tính" cạnh "App đếm".
   - Hạn mức mỗi ngày: 50.000 lượt đọc, 40.000 lượt ghi (tính cả xoá), 50.000 lượt cập nhật tức thời. Đo 16–23/12: ngày cao nhất 9.582 lượt đọc, khoảng 20%.
   - Tải thêm: app không thêm trình nghe nào; mở Cài đặt đọc thêm 1 bản ghi; bot thêm 1 lượt ghi mỗi ngày.
+- **Soát toàn app từ đầu tới cuối** (anh Khoa: "có code lỗi nào không, sai phải báo"): bấm thử 6 vai trò ở máy tính và điện thoại, chạy 10 luồng bằng dữ liệu thật chép ra bản thử, hai lượt soát code độc lập. Dữ liệu thật không bị lỗi nào làm sai.
+  - **Hóa đơn**: dòng điều chỉnh đi theo chuyến gốc; chuyến còn dòng đi đường không tích xuất được và không đếm ở Việc của tôi; số hóa đơn trùng, mất mạng thì không ghi và giữ nguyên số đang gõ.
+  - **Nạp tệp BBGN**: `maChuyenTheoTep` cho mỗi chuyến trong tệp một mã, chèn hay bớt cột không làm lẫn hai chuyến, dòng đã giao không bao giờ đổi. `xetTonDau`: số dư đã có trong sổ thì hỏi bỏ phần tồn đầu, tệp tháng cũ hơn tồn đầu đang có thì chặn. App bỏ qua sheet ẩn (các tệp BBGN còn sheet ẩn "Tkho T6" số liệu tháng 6) và chặn ngày gõ sai năm.
+  - **Xác nhận đơn**: có hao hụt phải ghi lý do; nhận nhiều hơn số xuất thì chặn. Phép kiểm ở `lib/xacNhanDon.ts`.
+  - **Ô số**: dùng `OSoGon` / `OSo` (`GiaoDien.tsx`) cho mọi ô số lượng: nhận "12,5" và "12.5", gõ "1.236" thì nhắc app đang hiểu là bao nhiêu. Không dùng `type="number"`.
+  - **Vai trò, PIN**: chờ mã PIN qua email không mất khi tải lại trang; tài khoản bị xoá thì khoá ngay; mỗi lần ký hỏi lại hồ sơ danh bạ (1 lượt đọc); khoá màn xoá luôn danh bạ nhớ tạm (`boNhoDanhBa.ts`).
+  - **Tải**: Danh bạ nhớ 10 phút nên đọc ít đi; Kiểm tra quyền đọc mỗi bảng 1 bản ghi. Không thêm trình nghe hay hẹn giờ gọi máy chủ.
+  - **Còn lại**: đổi thẻ khỏi Kiểm kê thì số đang gõ chưa lưu bị mất; nạp tệp cấp số phiếu lần lượt từng chuyến nên tệp cả tháng phải chờ. Chưa bấm trên app thật (khoá PIN), chưa thử thư PIN thật. Chờ anh Khoa: cân đối keg có tính lượt giao trước ngày tồn đầu không (`lib/soKeg.ts`).

@@ -19,6 +19,7 @@ import type { AnhChungTu } from "../anh/moHinh";
 import ChonAnh, { taoTepCho, type TepCho } from "../anh/ChonAnh";
 import OAnhLuoi from "../anh/OAnhLuoi";
 import LienKetAnhGoc from "../anh/LienKetAnhGoc";
+import { OSoGon } from "./GiaoDien";
 import {
   KEG_THU_VE_PREFIX,
   MA_KHO_TONG_THU_VE,
@@ -375,17 +376,9 @@ export default function KiemKeVoKegThuVeSection({
                           </td>
                           <td className="py-2 px-4">
                             <div className="flex items-center justify-end gap-1.5">
-                              <input
-                                type="number"
-                                min="0"
-                                step="1"
+                              <OSoGon
                                 value={val}
-                                onChange={(e) =>
-                                  setReturnMap((prev) => ({
-                                    ...prev,
-                                    [u.unitId]: e.target.value,
-                                  }))
-                                }
+                                onChange={(_n, chuoi) => setReturnMap((prev) => ({ ...prev, [u.unitId]: chuoi }))}
                                 placeholder="0"
                                 className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-emerald-500 font-mono text-sm font-black text-right bg-white"
                               />
@@ -422,12 +415,9 @@ export default function KiemKeVoKegThuVeSection({
                       </td>
                       <td className="py-2 px-4">
                         <div className="flex justify-end">
-                          <input
-                            type="number"
-                            min="0"
-                            step="1"
+                          <OSoGon
                             value={generalKhoKegs}
-                            onChange={(e) => setGeneralKhoKegs(e.target.value)}
+                            onChange={(_n, chuoi) => setGeneralKhoKegs(chuoi)}
                             placeholder="0"
                             className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-emerald-500 font-mono text-sm font-black text-right bg-white"
                           />
