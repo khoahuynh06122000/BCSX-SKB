@@ -131,6 +131,7 @@ import {
   xepNguoi,
   type LoaiGoi,
   type NgayDoLuong,
+  type SoGoogle,
 } from "./lib/doLuong";
 import {
   PIN_MAX_ATTEMPTS,
@@ -1738,6 +1739,7 @@ export default function App() {
     // Khoá màn và thôi nghe dữ liệu trước khi đóng phiên trên máy chủ.
     khoaMan();
     await choMotion(0);
+    await daGhiHet(); // bộ đo lượt gọi vừa gửi lần cuối lúc khoá màn
     await dongPhienPin(currentUserProfile);
     try {
       await signOut(auth);
@@ -6961,6 +6963,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
 
   const [doLuong, setDoLuong] = useState<NgayDoLuong[]>([]);
   const [dangTaiDoLuong, setDangTaiDoLuong] = useState(false);
+  const [soGoogle, setSoGoogle] = useState<SoGoogle>({});
   /**
    * Đọc bộ đo của N ngày gần nhất — mỗi ngày một tài liệu, tức N lượt đọc.
    *
@@ -6971,6 +6974,7 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
   const taiDoLuong = async (soNgay: number) => {
     setDangTaiDoLuong(true);
     try {
+      if (soNgay > 1) setSoGoogle((await getDoc(doc(db, KHO_DO_LUONG, "google"))).data() ?? {});
       const ds = await Promise.all(
         cacNgayGanNhat(soNgay).map(async (ngay) => {
           const snap = await getDoc(doc(db, KHO_DO_LUONG, ngay));
@@ -10785,11 +10789,11 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                 </Card>
 
                 {/*
-                  LƯỢT GỌI FIREBASE — ĐO THẬT, không ước tính. Số của mọi máy
-                  cộng lại, mỗi máy gửi lên năm phút một lần nên có thể trễ
-                  tới năm phút. Xem src/lib/doLuong.ts.
+                  LƯỢT GỌI FIREBASE. Hôm nay: app tự đếm, cộng mọi máy, trễ tới
+                  năm phút. Các ngày trước: số Google tính, bot 17h chép về — hai
+                  cột lệch nhau nhiều là bộ đếm của app sai. Xem src/lib/doLuong.ts.
                 */}
-                <Card title="Lượt gọi Firebase · đo thật">
+                <Card title="Lượt gọi Firebase">
                   <div className="space-y-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-[12px] font-bold text-slate-500">
@@ -10844,24 +10848,28 @@ QUAN TRỌNG: phân quyền Firestore phải là bản mới nhất. Nếu chưa
                           <thead>
                             <tr className="text-xs text-slate-400">
                               <th className="px-3 py-1.5 text-left">Ngày</th>
-                              <th className="px-3 py-1.5 text-right">Đọc</th>
-                              <th className="px-3 py-1.5 text-right">Ghi</th>
-                              <th className="px-3 py-1.5 text-right">Xoá</th>
+                              <th className="px-3 py-1.5 text-right">Google tính</th>
+                              <th className="px-3 py-1.5 text-right">App đếm</th>
+                              <th className="px-3 py-1.5 text-right">Ghi, xoá</th>
                             </tr>
                           </thead>
                           <tbody>
                             {doLuong.slice(0, 7).map((d) => (
                               <tr key={d.ngay} className="border-t border-slate-100 font-bold text-slate-600 tabular-nums">
                                 <td className="px-3 py-1.5 font-mono">{d.ngay}</td>
-                                <td className={cn("px-3 py-1.5 text-right", mucDo(d.doc, MOC_THAM_CHIEU.doc) === "nguy" && "text-rose-600")}>
-                                  {formatNumber(d.doc)}
+                                <td className={cn("px-3 py-1.5 text-right", mucDo(soGoogle.ngay?.[d.ngay]?.doc ?? 0, MOC_THAM_CHIEU.doc) === "nguy" && "text-rose-600")}>
+                                  {soGoogle.ngay?.[d.ngay] ? formatNumber(soGoogle.ngay[d.ngay].doc) : "chưa có"}
                                 </td>
-                                <td className="px-3 py-1.5 text-right">{formatNumber(d.ghi)}</td>
-                                <td className="px-3 py-1.5 text-right">{formatNumber(d.xoa)}</td>
+                                <td className="px-3 py-1.5 text-right">{formatNumber(d.doc)}</td>
+                                <td className="px-3 py-1.5 text-right">{formatNumber(d.ghi + d.xoa)}</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
+                        <p className="px-3 py-2 border-t border-slate-100 text-[13px] text-slate-500">
+                          Hạn mức 50.000 đơn vị đọc mỗi ngày, mỗi đơn vị là 4 KB. Trước 25/12/2026 app đếm theo dòng nên cột App đếm không so được.
+                          {soGoogle.luc && ` Số Google lấy lúc ${soGoogle.luc.slice(11, 16)} ngày ${soGoogle.luc.slice(8, 10)}/${soGoogle.luc.slice(5, 7)}.`}
+                        </p>
                       </div>
                       <div className="rounded-xl border border-slate-200 overflow-hidden">
                         <p className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs font-black text-slate-400">

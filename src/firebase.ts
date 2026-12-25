@@ -24,7 +24,7 @@ import {
   where,
   orderBy,
 } from 'firebase/firestore';
-import { BO_DEM, KHO_DO_LUONG, khoaNguoi, ngayHanMuc } from './lib/doLuong';
+import { BO_DEM, docMay, ghiMay, KHO_DO_LUONG, khoaNguoi, ngayHanMuc, SO_NGHE, type SoLuot } from './lib/doLuong';
 // Các hàm Firestore ĐÃ BỌC BỘ ĐẾM — xem src/lib/firestoreDem.ts.
 import {
   deleteDoc,
@@ -130,17 +130,29 @@ googleProvider.setCustomParameters({ prompt: "select_account" });
  * mức, đổi lấy việc thấy được con số thật. Lượt gửi ấy cũng được cộng vào ô
  * "ghi" của chính nó, để bộ đo không giấu phần chi phí của mình.
  *
- * Gửi hỏng (mất mạng) thì trả số lại bộ đếm, lần sau gửi tiếp — không mất.
+ * Gửi hỏng thì trả số lại bộ đếm, lần sau gửi tiếp. Mất mạng thì lệnh gửi TREO
+ * chứ không hỏng: phần đếm thêm trong lúc treo được cất ở máy khi trang ẩn / đóng,
+ * lần mở sau cộng lại — không mất.
  * Trả về hàm dừng, để gọi khi đăng xuất.
  */
 const CHU_KY_GUI = 5 * 60 * 1000;
+const KHOA_CHO_GUI = 'skb-do-luong-cho';
 
 export function batDauGuiDoLuong(email: string): () => void {
   const khoa = khoaNguoi(email);
   let dangGui = false;
+  const conLai = docMay<SoLuot>(KHOA_CHO_GUI);
+  if (conLai) {
+    BO_DEM.traLai(conLai);
+    ghiMay(KHOA_CHO_GUI, null);
+  }
   const gui = async () => {
-    if (dangGui) return;
+    if (dangGui) {
+      ghiMay(KHOA_CHO_GUI, BO_DEM.chuaGui);
+      return;
+    }
     const so = BO_DEM.layVaXoa();
+    ghiMay(KHOA_CHO_GUI, null);
     if (!so.doc && !so.ghi && !so.xoa) return;
     dangGui = true;
     const ghi = so.ghi + 1; // + chính lượt gửi này
@@ -170,6 +182,8 @@ export function batDauGuiDoLuong(email: string): () => void {
     }
   };
   const hen = setInterval(gui, CHU_KY_GUI);
+  SO_NGHE.nhip(Date.now());
+  const henNhip = setInterval(() => SO_NGHE.nhip(Date.now()), 60_000);
   const khiAn = () => {
     if (document.visibilityState === 'hidden') void gui();
   };
@@ -177,6 +191,7 @@ export function batDauGuiDoLuong(email: string): () => void {
   window.addEventListener('pagehide', gui);
   return () => {
     clearInterval(hen);
+    clearInterval(henNhip);
     document.removeEventListener('visibilitychange', khiAn);
     window.removeEventListener('pagehide', gui);
     void gui();

@@ -7,16 +7,21 @@
  * BỘ ĐO LƯỢT GỌI FIREBASE — đếm thật, không ước tính.
  *
  * Rủi ro "sập trong một ngày" của app nằm ở LƯỢT ĐỌC, không ở dung lượng: mỗi
- * lần mở app là đọc TRỌN tám bảng, nên một ngày nhiều người mở, tải lại nhiều
- * lần là số lượt đọc phình theo cấp nhân. Thẻ "Sức khỏe hệ thống" cũ chỉ ước
- * tính từ số dòng đang có, không biết hôm nay thật sự đã gọi bao nhiêu.
+ * lần mở app là đọc TRỌN các bảng, nên một ngày nhiều người mở, tải lại nhiều
+ * lần là số lượt đọc phình theo cấp nhân.
  *
- * Bộ đo này đếm đúng từng lượt app gửi lên Firestore, theo cách Firestore tính:
+ * ĐƠN VỊ (25/12/2026): cơ sở dữ liệu là bản ENTERPRISE, Google tính theo KHỐI
+ * 4 KB dữ liệu đọc, KHÔNG theo số dòng (1.907 giao dịch ≈ 224 đơn vị). Trước đó
+ * app đếm dòng nên báo giả, mà lại bỏ sót những lần mở lại app khi máy còn bộ
+ * đệm. Cách tính nay:
  *
- *   · Mở một bảng lần đầu        → tính bằng số dòng trả về (bảng rỗng tính 1)
- *   · Bảng đang mở có dòng đổi   → chỉ tính dòng thêm / sửa
- *   · Dữ liệu lấy từ đệm trên máy → không tính
+ *   · Mở một bảng                 → dung lượng cả bảng / 4 KB (ít nhất 1)
+ *   · Mở lại trong 30 phút        → chỉ tính dòng đã đổi (ít nhất 1)
+ *   · Bảng đang mở có dòng đổi    → mỗi dòng thêm / sửa 1
  *   · Tiếng vọng của chính lệnh ghi vừa gửi (chưa lên máy chủ) → không tính
+ *
+ * Số THẬT do Google tính nằm ở `do_luong/google`, bot 17h chép về mỗi ngày
+ * (`so_google` trong agent/canh_bao.py) — hai số lệch nhau nhiều là bộ đo sai.
  *
  * Mỗi máy cộng dồn rồi vài phút gửi lên một lần vào `do_luong/<ngày>`, nên
  * admin thấy TỔNG của mọi người, mọi máy trong ngày.
@@ -35,13 +40,10 @@ export interface SoLuot {
 }
 
 /**
- * Mốc so sánh: hạn mức miễn phí mỗi ngày của Firestore bản Standard.
- *
- * Cơ sở dữ liệu của app là bản ENTERPRISE — hạn mức và cách tính tiền có thể
- * khác. Đây là MỐC THAM CHIẾU để thấy mình đang ở đâu, không phải con số hợp
- * đồng. Muốn biết chính xác, xem Firebase Console → Usage and billing.
+ * Hạn mức miễn phí mỗi ngày của Firestore bản Enterprise: 50.000 đơn vị đọc,
+ * 40.000 đơn vị ghi (xoá tính chung với ghi).
  */
-export const MOC_THAM_CHIEU: SoLuot = { doc: 50_000, ghi: 20_000, xoa: 20_000 };
+export const MOC_THAM_CHIEU: SoLuot = { doc: 50_000, ghi: 40_000, xoa: 40_000 };
 
 /** Bảng Firestore lưu bộ đo. */
 export const KHO_DO_LUONG = "do_luong";
@@ -106,29 +108,90 @@ export function duBaoCuoiNgay(daDung: number, phut: number): number | null {
   return phut >= PHUT_DU_DU_BAO ? Math.round((daDung * 1440) / phut) : null;
 }
 
-/** Phần siêu dữ liệu của một snapshot Firestore mà bộ đo cần đọc. */
-export interface SnapshotDem {
-  metadata: { fromCache: boolean; hasPendingWrites: boolean };
-  size?: number;
-  docChanges?: () => { type: string }[];
+/**
+ * Số đơn vị đọc của một khối dữ liệu. 1,15 = phần Google tính thêm cho mỗi tài
+ * liệu, đo thật 25/12/2026 (bảng danh bạ: JSON 202 khối, Google tính 228).
+ */
+export function donViDoc(soByte: number): number {
+  return Math.max(1, Math.ceil((soByte * 1.15) / 4096));
+}
+
+/** Ngắt nghe quá mốc này thì Google tính lại cả bảng như truy vấn mới. */
+export const NGAT_LAU_MS = 30 * 60 * 1000;
+
+/** Phần của một snapshot bảng mà bộ đo cần. `soByte` chỉ gọi khi phải tính cả bảng. */
+export interface SnapshotBang {
+  tuDem: boolean;
+  dangGhi: boolean;
+  soDoi: number;
+  soByte: () => number;
 }
 
 /**
- * Số lượt đọc Firestore tính cho một snapshot.
+ * SỔ CÁC BẢNG ĐANG NGHE — tính mỗi lần đồng bộ với máy chủ tốn bao nhiêu.
  *
- * `lanDau` = đây là lần ĐẦU snapshot của trình nghe này về từ máy chủ — lúc đó
- * Firestore tính cả bảng. Những lần sau chỉ tính dòng thêm / sửa; dòng bị xoá
- * khỏi kết quả không tính.
+ * Mở lại app mà máy còn bộ đệm thì snapshot đầu lấy từ đệm, rồi máy chủ báo
+ * "đã đủ". Lần báo đó KHÔNG kèm dòng đổi nào nhưng Google vẫn tính tiền: cả bảng
+ * nếu đã ngắt quá 30 phút. Nên phải nhớ lần cuối còn nghe mỗi bảng (giữ trên máy,
+ * qua cả lần tắt app).
  */
-export function soDocCuaSnapshot(s: SnapshotDem, lanDau: boolean): number {
-  if (s.metadata.fromCache) return 0;
-  if (typeof s.docChanges === "function") {
-    if (lanDau) return Math.max(1, s.size ?? 0);
-    if (s.metadata.hasPendingWrites) return 0;
-    return s.docChanges().filter((c) => c.type !== "removed").length;
+export class SoNghe {
+  private dang = new Set<{ bang: string; dongBo: boolean; donVi: number }>();
+  private nhipCuoi = 0;
+  constructor(
+    private them: (n: number, bang: string) => void,
+    private kho: { doc: () => Record<string, number>; ghi: (m: Record<string, number>) => void },
+  ) {}
+
+  private danhDau(bang: string[], luc: number) {
+    if (bang.length) this.kho.ghi({ ...this.kho.doc(), ...Object.fromEntries(bang.map((b) => [b, luc])) });
   }
-  // Một tài liệu đơn.
-  return s.metadata.hasPendingWrites && !lanDau ? 0 : 1;
+
+  mo(bang: string): { nhan: (s: SnapshotBang, luc: number) => void; dong: (luc: number) => void } {
+    const n = { bang, dongBo: false, donVi: 1 };
+    let coDem = false;
+    let doiCho = 0;
+    this.dang.add(n);
+    return {
+      nhan: (s, luc) => {
+        const doi = s.dangGhi ? 0 : s.soDoi;
+        if (s.tuDem) {
+          // Snapshot đệm đầu tiên là cả bảng trên máy; sau đó mới là dòng máy chủ gửi thêm.
+          if (coDem) doiCho += doi;
+          coDem = true;
+          n.dongBo = false;
+          return;
+        }
+        if (n.dongBo) {
+          if (doi) this.them(doi, bang);
+          return;
+        }
+        n.dongBo = true;
+        n.donVi = donViDoc(s.soByte());
+        const noiTiep = coDem && luc - (this.kho.doc()[bang] ?? 0) <= NGAT_LAU_MS;
+        this.them(noiTiep ? Math.max(1, doiCho + doi) : n.donVi, bang);
+        coDem = true;
+        doiCho = 0;
+        this.danhDau([bang], luc);
+      },
+      dong: (luc) => {
+        if (!this.dang.delete(n)) return;
+        if (n.dongBo) this.danhDau([bang], luc);
+      },
+    };
+  }
+
+  /**
+   * Gọi mỗi phút. Nhịp trước cách đây quá 30 phút = máy vừa ngủ dậy: Google tính
+   * lại cả bảng cho mọi bảng đang nghe.
+   */
+  nhip(luc: number): void {
+    const nguDay = this.nhipCuoi > 0 && luc - this.nhipCuoi > NGAT_LAU_MS;
+    this.nhipCuoi = luc;
+    const song = [...this.dang].filter((n) => n.dongBo);
+    if (nguDay) song.forEach((n) => this.them(n.donVi, n.bang));
+    this.danhDau(song.map((n) => n.bang), luc);
+  }
 }
 
 /**
@@ -169,6 +232,11 @@ export class BoDem {
     this.choGui.ghi += s.ghi;
     this.choGui.xoa += s.xoa;
   }
+
+  /** Phần chưa gửi, chỉ xem. */
+  get chuaGui(): SoLuot {
+    return { ...this.choGui };
+  }
 }
 
 /**
@@ -205,6 +273,29 @@ export function xepBang(m: Record<string, number>): { bang: string; doc: number 
 /** Bộ đếm dùng chung của cả app trên máy này. */
 export const BO_DEM = new BoDem();
 
+/** Đọc / ghi JSON ở localStorage; trình duyệt chặn thì coi như trống. */
+export function docMay<T>(khoa: string): T | null {
+  try {
+    return JSON.parse(localStorage.getItem(khoa) || "null") as T | null;
+  } catch {
+    return null;
+  }
+}
+export function ghiMay(khoa: string, v: unknown): void {
+  try {
+    if (v === null) localStorage.removeItem(khoa);
+    else localStorage.setItem(khoa, JSON.stringify(v));
+  } catch {
+    /* máy không cho lưu: bộ đo chỉ kém chính xác hơn, không hỏng app */
+  }
+}
+
+const KHOA_NGHE = "skb-nghe-cuoi";
+export const SO_NGHE = new SoNghe((n, bang) => BO_DEM.them("doc", n, bang), {
+  doc: () => docMay<Record<string, number>>(KHOA_NGHE) ?? {},
+  ghi: (m) => ghiMay(KHOA_NGHE, m),
+});
+
 /**
  * Khoá của một người trong bảng đo — email bỏ ký tự đặc biệt.
  *
@@ -225,6 +316,12 @@ export interface NgayDoLuong extends SoLuot {
   ngay: string;
   capNhat?: string;
   nguoi?: Record<string, Partial<SoLuot>>;
+}
+
+/** Số Google tính, theo ngày hạn mức — tài liệu `do_luong/google` do bot ghi. */
+export interface SoGoogle {
+  luc?: string;
+  ngay?: Record<string, { doc: number; capNhat: number; ghi: number }>;
 }
 
 /** Người gọi nhiều nhất trong ngày, xếp theo lượt đọc. */

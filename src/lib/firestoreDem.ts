@@ -26,7 +26,7 @@ import {
   runTransaction as fsRunTransaction,
   writeBatch as fsWriteBatch,
 } from "firebase/firestore";
-import { BO_DEM, soDocCuaSnapshot, tenBang } from "./doLuong";
+import { BO_DEM, donViDoc, SO_NGHE, tenBang } from "./doLuong";
 import { SUC_KHOE } from "./sucKhoe";
 
 /* =========================================================================
@@ -43,14 +43,43 @@ import { SUC_KHOE } from "./sucKhoe";
  * xem `src/lib/sucKhoe.ts`.
  * ========================================================================= */
 
-const onSnapshot = ((ref: unknown, ...thamSo: any[]) => {
-  // Lần ĐẦU snapshot về từ máy chủ thì tính cả bảng; sau đó chỉ tính dòng đổi.
-  let daCoMayChu = false;
+/** Dung lượng của các tài liệu trong một kết quả — gần đúng cách Firestore tính. */
+const soByte = (snap: any): number =>
+  new TextEncoder().encode(JSON.stringify(snap.docs.map((d: any) => d.data()))).length;
+
+const onSnapshot = ((ref: any, ...thamSo: any[]) => {
   const bang = tenBang(ref);
-  const dem = (snap: any) => {
-    const n = soDocCuaSnapshot(snap, !daCoMayChu);
-    if (!snap?.metadata?.fromCache) daCoMayChu = true;
-    BO_DEM.them("doc", n, bang);
+  const laBang = ref?.type !== "document";
+  const so = laBang ? SO_NGHE.mo(bang) : null;
+  let daPhat = false;
+  /**
+   * Đếm, rồi trả lời: có chuyển snapshot này cho nơi gọi không. App xin thêm sự
+   * kiện "chỉ đổi trạng thái đồng bộ" để đếm (xem SoNghe), nơi gọi không xin thì
+   * không được thấy — nếu không cả app vẽ lại thừa.
+   */
+  const dem = (snap: any): boolean => {
+    try {
+      if (!so) {
+        if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) BO_DEM.them("doc", 1, bang);
+        return true;
+      }
+      const soDoi = snap.docChanges().filter((c: any) => c.type !== "removed").length;
+      const coDoi = !daPhat || snap.docChanges().length > 0;
+      daPhat = true;
+      so.nhan(
+        {
+          tuDem: snap.metadata.fromCache,
+          dangGhi: snap.metadata.hasPendingWrites,
+          soDoi,
+          soByte: () => soByte(snap),
+        },
+        Date.now(),
+      );
+      return coDoi;
+    } catch (e) {
+      console.warn("Bo do luot goi loi:", e); // bộ đo không bao giờ được chặn dữ liệu
+      return true;
+    }
   };
   const i = thamSo.findIndex(
     (x) => typeof x === "function" || (x && typeof x.next === "function"),
@@ -58,6 +87,7 @@ const onSnapshot = ((ref: unknown, ...thamSo: any[]) => {
   // Listener hỏng thì Firestore đóng luôn nó — báo lên dải cảnh báo, rồi
   // vẫn chuyển lỗi cho hàm báo lỗi của nơi gọi như cũ.
   const baoLoi = (goc?: (e: unknown) => void) => (e: unknown) => {
+    so?.dong(Date.now());
     SUC_KHOE.baoLoiDoc(e);
     return goc?.(e);
   };
@@ -71,24 +101,29 @@ const onSnapshot = ((ref: unknown, ...thamSo: any[]) => {
     thamSo[i] =
       typeof goc === "function"
         ? (snap: any) => {
-            dem(snap);
-            return goc(snap);
+            if (dem(snap)) return goc(snap);
           }
         : {
             ...goc,
             next: (snap: any) => {
-              dem(snap);
-              return goc.next(snap);
+              if (dem(snap)) return goc.next(snap);
             },
             error: baoLoi(goc.error?.bind(goc)),
           };
   }
-  return (fsOnSnapshot as any)(ref, ...thamSo);
+  // Không nơi nào trong app truyền tuỳ chọn cho onSnapshot — bảng thì tự thêm.
+  const boNghe = laBang
+    ? (fsOnSnapshot as any)(ref, { includeMetadataChanges: true }, ...thamSo)
+    : (fsOnSnapshot as any)(ref, ...thamSo);
+  return () => {
+    so?.dong(Date.now());
+    boNghe();
+  };
 }) as typeof fsOnSnapshot;
 
 const getDocs = (async (...a: Parameters<typeof fsGetDocs>) => {
   const kq = await fsGetDocs(...a);
-  if (!kq.metadata.fromCache) BO_DEM.them("doc", Math.max(1, kq.size), tenBang(a[0]));
+  if (!kq.metadata.fromCache) BO_DEM.them("doc", donViDoc(soByte(kq)), tenBang(a[0]));
   return kq;
 }) as typeof fsGetDocs;
 

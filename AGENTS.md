@@ -286,3 +286,10 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
   - Phép tính `src/lib/maPin.ts` phải khớp `maDung` / `pin_ma` trong luật; thử ở `maPin.test.ts`, `apiMaPin.test.ts`, `agent/thu_luat/pin.py`. Sai PIN 5 lần nay về màn khoá, không đăng xuất nữa.
   - Tải thêm: mỗi lần admin mở khoá 1 lượt gọi Vercel; mỗi lần quên PIN 1 lượt gọi, 1 thư.
   - Chưa thử thư thật (cần tài khoản thật bấm).
+
+### 25/12/2026 (Claude Code)
+- **Bộ đếm lượt đọc, ghi viết lại theo cách Google tính** (anh Khoa: "bộ đếm sever phải thật ổn định"). Hai cái sai cũ: đếm theo số bản ghi trong khi Google tính theo khối 4 KB (báo cao gấp 2–3 lần, gây báo động giả); và mở lại app từ bộ đệm thì đếm 0 trong khi Google vẫn tính.
+  - App: `src/lib/doLuong.ts` (`donViDoc`, `SoNghe`), `src/lib/firestoreDem.ts` (mọi `onSnapshot` đi qua đây, nghe thêm `includeMetadataChanges` nhưng chỉ báo cho màn hình khi dữ liệu đổi). Số chưa gửi được giữ trong máy, không mất khi đóng trang.
+  - Bot: lấy **số thật của Google** (Cloud Monitoring, `so_google` trong `agent/canh_bao.py`), ghi vào `do_luong/google`, báo động theo số này; không lấy được mới dùng số app đếm. Cài đặt → bảng 7 ngày có cột "Google tính" cạnh "App đếm".
+  - Hạn mức mỗi ngày: 50.000 lượt đọc, 40.000 lượt ghi (tính cả xoá), 50.000 lượt cập nhật tức thời. Đo 16–23/12: ngày cao nhất 9.582 lượt đọc, khoảng 20%.
+  - Tải thêm: app không thêm trình nghe nào; mở Cài đặt đọc thêm 1 bản ghi; bot thêm 1 lượt ghi mỗi ngày.

@@ -6,7 +6,7 @@
 /**
  * BỘ ĐO LƯỢT GỌI FIREBASE.
  *
- * Phép kiểm đắt nhất là cách tính lượt đọc của một snapshot: tính thừa thì
+ * Phép kiểm đắt nhất là cách tính một lần đồng bộ bảng: tính thừa thì
  * bộ đo báo động giả, tính thiếu thì đúng ngày sập nó vẫn xanh.
  */
 
@@ -18,7 +18,9 @@ import {
   mucDo,
   ngayHanMuc,
   phutDaQua,
-  soDocCuaSnapshot,
+  donViDoc,
+  NGAT_LAU_MS,
+  SoNghe,
   tenBang,
   xepBang,
   xepNguoi,
@@ -35,30 +37,75 @@ const eq = (ten: string, a: unknown, b: unknown) => {
   }
 };
 
-const snap = (o: { fromCache?: boolean; pending?: boolean; size?: number; doi?: string[] }) => ({
-  metadata: { fromCache: !!o.fromCache, hasPendingWrites: !!o.pending },
-  size: o.size,
-  docChanges: o.doi ? () => o.doi!.map((type) => ({ type })) : undefined,
-});
+// ================================================ don vi doc, so nghe bang
 
-// ===================================================== luot doc cua snapshot
+eq("bang rong van tinh 1", donViDoc(0), 1);
+eq("danh ba 202 khoi JSON ~ 228-233 don vi Google", donViDoc(202.4 * 4096), 233);
 
-eq("lan dau mo bang: tinh ca bang", soDocCuaSnapshot(snap({ size: 3000, doi: [] }), true), 3000);
-eq("bang rong van tinh 1 luot", soDocCuaSnapshot(snap({ size: 0, doi: [] }), true), 1);
-eq("lay tu dem tren may: khong tinh", soDocCuaSnapshot(snap({ fromCache: true, size: 3000, doi: [] }), true), 0);
-eq(
-  "lan sau: chi tinh dong them va sua",
-  soDocCuaSnapshot(snap({ size: 3001, doi: ["added", "modified", "modified"] }), false),
-  3,
-);
-eq("dong bi xoa khoi ket qua khong tinh", soDocCuaSnapshot(snap({ size: 2999, doi: ["removed"] }), false), 0);
-eq(
-  "tieng vong cua lenh ghi chua len may chu: khong tinh",
-  soDocCuaSnapshot(snap({ pending: true, size: 3001, doi: ["added"] }), false),
-  0,
-);
-eq("mot tai lieu don: 1 luot", soDocCuaSnapshot(snap({}), true), 1);
-eq("tai lieu don tu dem: 0", soDocCuaSnapshot(snap({ fromCache: true }), true), 0);
+const PHUT = 60_000;
+/** Mot may: `may` la localStorage, song qua ca lan tat app. */
+const moMay = (may: { m: Record<string, number> }) => {
+  const ra: number[] = [];
+  const so = new SoNghe((n) => void ra.push(n), { doc: () => may.m, ghi: (m) => void (may.m = m) });
+  return { so, ra };
+};
+const KB400 = { soByte: () => 400_000 }; // = 113 don vi
+const dem0 = { tuDem: true, dangGhi: false, soDoi: 1900, ...KB400 };
+const chu = (soDoi: number, dangGhi = false) => ({ tuDem: false, dangGhi, soDoi, ...KB400 });
+
+{
+  const may = { m: {} };
+  const a = moMay(may);
+  const n = a.so.mo("transactions");
+  n.nhan(chu(1900), 0);
+  eq("may chua co dem: tinh ca bang theo dung luong, khong theo dong", a.ra, [113]);
+  n.nhan(chu(2), PHUT);
+  n.nhan(chu(1, true), PHUT);
+  n.nhan(chu(0), PHUT);
+  eq("dang mo: chi tinh dong doi, bo tieng vong cua lenh ghi", a.ra, [113, 2]);
+  a.so.nhip(PHUT);
+  n.dong(10 * PHUT);
+
+  // Tat app, mo lai sau 5 phut: dem truoc, roi may chu bao du, KHONG dong nao doi.
+  const b = moMay(may);
+  const n2 = b.so.mo("transactions");
+  n2.nhan(dem0, 15 * PHUT);
+  eq("lay tu dem: chua tinh", b.ra, []);
+  n2.nhan(chu(0), 15 * PHUT);
+  eq("mo lai trong 30 phut: it nhat 1", b.ra, [1]);
+  n2.dong(16 * PHUT);
+
+  // Loi cu: mo lai sau 2 gio, khong dong nao doi thi app dem 0 trong khi Google tinh ca bang.
+  const c = moMay(may);
+  const n3 = c.so.mo("transactions");
+  n3.nhan(dem0, 136 * PHUT);
+  n3.nhan(chu(0), 136 * PHUT);
+  eq("mo lai sau 2 gio, khong gi doi: van tinh ca bang", c.ra, [113]);
+}
+{
+  const a = moMay({ m: {} });
+  const n = a.so.mo("slips");
+  n.nhan(chu(5), 0);
+  n.nhan({ ...dem0, soDoi: 0 }, PHUT); // rot mang
+  n.nhan({ ...dem0, soDoi: 3 }, 2 * PHUT); // noi lai: dong ve truoc
+  n.nhan(chu(0), 2 * PHUT); // roi moi bao du
+  eq("rot mang ngan: chi tinh dong doi luc noi lai", a.ra, [113, 3]);
+}
+{
+  const a = moMay({ m: {} });
+  const n = a.so.mo("slips");
+  n.nhan(chu(5), 0);
+  for (let i = 0; i <= 60; i++) a.so.nhip(i * PHUT);
+  eq("mo app ca gio: khong tinh them", a.ra, [113]);
+  a.so.nhip(60 * PHUT + NGAT_LAU_MS + 1);
+  eq("may ngu qua 30 phut roi day: tinh lai ca bang", a.ra, [113, 113]);
+  n.nhan({ ...dem0, soDoi: 0 }, 91 * PHUT);
+  n.nhan(chu(0), 91 * PHUT);
+  eq("ngu day xong dong bo lai: khong tinh trung ca bang", a.ra, [113, 113, 1]);
+  n.dong(92 * PHUT);
+  a.so.nhip(200 * PHUT);
+  eq("da thoi nghe thi khong tinh nua", a.ra.length, 3);
+}
 
 // ================================================================ bo dem
 
@@ -76,6 +123,7 @@ eq("tai lieu don tu dem: 0", soDocCuaSnapshot(snap({ fromCache: true }), true), 
   b.them("doc", 10);
   const lay = b.layVaXoa();
   b.traLai(lay);
+  eq("xem phan chua gui khong lam mat no", b.chuaGui.doc, 10);
   eq("gui hong tra lai khong mat so", b.layVaXoa(), { doc: 10, ghi: 0, xoa: 0 });
 }
 

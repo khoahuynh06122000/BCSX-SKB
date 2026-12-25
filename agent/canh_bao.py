@@ -41,7 +41,9 @@ PRJ = 'gen-lang-client-0780471401'
 DB = 'ai-studio-af5bc7f8-4722-4e10-9425-1bdf47646982'
 GOC = f'https://firestore.googleapis.com/v1/projects/{PRJ}/databases/{DB}/documents'
 WEB = 'https://bcsx-skb.vercel.app'
-HAN_MUC_DOC = 50_000
+# Hạn mức miễn phí mỗi ngày của Firestore Enterprise (đơn vị đọc 4 KB, không phải số dòng)
+HAN_MUC = {'doc': 50_000, 'capNhat': 50_000, 'ghi': 40_000}
+TEN_HAN_MUC = {'doc': 'đọc', 'capNhat': 'cập nhật tức thời', 'ghi': 'ghi'}
 VN = dt.timezone(dt.timedelta(hours=7))
 TEN_MUC = {'S1': '🔴 SỰ CỐ KHẨN', 'S2': '🟠 SỰ CỐ NẶNG', 'S3': '🟡 LỖI NHẸ'}
 THU_TU = {'S3': 1, 'S2': 2, 'S1': 3}
@@ -288,19 +290,66 @@ def kiem_web(dau_hieu):
 PHUT_DU_DU_BAO = 360  # hạn mức ngày chạy chưa đủ 6 tiếng thì không nhân lên cả ngày
 
 
-def muc_han_muc(da_doc, phut, doc_qua):
-    """Mức báo động lượt đọc và số dự báo (None = còn sớm, chưa dự báo).
+def muc_han_muc(da_doc, phut, doc_qua, han=HAN_MUC['doc']):
+    """Mức báo động lượt gọi và số dự báo (None = còn sớm, chưa dự báo).
 
     Bot chạy 17h, hạn mức đặt lại 14–15h: nhân 2 tiếng đông người nhất lên 24 tiếng là báo giả
     (21/12: dự báo 62.136, cả ngày thật 8.506). Nên lúc còn sớm thì xét ngày TRỌN VẸN liền trước.
     """
     du_bao = round(da_doc * 1440 / phut) if phut >= PHUT_DU_DU_BAO else None
-    if da_doc >= HAN_MUC_DOC:
+    if da_doc >= han:
         return 'S1', du_bao
-    cao = HAN_MUC_DOC * 0.8
-    if da_doc >= cao or doc_qua >= cao or (du_bao or 0) >= HAN_MUC_DOC:
+    cao = han * 0.8
+    if da_doc >= cao or doc_qua >= cao or (du_bao or 0) >= han:
         return 'S2', du_bao
     return None, du_bao
+
+
+def cong_so_google(chuoi, theo_ngay=None):
+    """Cộng các chuỗi số của Google Monitoring thành {ngày LA: {doc, capNhat, ghi}}.
+
+    chuoi: [(loai, {nhãn}, [(giờ UTC, giá trị)])]. Google ghi CÙNG một truy vấn dưới hai nhãn Query và RunQuery
+    (16 ngày liền hai số bằng nhau) nên chỉ lấy số lớn hơn, không cộng cả hai.
+    """
+    ra = {} if theo_ngay is None else theo_ngay
+    truy = {}
+    for loai, nhan, diem in chuoi:
+        cach = next((v for v in nhan.values() if v in ('Query', 'RunQuery')), None)
+        for gio, so in diem:
+            ngay = ngay_la(gio).strftime('%Y-%m-%d')
+            o = ra.setdefault(ngay, {'doc': 0, 'capNhat': 0, 'ghi': 0})
+            if cach:
+                t = truy.setdefault((ngay, loai), {})
+                t[cach] = t.get(cach, 0) + so
+            else:
+                o[loai] += so
+    for (ngay, loai), t in truy.items():
+        ra[ngay][loai] += max(t.values())
+    return {n: {k: int(v) for k, v in o.items()} for n, o in ra.items()}
+
+
+def so_google(so_ngay=9):
+    """Số Google THẬT SỰ tính cho cơ sở dữ liệu này. None = không hỏi được (dùng tạm số app tự đếm)."""
+    nay = dt.datetime.now(dt.timezone.utc)
+    chuoi = []
+    try:
+        for loai, ten in [('doc', 'billable_read_units'), ('capNhat', 'billable_realtime_read_units'), ('ghi', 'billable_write_units')]:
+            q = {'filter': f'metric.type="firestore.googleapis.com/api/{ten}" AND resource.labels.database_id="{DB}"',
+                 'interval.startTime': (nay - dt.timedelta(days=so_ngay)).strftime('%Y-%m-%dT%H:00:00Z'),
+                 'interval.endTime': nay.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'aggregation.alignmentPeriod': '3600s', 'aggregation.perSeriesAligner': 'ALIGN_SUM'}
+            r = goi(f'https://monitoring.googleapis.com/v3/projects/{PRJ}/timeSeries?' + urllib.parse.urlencode(q))
+            for s in r.get('timeSeries', []):
+                diem = [(dt.datetime.fromisoformat(p['interval']['startTime'].replace('Z', '+00:00')),
+                         float(next(iter(p['value'].values())))) for p in s['points']]
+                chuoi.append((loai, s['metric'].get('labels', {}), diem))
+    except Exception as e:
+        ghi_nhat_ky(f'Không lấy được số Google tính: {str(e)[:120]}')
+        return None
+    ra = cong_so_google(chuoi)
+    if ra:
+        ra.pop(min(ra), None)  # ngày đầu khoảng hỏi bị cụt
+    return ra
 
 
 def kiem_du_lieu(dau_hieu, moc, so_tay, tom):
@@ -325,22 +374,27 @@ def kiem_du_lieu(dau_hieu, moc, so_tay, tom):
             canLam='Đọc nhóm lỗi trong app, dựng lại lỗi, sửa; xong đánh dấu đã xử lý.',
             traO='App → Sự cố hệ thống → Lỗi 24 giờ', baiHoc=b))
 
-    # Hạn mức lượt đọc ngày (giờ LA)
+    # Hạn mức ngày (giờ LA): lấy số Google tính, không hỏi được mới dùng số app tự đếm
     la = ngay_la()
-    hom_nay = la.strftime('%Y-%m-%d')
-    dl = doc_mot('do_luong', hom_nay) or {}
-    da_doc = int(dl.get('doc') or 0)
+    hom_nay, hom_qua = la.strftime('%Y-%m-%d'), (la - dt.timedelta(days=1)).strftime('%Y-%m-%d')
     phut = la.hour * 60 + la.minute
-    hom_qua = doc_mot('do_luong', (la - dt.timedelta(days=1)).strftime('%Y-%m-%d')) or {}
-    doc_qua = int(hom_qua.get('doc') or 0)
-    muc, du_bao = muc_han_muc(da_doc, phut, doc_qua)
-    tom['han_muc'] = (da_doc, du_bao, doc_qua)
-    if muc:
-        dau_hieu.append(dict(id='han_muc', muc=muc, tieuDe='Lượt đọc Firebase sắp / đã vượt hạn mức ngày',
-                             dauHieu=(f'Hôm nay đã đọc {da_doc:,} · ngày hạn mức trước {doc_qua:,} · hạn mức {HAN_MUC_DOC:,}'
-                                      + (f' · dự báo cuối ngày {du_bao:,}' if du_bao else '')).replace(',', '.'),
-                             canLam='Nhắc đóng bớt tab, bớt F5; xem ai đọc nhiều. Hạn mức đặt lại 14–15h giờ VN.',
-                             traO='App → Cài đặt → Lượt gọi Firebase'))
+    app_qua = int((doc_mot('do_luong', hom_qua) or {}).get('doc') or 0)
+    gg = so_google()
+    if gg:
+        ghi([('do_luong', 'google', {'luc': bay_gio().isoformat(timespec='seconds'), 'ngay': gg}, False)])
+    else:
+        gg = {hom_nay: {'doc': int((doc_mot('do_luong', hom_nay) or {}).get('doc') or 0)}, hom_qua: {'doc': app_qua}}
+    tom['han_muc'] = (gg.get(hom_qua, {}).get('doc', 0), app_qua)
+    for loai, han in HAN_MUC.items():
+        da, qua = gg.get(hom_nay, {}).get(loai, 0), gg.get(hom_qua, {}).get(loai, 0)
+        muc, du_bao = muc_han_muc(da, phut, qua, han)
+        if muc:
+            ma = 'han_muc' if loai == 'doc' else 'han_muc_' + loai
+            dau_hieu.append(dict(id=ma, muc=muc, tieuDe=f'Lượt {TEN_HAN_MUC[loai]} Firebase sắp / đã vượt hạn mức ngày',
+                                 dauHieu=(f'Hôm nay {da:,} · ngày hạn mức trước {qua:,} · hạn mức {han:,}'
+                                          + (f' · dự báo cuối ngày {du_bao:,}' if du_bao else '')).replace(',', '.'),
+                                 canLam='Nhắc đóng bớt tab, bớt F5; xem ai đọc nhiều. Hạn mức đặt lại 14–15h giờ VN.',
+                                 traO='App → Cài đặt → Lượt gọi Firebase'))
 
     # Hóa đơn: trùng số · chờ điền số quá 3 ngày
     hd = [h for h in ca_bang('hoa_don') if not h.get('biThayTheBoi')]
@@ -599,7 +653,7 @@ def chay():
     # Tóm tắt: lượt chạy ĐẦU TIÊN mỗi ngày (anh Khoa 27/11/2026 chỉ đặt lịch 17h)
     hom_nay = bay_gio().strftime('%Y-%m-%d')
     if moc_doc.get('tomTatNgay') != hom_nay:
-        dm, qua, hq = tom.get('han_muc', (0, 0, 0))
+        hq, app_qua = tom.get('han_muc', (0, 0))
         con_mo = [x for x in su_co if not x.get('dongLuc') and x['_id'] not in {d['_id'] for d in dong}] + \
                  [d for d in dau_hieu if d['id'] not in theo_id or theo_id[d['id']].get('dongLuc')]
         dem = {m: sum(1 for x in con_mo if x.get('muc') == m) for m in ('S1', 'S2')}
@@ -608,7 +662,7 @@ def chay():
              f"• Tình trạng: {'✅ ổn' if not con_mo else f'{len(con_mo)} sự cố đang mở'} (S1: {dem['S1']} · S2: {dem['S2']})",
              f"• Lỗi người dùng từ lượt trước: {sum(n['lan'] for n in loi)} lần · {len(loi)} loại"]
         L += [f"   – {thoat(n['thongDiep'][:70])} ({len(n['nguoi'])} người, {n['lan']} lần)" for n in loi[:3]]
-        L += [f"• Lượt đọc Firebase hôm qua {hq:,} / {HAN_MUC_DOC:,}".replace(',', '.'),
+        L += [f"• Lượt đọc Firebase hôm qua {hq:,} / {HAN_MUC['doc']:,} (app đếm {app_qua:,})".replace(',', '.'),
               f"• Hóa đơn chờ điền số: {tom.get('hd_cho', 0)}",
               f"• Bản đang chạy: {sha or '?'}"]
         if ghi_tin('\n'.join(L)):  # đánh dấu đã tóm tắt hôm nay
