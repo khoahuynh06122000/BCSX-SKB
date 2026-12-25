@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 15:30 24/12/2026 · 9 hướng dẫn · 27 bài học · 0 sự cố 30 ngày
+Cập nhật: 15:30 25/12/2026 · 9 hướng dẫn · 31 bài học · 0 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -86,6 +86,42 @@ Cập nhật: 15:30 24/12/2026 · 9 hướng dẫn · 27 bài học · 0 sự c�
 - **Chặn tái phát:** Chỗ hiện ảnh mới phải dùng quaTrungChuyen.
 
 ## Bài học đã sửa
+
+### Bộ đếm lượt đọc trong app lệch với số Google tính
+
+- **Mức:** 🟡 NHẸ
+- **Triệu chứng:** Có ngày app báo gấp 2 đến 3 lần số thật và bot báo động giả; mở lại app từ bộ đệm thì lại đếm 0 dù Google vẫn tính
+- **Nguyên nhân:** App đếm theo số bản ghi, còn Google tính theo khối 4 KB; lúc mở lại từ bộ đệm mà dữ liệu không đổi thì trình nghe không phát sự kiện nào nên app không đếm
+- **Xử lý:** Đếm theo dung lượng bản ghi, nghe thêm metadata để biết lúc nối lại máy chủ, giữ số chưa gửi trong máy; bot lấy số thật từ Cloud Monitoring và báo động theo số đó
+- **Chặn tái phát:** Báo động hạn mức luôn theo số Google (do_luong/google), số app đếm chỉ để biết bảng nào tốn; mọi trình nghe đi qua firestoreDem.ts
+- **Sửa ở:** 6450c17 2026-12-25
+
+### Hóa đơn tính thiếu dòng điều chỉnh và nhận số trùng
+
+- **Mức:** 🟠 NẶNG
+- **Triệu chứng:** Dòng điều chỉnh của một chuyến có thể rơi sang tờ khác; hai tờ ghi cùng một số mà app không báo; mất mạng thì số vừa gõ bị xoá trắng như đã lưu
+- **Nguyên nhân:** Dòng điều chỉnh được xếp theo ngày thay vì theo chuyến gốc; app không kiểm số trùng và không chờ kết quả ghi
+- **Xử lý:** Xếp dòng điều chỉnh theo chuyến gốc, kiểm số trùng trước khi ghi, chuyến còn dòng đi đường thì không cho xuất, ghi hỏng thì giữ số đang gõ
+- **Chặn tái phát:** Mọi dòng thuộc tờ nào đều quyết định bằng mã chuyến gốc; hàm lưu phải trả về đã ghi được hay chưa rồi màn hình mới xoá ô nhập
+- **Sửa ở:** 9059816 2026-12-25
+
+### Khoá màn hoặc tải lại trang để lại trạng thái sai
+
+- **Mức:** 🟡 NHẸ
+- **Triệu chứng:** Đang chờ mã PIN qua email mà tải lại trang thì phải xin mã lại; danh bạ đã đọc vẫn nằm trong bộ nhớ sau khi khoá màn; bảng Kiểm tra quyền báo thiếu quyền với vai trò chỉ được đọc một phần
+- **Nguyên nhân:** Trạng thái chờ mã chỉ nằm trong RAM, bộ nhớ tạm danh bạ không được dọn cùng dữ liệu khác, câu thử quyền không giống câu app thật sự hỏi
+- **Xử lý:** Giữ lượt chờ mã theo phiên trình duyệt, dọn danh bạ trong hàm dọn dữ liệu chung, câu thử quyền theo đúng vai trò và chỉ đọc một bản ghi
+- **Chặn tái phát:** Dữ liệu nhớ tạm ngoài React phải có hàm xoá và được gọi trong xoaDuLieuTrongRam
+- **Sửa ở:** 2c3b9aa 2026-12-25
+
+### Nạp lại tệp có thể lẫn hai chuyến, cộng hai lần tồn đầu, đọc nhầm sheet ẩn
+
+- **Mức:** 🔴 KHẨN
+- **Triệu chứng:** Tệp chèn hoặc bớt một cột rồi nạp lại thì một chuyến tách làm hai số phiếu; nạp tệp tháng sau thì tồn đầu kỳ cộng thêm vào số đã có; tệp có sheet ẩn của tháng cũ thì app chọn đúng sheet đó
+- **Nguyên nhân:** Mã chuyến suy từ vị trí cột, app không so tồn đầu trong tệp với sổ đang có, danh sách sheet lấy cả sheet ẩn
+- **Xử lý:** Mỗi chuyến trong tệp nhận lại một mã đã có và dòng đã giao không đổi; hỏi trước khi bỏ tồn đầu đã nằm trong sổ, chặn tệp của tháng cũ hơn; bỏ sheet ẩn và chặn ngày gõ sai năm; ô số lượng nhận dấu phẩy
+- **Chặn tái phát:** Thử nạp cùng một tệp hai lần và nạp tệp đã chèn cột trước khi sửa đường nạp; dòng đã giao không được đổi số, đổi chuyến, đổi trạng thái
+- **Sửa ở:** b10ccea 2026-12-25
 
 ### Bảng số liệu xưởng ghi nhầm người duyệt, tổng bồn cộng trùng, Excel kiểm kê thiếu số keg
 
