@@ -72,6 +72,7 @@ eq("phieu cu khong co chu ky: van dem", phieuKyDuoc(kyBoi({}), "toi").length, 1)
 const kk = (o: any) => ({ id: "k", location: "KHO_TONG", approvalStatus: "pending", shiftOrPeriod: "CHỐT THÁNG · 12", items: [], ...o });
 eq("kiem ke chot thang cho ke toan ky", ma("KE_TOAN", { kiemKeKeg: [kk({})] }).includes("kk-kho"), true);
 eq("kiem ke dot xuat khong co buoc ky", ma("KE_TOAN", { kiemKeKeg: [kk({ shiftOrPeriod: "ĐỘT XUẤT · 1" })] }).includes("kk-kho"), false);
+eq("bien ban chinh minh dem thi khong giao cho minh ky", ma("KE_TOAN", { uid: "toi", kiemKeKeg: [kk({ nguoiLapSig: { uid: "toi" } })] }).includes("kk-kho"), false);
 
 const hd = (id: string, ngayKetXuat: string, soHoaDon = "") => ({ id, ngayKetXuat, soHoaDon }) as any;
 eq("hoa don cho so: bo to truoc khi app ghi so", hoaDonChoSo([hd("cu", "2026-09-01"), hd("co", "2026-10-01", "#1"), hd("moi", "2026-12-01")]).map((h) => h.id), ["moi"]);

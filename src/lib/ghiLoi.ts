@@ -113,17 +113,22 @@ async function guiHangDoi(): Promise<void> {
   const ds = docHangDoi();
   if (!ds.length) return;
   dangGui = true;
+  // Gỡ TỪNG mục sau khi gửi: trong lúc chờ có thể có lỗi mới vào hàng đợi, ghi
+  // đè cả hàng là mất lỗi đó.
+  const go = (m: Omit<LoiApp, "uid">) =>
+    ghiHangDoi(docHangDoi().filter((x) => x.luc !== m.luc || x.thongDiep !== m.thongDiep));
   try {
-    let i = 0;
-    for (; i < ds.length; i++) {
+    for (const m of ds) {
       try {
-        await setDoc(doc(collection(db, KHO_LOI_APP)), { ...ds[i], uid, daXuLy: false });
-      } catch {
-        break;
+        await setDoc(doc(collection(db, KHO_LOI_APP)), { ...m, uid, daXuLy: false });
+        go(m);
+      } catch (e) {
+        // Mục máy chủ không nhận thì bỏ, đừng để nó chặn mọi lỗi sau.
+        const ma = (e as { code?: string })?.code;
+        if (ma !== "permission-denied" && ma !== "invalid-argument") break;
+        go(m);
       }
     }
-    // mục chưa gửi (từ chỗ hỏng trở đi) giữ lại cho lần sau
-    ghiHangDoi(ds.slice(i));
   } finally {
     dangGui = false;
   }

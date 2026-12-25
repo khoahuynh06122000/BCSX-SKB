@@ -22,6 +22,7 @@ import {
   serverTimestamp,
   query,
   where,
+  limit,
   orderBy,
 } from 'firebase/firestore';
 import { BO_DEM, docMay, ghiMay, KHO_DO_LUONG, khoaNguoi, ngayHanMuc, SO_NGHE, type SoLuot } from './lib/doLuong';
@@ -214,6 +215,7 @@ export {
   query,
   where,
   onSnapshot,
+  limit,
   orderBy,
   runTransaction,
   writeBatch,

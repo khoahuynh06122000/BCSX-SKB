@@ -83,6 +83,10 @@ export function phieuKyDuoc(ds: readonly ImportSlip[], uid: string): ImportSlip[
   return ds.filter((s) => !uid || (s.creatorSig?.uid !== uid && s.managerSig?.uid !== uid));
 }
 
+/** Biên bản kiểm kê do chính mình đếm thì người khác ký duyệt. */
+const nguoiKhacDem = (uid: string) => (k: { nguoiLapSig?: { uid?: string } }) =>
+  !uid || k.nguoiLapSig?.uid !== uid;
+
 const choDuyet = (r: { approvalStatus?: string }) =>
   !r.approvalStatus || r.approvalStatus === "pending";
 
@@ -188,8 +192,8 @@ export function viecChoLam(n: NguonViec): ViecCho[] {
   }
 
   if (n.vaiTro === "QUAN_LY_XUONG" || laAdmin) {
-    const keg = n.kiemKeKeg.filter((k) => k.location === "XUONG" && choDuyet(k)).length;
-    const bon = n.kiemKeBon.filter(choDuyet).length;
+    const keg = n.kiemKeKeg.filter((k) => k.location === "XUONG" && choDuyet(k) && nguoiKhacDem(n.uid)(k)).length;
+    const bon = n.kiemKeBon.filter(choDuyet).filter(nguoiKhacDem(n.uid)).length;
     them({
       ma: "kk-xuong",
       tieuDe: "Kiểm kê xưởng chờ ký duyệt",
@@ -221,7 +225,7 @@ export function viecChoLam(n: NguonViec): ViecCho[] {
     // Kiểm kê đột xuất và vỏ keg thu về không có bước ký duyệt.
     const kk = n.kiemKeKeg.filter(
       (k) =>
-        k.location === "KHO_TONG" && choDuyet(k) && !laKiemKeDotXuat(k) && !laBanGhiThuVeVoKeg(k),
+        k.location === "KHO_TONG" && choDuyet(k) && nguoiKhacDem(n.uid)(k) && !laKiemKeDotXuat(k) && !laBanGhiThuVeVoKeg(k),
     );
     them({
       ma: "kk-kho",

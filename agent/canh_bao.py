@@ -305,13 +305,13 @@ def muc_han_muc(da_doc, phut, doc_qua, han=HAN_MUC['doc']):
     return None, du_bao
 
 
-def cong_so_google(chuoi, theo_ngay=None):
+def cong_so_google(chuoi):
     """Cộng các chuỗi số của Google Monitoring thành {ngày LA: {doc, capNhat, ghi}}.
 
     chuoi: [(loai, {nhãn}, [(giờ UTC, giá trị)])]. Google ghi CÙNG một truy vấn dưới hai nhãn Query và RunQuery
     (16 ngày liền hai số bằng nhau) nên chỉ lấy số lớn hơn, không cộng cả hai.
     """
-    ra = {} if theo_ngay is None else theo_ngay
+    ra = {}
     truy = {}
     for loai, nhan, diem in chuoi:
         cach = next((v for v in nhan.values() if v in ('Query', 'RunQuery')), None)

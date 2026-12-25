@@ -7,9 +7,13 @@ import {
   getDocFromServer,
   getDocs,
   collection,
+  limit,
+  query,
+  where,
   firestoreDatabaseId,
   firebaseProjectId,
 } from "../firebase";
+import { bangNghe } from "../lib/bangNghe";
 import type { UserRole } from "../types";
 
 /**
@@ -132,13 +136,18 @@ export default function KiemTraQuyen({ vaiTroTrongApp }: Props) {
     });
 
     /*
-     * ĐỌC THẬT VÀ ĐẾM SỐ BẢN GHI.
+     * ĐỌC THẬT, MỖI KHO MỘT BẢN GHI.
      *
      * "Không lên data" trên điện thoại mà máy tính vẫn chạy thì phải biết là
      * đọc bị TỪ CHỐI, hay đọc được nhưng RỖNG, hay đọc quá lâu rồi bỏ cuộc —
-     * ba việc hoàn toàn khác nhau. Đếm được bao nhiêu bản ghi và mất bao lâu
-     * thì trả lời hết cả ba, và chạy trên hai máy rồi so là ra ngay.
+     * ba việc hoàn toàn khác nhau. Một bản ghi là đủ trả lời, đọc cả kho mỗi
+     * lần bấm chỉ tốn hạn mức.
+     *
+     * Hỏi ĐÚNG như app hỏi: chỉ những kho vai trò này được nghe, và DNC chỉ hỏi
+     * chiều xuất. Hỏi rộng hơn là máy chủ từ chối, rồi báo nhầm là hỏng quyền.
      */
+    const duocNghe = bangNghe(vaiTroTrongApp === "OWNER" ? "OWNER" : vaiTroMayChu);
+    const laDNC = vaiTroMayChu === "DNC";
     let docDuoc = false;
     let soGiaoDich = -1;
     const khoBiChan: string[] = [];
@@ -155,9 +164,17 @@ export default function KiemTraQuyen({ vaiTroTrongApp }: Props) {
       // Chữ ký mẫu: nghẽn ở đây thì không ký được chứng từ nào.
       "chu_ky_mau",
     ] as const) {
+      if (!duocNghe.has(ten)) continue;
       const batDau = performance.now();
       try {
-        const snap = await getDocs(collection(db, ten));
+        const kho = collection(db, ten);
+        const snap = await getDocs(
+          laDNC && ten === "transactions"
+            ? query(kho, where("type", "in", ["OUT", "LOSS"]), limit(1))
+            : laDNC && ten === "anh_chung_tu"
+              ? query(kho, where("loai", "==", "XUAT"), limit(1))
+              : query(kho, limit(1)),
+        );
         const ms = Math.round(performance.now() - batDau);
         if (ten === "transactions") {
           docDuoc = true;
@@ -165,7 +182,7 @@ export default function KiemTraQuyen({ vaiTroTrongApp }: Props) {
         }
         ds.push({
           ten: `Đọc ${ten}`,
-          giaTri: `${snap.docs.length} bản ghi · ${ms}ms`,
+          giaTri: `${snap.docs.length ? "đọc được" : "đọc được nhưng kho rỗng"} · ${ms}ms`,
           tot: snap.docs.length > 0,
         });
       } catch (e: any) {
@@ -214,7 +231,7 @@ export default function KiemTraQuyen({ vaiTroTrongApp }: Props) {
       );
     } else {
       setKetLuan(
-        `Vai trò là ${vaiTroMayChu}, đọc được ${soGiaoDich} giao dịch — phần đọc dữ liệu bình thường. Nếu vẫn không lưu được thì phân quyền GHI trên máy chủ còn là bản cũ: chủ sở hữu vào Firebase Console → Firestore Database, chọn đúng cơ sở dữ liệu "${firestoreDatabaseId}", vào tab Rules dán lại firestore.rules mới nhất rồi bấm Publish.`,
+        `Vai trò là ${vaiTroMayChu}, đọc được giao dịch — phần đọc dữ liệu bình thường. Nếu vẫn không lưu được thì phân quyền GHI trên máy chủ còn là bản cũ: chủ sở hữu vào Firebase Console → Firestore Database, chọn đúng cơ sở dữ liệu "${firestoreDatabaseId}", vào tab Rules dán lại firestore.rules mới nhất rồi bấm Publish.`,
       );
     }
 

@@ -37,6 +37,7 @@ import {
   type NhanSu,
   type TaiKhoanGan,
 } from "../lib/danhBa";
+import { ghiBoNhoDanhBa, layBoNhoDanhBa } from "../lib/boNhoDanhBa";
 import { tenVaiTro } from "../lib/quyen";
 import { cn } from "../lib/utils";
 
@@ -83,23 +84,28 @@ export default function DanhBa({ laAdmin, uid, email, taiKhoan, bao }: Props) {
   const [khai, setKhai] = useState<{ t: TaiKhoanGan | null; cu: NhanSu | null } | null>(null);
   const dangTuGan = useRef(false);
 
-  const tai = useCallback(async () => {
+  const tai = useCallback(async (docMoi = true) => {
+    const khoa = `${uid}|${laAdmin}`;
+    const san = docMoi ? null : layBoNhoDanhBa(khoa);
+    if (san) return setDs(san);
     try {
       const snap = await getDocs(
         laAdmin
           ? collection(db, "nhan_su")
           : query(collection(db, "nhan_su"), where("coTaiKhoan", "==", true)),
       );
-      setDs(snap.docs.map((d) => ({ ...(d.data() as NhanSu), ma_nv: d.id })));
+      const moi = snap.docs.map((d) => ({ ...(d.data() as NhanSu), ma_nv: d.id }));
+      ghiBoNhoDanhBa(khoa, moi);
+      setDs(moi);
       setLoi("");
     } catch (e) {
       setDs([]);
       setLoi(e instanceof Error ? e.message : String(e));
     }
-  }, [laAdmin]);
+  }, [laAdmin, uid]);
 
   useEffect(() => {
-    void tai();
+    void tai(false);
   }, [tai]);
 
   /* ------------------------------------------------ gắn tài khoản */
