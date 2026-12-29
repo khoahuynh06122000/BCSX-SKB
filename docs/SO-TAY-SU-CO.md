@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 15:30 25/12/2026 · 9 hướng dẫn · 31 bài học · 0 sự cố 30 ngày
+Cập nhật: 15:30 29/12/2026 · 9 hướng dẫn · 32 bài học · 0 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -86,6 +86,15 @@ Cập nhật: 15:30 25/12/2026 · 9 hướng dẫn · 31 bài học · 0 sự c�
 - **Chặn tái phát:** Chỗ hiện ảnh mới phải dùng quaTrungChuyen.
 
 ## Bài học đã sửa
+
+### Đổi tên mặt hàng làm file mẫu tải trước đó không khớp được dòng
+
+- **Mức:** 🟡 NHẸ
+- **Triệu chứng:** File mẫu nhập kho tải trước khi đổi tên, không có cột mã, nạp lên thì dòng bia đã đổi tên bị báo không khớp
+- **Nguyên nhân:** Danh mục chỉ giữ mã cũ, không giữ tên cũ; màn nhập kho tự so tên riêng, không dùng hàm khớp chung
+- **Xử lý:** Mặt hàng giữ thêm tên cũ để đọc tệp; màn nhập kho dùng hàm khớp chung khopMatHang
+- **Chặn tái phát:** Đổi mã hoặc tên mặt hàng thì giữ nguyên id, ghi mã và tên cũ vào maCu, tenCu; mọi chỗ đọc tệp phải khớp qua khopMatHang hoặc bangMaVatTu
+- **Sửa ở:** 22367cc 2026-12-29
 
 ### Bộ đếm lượt đọc trong app lệch với số Google tính
 
