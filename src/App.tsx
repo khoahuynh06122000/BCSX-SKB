@@ -342,6 +342,7 @@ const parseDateSafe = (dateStr: any): Date => {
  * Bằng đúng con số 10 mà thẻ "Cảnh báo cạn kho" vẫn dùng từ trước.
  */
 const DEFAULT_MIN_STOCK = 10;
+const TEN_MAT_HANG = new Map(INITIAL_PRODUCTS.map((p) => [p.id, p.name]));
 
 const Card = ({
   children,
@@ -1040,9 +1041,11 @@ export default function App() {
     const unsubTransactions = onSnapshot(
       qTransactions,
       (snapshot) => {
-        const data = snapshot.docs.map(
-          (doc) => ({ ...doc.data(), id: doc.id }) as Transaction,
-        );
+        // Tên lấy theo danh mục: mặt hàng đổi tên thì phiếu cũ hiện cùng một tên với phiếu mới.
+        const data = snapshot.docs.map((doc) => {
+          const t = { ...doc.data(), id: doc.id } as Transaction;
+          return { ...t, productName: TEN_MAT_HANG.get(t.productId) ?? t.productName };
+        });
         // Truy vấn của DNC không kèm `orderBy` nên phải tự sắp ở đây, để mọi
         // màn hình vẫn nhận danh sách mới nhất trước như các vai trò khác.
         if (chiXemChieuXuat) {

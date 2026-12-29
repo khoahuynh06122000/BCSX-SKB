@@ -301,3 +301,9 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
   - **Vai trò, PIN**: chờ mã PIN qua email không mất khi tải lại trang; tài khoản bị xoá thì khoá ngay; mỗi lần ký hỏi lại hồ sơ danh bạ (1 lượt đọc); khoá màn xoá luôn danh bạ nhớ tạm (`boNhoDanhBa.ts`).
   - **Tải**: Danh bạ nhớ 10 phút nên đọc ít đi; Kiểm tra quyền đọc mỗi bảng 1 bản ghi. Không thêm trình nghe hay hẹn giờ gọi máy chủ.
   - **Còn lại**: đổi thẻ khỏi Kiểm kê thì số đang gõ chưa lưu bị mất; nạp tệp cấp số phiếu lần lượt từng chuyến nên tệp cả tháng phải chờ. Chưa bấm trên app thật (khoá PIN), chưa thử thư PIN thật. Chờ anh Khoa: cân đối keg có tính lượt giao trước ngày tồn đầu không (`lib/soKeg.ts`).
+
+### 29/12/2026 (Claude Code)
+- **Bia Marzen đổi từ mã tạm `101` sang mã SAP `10280940`**, tên "Bia SunLagecy Light Marzen Lager 20L/két" (chép đúng chữ anh Khoa gửi). Id mặt hàng vẫn `p19` nên phiếu, tồn, hóa đơn cũ đi theo ngay, không ghi lại dữ liệu nào.
+  - `maCu: ['101']` trong `src/constants.ts`: tệp đã lập còn ghi 101 vẫn vào đúng mặt hàng, nạp lại không nhân đôi (`bangMaVatTu` trong `lib/khopMatHang.ts`). Đổi mã mặt hàng khác thì làm cùng cách, không đổi id.
+  - Tên mặt hàng trên phiếu lấy theo danh mục lúc tải về (`TEN_MAT_HANG` trong App), nên phiếu cũ và mới hiện một tên.
+  - 4 tờ hóa đơn đã tải tệp trước hôm nay (#329, #339, #342, #345) có Marzen: tệp TEMPLATE mang tên cũ, tệp công nợ (sheet Chốt) mang mã 101. Tải lại tệp công nợ thì ra mã mới.

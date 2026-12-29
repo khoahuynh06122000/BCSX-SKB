@@ -34,6 +34,18 @@ export const normalizeKey = (s: unknown): string =>
     .replace(/đ/g, "d")
     .replace(/[^a-z0-9]/g, "");
 
+/** Bảng tra mã vật tư → mặt hàng, gồm cả mã cũ. Mã đang dùng luôn thắng mã cũ. */
+export const bangMaVatTu = (products: readonly Product[]): Map<string, Product> => {
+  const m = new Map<string, Product>();
+  const them = (ma: string | undefined, p: Product) => {
+    const s = String(ma || "").trim();
+    if (s) m.set(s, p);
+  };
+  products.forEach((p) => p.maCu?.forEach((ma) => them(ma, p)));
+  products.forEach((p) => them(p.materialCode, p));
+  return m;
+};
+
 /**
  * Tìm mặt hàng trong danh mục cho một dòng tệp.
  *
@@ -49,9 +61,7 @@ export const khopMatHang = (
 ): Product | undefined => {
   const code = String(row.materialCode || "").trim();
   if (code) {
-    const byCode = products.find(
-      (p) => String(p.materialCode || "").trim() === code,
-    );
+    const byCode = bangMaVatTu(products).get(code);
     if (byCode) return byCode;
   }
   const name = normalizeKey(row.productName);

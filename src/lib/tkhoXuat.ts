@@ -30,6 +30,7 @@
 
 import type { Product } from "../types";
 import { lookupDiemBan, type DiemBanEntry } from "./diemBan";
+import { bangMaVatTu } from "./khopMatHang";
 
 /**
  * Một giao dịch xuất kho dựng từ một ô của bảng.
@@ -279,7 +280,7 @@ function ngayThatCuaExcel(cell: unknown): string | null {
  * Ô này có phải MÃ VẬT TƯ không.
  *
  * Mã SAP là dãy từ 6 chữ số trở lên. Nhưng mặt hàng mới chưa có mã SAP thì
- * dùng MÃ TẠM ngắn (vd "101" cho Bia Light Marzen Lager) — chỉ đòi 6 chữ số
+ * dùng MÃ TẠM ngắn (vd "101" cho Bia Light Marzen Lager tới 29/12/2026, nay là `maCu`) — chỉ đòi 6 chữ số
  * thì dòng đó bị bỏ qua lặng lẽ, xuất kho không ghi. Nên mã ngắn vẫn nhận nếu
  * ĐÚNG là mã của một mặt hàng trong danh mục (số dòng / số thứ tự lạc vào cột
  * mã thì không khớp danh mục, vẫn bị bỏ).
@@ -288,7 +289,7 @@ const laMaVatTu = (code: string, maDanhMuc: ReadonlySet<string>): boolean =>
   /^\d{6,}$/.test(code) || (/^\d+$/.test(code) && maDanhMuc.has(code));
 
 const maCuaDanhMuc = (products: readonly Product[]): Set<string> =>
-  new Set(products.map((p) => S(p.materialCode)).filter(Boolean));
+  new Set(bangMaVatTu(products).keys());
 
 /**
  * Đọc một sheet "T Kho" thành danh sách giao dịch xuất kho.
@@ -471,10 +472,7 @@ export function parseTkhoXuat(
     }
   }
 
-  const byCode = new Map<string, Product>();
-  products.forEach((p) => {
-    if (p.materialCode) byCode.set(S(p.materialCode), p);
-  });
+  const byCode = bangMaVatTu(products);
 
   const drafts: TkhoDraft[] = [];
   const unknownOutlets = new Map<string, TkhoUnknownOutlet>();
@@ -685,10 +683,7 @@ export function parseTkhoNhap(
     if (k === "tondau") colTonDau = c;
   }
 
-  const byCode = new Map<string, Product>();
-  products.forEach((p) => {
-    if (p.materialCode) byCode.set(S(p.materialCode), p);
-  });
+  const byCode = bangMaVatTu(products);
 
   const maDanhMuc = maCuaDanhMuc(products);
 
