@@ -11,6 +11,7 @@ import {
 import type { Product, InventoryItem } from "../types";
 import { cn, formatNumber } from "../lib/utils";
 import { OSoGon } from "./GiaoDien";
+import { khopMatHang } from "../lib/khopMatHang";
 import { MAU, taoSheetDep, XLSXDep } from "../lib/excelDep";
 
 /**
@@ -191,9 +192,7 @@ export default function BulkImportGrid({
             .replace(/,/g, "."),
         );
         const maLo = String(r["Mã lô"] ?? r["Ma lo"] ?? r["Số lô"] ?? "").trim();
-        // Khớp tên không phân biệt hoa thường và khoảng trắng thừa
-        const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
-        const p = products.find((x) => norm(x.name) === norm(rawName));
+        const p = khopMatHang(products, { productName: rawName });
 
         if (!p) {
           if (qty > 0) unmatched.push(rawName);

@@ -574,7 +574,7 @@ eq("o trong", docCotHaoHut(""), { laHao: false, tenGoc: "" });
 }
 
 /*
- * MA TAM NGAN (chua co ma SAP): "101" (bia Marzen, da co ma SAP tu 29/12/2026).
+ * MA TAM NGAN (chua co ma SAP): "101" cho mat hang moi.
  * Ban cu chi nhan ma tu 6 chu so -> dong nay bi bo qua lang le.
  */
 {
@@ -583,7 +583,7 @@ eq("o trong", docCotHaoHut(""), { laHao: false, tenGoc: "" });
     ...products,
     {
       id: "p19",
-      name: "Bia SunLagecy Light Marzen Lager 20L/két",
+      name: "Bia Mau Chua Co Ma SAP",
       materialCode: "101",
       category: "Lít",
       unit: "Lít",
@@ -596,7 +596,7 @@ eq("o trong", docCotHaoHut(""), { laHao: false, tenGoc: "" });
     ["MÃ HÀNG", "TÊN HÀNG", "Ngày", "10.12.26", "11.12.26"],
     [null, null, "Điểm bán", "NH 1901", "NH 1901"],
     ["10168107", "Bia hoi", "lít", 100, null],
-    [101, "Bia SunLagecy Light Marzen Lager 20L/két", "lít", 41.2, 20.6],
+    [101, "Bia Mau Chua Co Ma SAP", "lít", 41.2, 20.6],
     [102, "Ma ngan khong co trong danh muc", "lít", 5, null],
   ];
   const kq = parseTkhoXuat(rows, "Sheet1", coMaTam);
@@ -616,7 +616,7 @@ eq("o trong", docCotHaoHut(""), { laHao: false, tenGoc: "" });
     [null, null, null, null, null, null, null, "Nhập Kho", null, null, null, "Xuất kho"],
     ["STT", "MÃ HÀNG", "TÊN HÀNG", "Ngày", null, null, null, "1", "2", "3", null, "01.12.26", null, "Cộng"],
     [null, null, null, "Điểm bán", "Tổng Nhập", "Tổng Xuất", "Tồn Đầu", null, null, null, null, "NH 1901", "MFV", null],
-    [1, "101", "Bia SunLagecy Light Marzen", null, 206, 0, 20.6, 206, null, null, null, null, null, null],
+    [1, "101", "Bia Mau", null, 206, 0, 20.6, 206, null, null, null, null, null, null],
   ];
   const kn = parseTkhoNhap(nhap, "T Kho T12", coMaTam);
   eq("phan nhap doc ma 101", kn.drafts.filter((d) => d.productId === "p19").length, 2);

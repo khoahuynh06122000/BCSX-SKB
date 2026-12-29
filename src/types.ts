@@ -86,8 +86,9 @@ export interface Product {
    * xuất ra file công nợ. Sản phẩm chưa có mã thì không lên được hóa đơn.
    */
   materialCode?: string;
-  /** Mã đã dùng trước khi có mã SAP. Tệp cũ còn ghi mã này thì vẫn khớp đúng mặt hàng. */
+  /** Mã và tên đã dùng trước đây: chỉ để đọc tệp cũ, không hiện ra màn hình. */
   maCu?: string[];
+  tenCu?: string[];
   category: Category;
   unit: string; // e.g., 'Thùng', 'Bom', 'Két'
   price: number; // Giá trị ước tính trên mỗi đơn vị (VNĐ)

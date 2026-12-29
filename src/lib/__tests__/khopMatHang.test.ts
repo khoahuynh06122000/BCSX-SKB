@@ -81,6 +81,9 @@ for (const mau of ["BNC · 1901", "Cầu Vàng", "ĐẶC BIỆT  Bia", "Nhà hà
   eq("Marzen mang ma SAP", marzen.materialCode, "10280940");
   eq("ma SAP", khopMatHang(INITIAL_PRODUCTS, { materialCode: "10280940" })?.id, "p19");
   eq("ma tam cu", khopMatHang(INITIAL_PRODUCTS, { materialCode: "101" })?.id, "p19");
+  eq("tep chi co ten cu", khopMatHang(INITIAL_PRODUCTS, { productName: "Bia Light Marzen Lager 20lit/bom" })?.id, "p19");
+  eq("ten moi", khopMatHang(INITIAL_PRODUCTS, { productName: marzen.name })?.id, "p19");
+  eq("moi mat hang tu khop ten minh", INITIAL_PRODUCTS.map((p) => khopMatHang(INITIAL_PRODUCTS, { productName: p.name })?.id), INITIAL_PRODUCTS.map((p) => p.id));
   eq("ma dang dung thang ma cu", khopMatHang([P({ id: "a", materialCode: "1", maCu: ["2"] }), P({ id: "b", materialCode: "2" })], { materialCode: "2" })?.id, "b");
   const tep = (ma: unknown) => parseTkhoXuat(
     [["MÃ HÀNG", "TÊN HÀNG", "Ngày", "26.12.26", "27.12.26"], [null, null, "Điểm bán", "NH 1901", "NH 1901"], [ma, "Marzen", "lít", 41.2, 20.6]],

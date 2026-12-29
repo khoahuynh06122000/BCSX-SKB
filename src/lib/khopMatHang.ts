@@ -66,5 +66,8 @@ export const khopMatHang = (
   }
   const name = normalizeKey(row.productName);
   if (!name) return undefined;
-  return products.find((p) => normalizeKey(p.name) === name);
+  return (
+    products.find((p) => normalizeKey(p.name) === name) ??
+    products.find((p) => p.tenCu?.some((t) => normalizeKey(t) === name))
+  );
 };
