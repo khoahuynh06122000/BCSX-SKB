@@ -280,7 +280,7 @@ function ngayThatCuaExcel(cell: unknown): string | null {
  * Ô này có phải MÃ VẬT TƯ không.
  *
  * Mã SAP là dãy từ 6 chữ số trở lên. Nhưng mặt hàng mới chưa có mã SAP thì
- * dùng MÃ TẠM ngắn (vd "101" cho Bia Light Marzen Lager tới 29/12/2026, nay là `maCu`) — chỉ đòi 6 chữ số
+ * dùng MÃ TẠM ngắn (vd "101", nay là `maCu` của bia Marzen) — chỉ đòi 6 chữ số
  * thì dòng đó bị bỏ qua lặng lẽ, xuất kho không ghi. Nên mã ngắn vẫn nhận nếu
  * ĐÚNG là mã của một mặt hàng trong danh mục (số dòng / số thứ tự lạc vào cột
  * mã thì không khớp danh mục, vẫn bị bỏ).
