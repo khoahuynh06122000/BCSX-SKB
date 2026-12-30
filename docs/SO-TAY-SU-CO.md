@@ -2,7 +2,7 @@
 
 > File này do bot `agent/canh_bao.py` **tự xuất** từ bảng `so_tay` + `su_co` sau mỗi lượt kiểm (17h). **Đừng sửa tay** — sửa trong app: *Sự cố hệ thống → Sổ tay & bài học* (chỉ admin). Bài học có **dấu hiệu nhận diện** thì bot tự báo ♻️ TÁI PHÁT khi lỗi quay lại.
 
-Cập nhật: 15:30 29/12/2026 · 9 hướng dẫn · 32 bài học · 0 sự cố 30 ngày
+Cập nhật: 15:30 30/12/2026 · 9 hướng dẫn · 33 bài học · 0 sự cố 30 ngày
 
 **Trước khi sửa lỗi nào: đọc file này. Lỗi đang sửa trùng / gần bài học cũ thì làm đúng mục "Chặn tái phát".**
 
@@ -86,6 +86,15 @@ Cập nhật: 15:30 29/12/2026 · 9 hướng dẫn · 32 bài học · 0 sự c�
 - **Chặn tái phát:** Chỗ hiện ảnh mới phải dùng quaTrungChuyen.
 
 ## Bài học đã sửa
+
+### Tệp xuất nhập kho ghi mã ngắn không có trong danh mục bị bỏ qua không báo
+
+- **Mức:** 🟠 NẶNG
+- **Triệu chứng:** Nạp tệp còn ghi mã tạm đã bỏ thì dòng bia đó không vào kho mà màn hình không báo gì
+- **Nguyên nhân:** Bộ đọc chỉ coi mã từ 6 chữ số hoặc mã có trong danh mục là mã vật tư, mã ngắn lạ bị bỏ qua trước khi tới bước báo; phần nhập bỏ mọi mã lạ không báo
+- **Xử lý:** Dòng có mã số và có tên hàng mà không khớp danh mục thì hiện đỏ kèm số lượng, hỏi lại trước khi nạp; gỡ maCu và tenCu, danh mục chỉ còn mã SAP
+- **Chặn tái phát:** Đổi mã mặt hàng thì giữ nguyên id và thay hẳn mã trong danh mục, không giữ mã cũ hay tên cũ trong code (thay cho bài học 22367cc); mọi dòng tệp không khớp danh mục phải báo ra
+- **Sửa ở:** 661dcab 2026-12-30
 
 ### Đổi tên mặt hàng làm file mẫu tải trước đó không khớp được dòng
 
