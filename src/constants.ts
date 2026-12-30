@@ -25,8 +25,7 @@ export const INITIAL_PRODUCTS: Product[] = [
   { id: 'p5', name: 'Bia Wings Dark Lager 330ml', materialCode: '10168111', category: 'Lon', unit: 'Lon', price: 17083, conversionFactor: 1, capacityPerUnit: 330 },
   { id: 'p18', name: 'Bia Rosa Garden Light Lager', materialCode: '10218490', category: 'Lít', unit: 'Lít', price: 45000, conversionFactor: 1, capacityPerUnit: 1000 },
   { id: 'p14', name: 'BNC_ Bia Tail 20 lít/ bom', materialCode: '10224742', category: 'Lít', unit: 'Lít', price: 47000, conversionFactor: 1, capacityPerUnit: 1000 },
-  // Mã tạm 101 (16/12/2026) đổi sang mã SAP 29/12/2026. Giữ `maCu`, `tenCu` để đọc tệp lập trước đó.
-  { id: 'p19', name: 'Bia SunLagecy Light Marzen Lager 20L/két', materialCode: '10280940', maCu: ['101'], tenCu: ['Bia Light Marzen Lager 20lit/bom'], category: 'Lít', unit: 'Lít', price: 45000, conversionFactor: 1, capacityPerUnit: 1000 },
+  { id: 'p19', name: 'Bia SunLagecy Light Marzen Lager 20L/két', materialCode: '10280940', category: 'Lít', unit: 'Lít', price: 45000, conversionFactor: 1, capacityPerUnit: 1000 },
 ];
 
 /**

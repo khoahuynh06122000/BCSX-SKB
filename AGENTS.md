@@ -304,7 +304,12 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
 
 ### 29/12/2026 (Claude Code)
 - **Bia Marzen đổi từ mã tạm `101` sang mã SAP `10280940`**, tên "Bia SunLagecy Light Marzen Lager 20L/két" (chép đúng chữ anh Khoa gửi). Id mặt hàng vẫn `p19` nên phiếu, tồn, hóa đơn cũ đi theo ngay, số liệu không đổi.
-  - `maCu: ['101']` trong `src/constants.ts`: tệp đã lập còn ghi mã 101, hoặc chỉ ghi tên cũ (`tenCu`, vd file mẫu nhập kho tải trước hôm nay), vẫn vào đúng mặt hàng, nạp lại không nhân đôi (`bangMaVatTu` trong `lib/khopMatHang.ts`). Đổi mã mặt hàng khác thì làm cùng cách, không đổi id.
   - Tên mặt hàng trên phiếu lấy theo danh mục lúc tải về (`TEN_MAT_HANG` trong App), nên phiếu cũ và mới hiện một tên.
   - 4 tờ hóa đơn đã tải tệp trước hôm nay (#329, #339, #342, #345) có Marzen: tệp TEMPLATE mang tên cũ, tệp công nợ (sheet Chốt) mang mã 101. Tải lại tệp công nợ thì ra mã mới.
   - Anh Khoa xác nhận chữ "SunLagecy" là đúng và bảo đổi hết tên cũ: đã sửa ô tên của 40 dòng `transactions` (chỉ `productName`), các bảng khác không dính. Tên cũ chỉ còn trong nhật ký này và bài học 18/12 của sổ tay.
+
+### 30/12/2026 (Claude Code)
+- **Xoá hẳn mã tạm 101 và tên cũ của bia Marzen khỏi code** (anh Khoa: đồng bộ là phải đồng bộ hết). App chỉ còn nhận mã `10280940`; bỏ `maCu`, `tenCu` thêm hôm 29/12.
+  - Tệp nạp còn ghi 101 thì dòng đó KHÔNG vào, nhưng app hiện đỏ mã lạ kèm số lượng và hỏi lại trước khi nạp (`laDongMaLa` trong `lib/tkhoXuat.ts`, cả phần xuất lẫn phần nhập). Trước đây mã ngắn không có trong danh mục bị bỏ qua không báo.
+  - Tệp điều chuyển lấy mã thẳng từ danh mục: dựng thử bằng dữ liệu thật tháng 12 ra 39 dòng Marzen, đều mã mới. Máy nào mở app từ trước ngày 29/12 mà chưa tải lại trang thì vẫn xuất ra mã 101.
+  - **Việc bộ phận làm**: sửa 101 thành 10280940 trong tệp "BBGN Beer 2026 T12" (sheet "chốt", "NG và HTKD") trước lần nạp tới.

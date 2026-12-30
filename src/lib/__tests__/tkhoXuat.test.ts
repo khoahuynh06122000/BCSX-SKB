@@ -603,7 +603,8 @@ eq("o trong", docCotHaoHut(""), { laHao: false, tenGoc: "" });
   const marzen = kq.drafts.filter((d) => d.productId === "p19");
   eq("ma 101 (o so) duoc doc", marzen.length, 2);
   eq("dung so luong", marzen.map((d) => d.quantity), [41.2, 20.6]);
-  eq("ma ngan la khong thanh dong, khong bao ma la", kq.unknownCodes.length, 0);
+  eq("ma ngan la: khong ghi, phai bao ra", kq.unknownCodes, [{ code: "102", ten: "Ma ngan khong co trong danh muc", soLuong: 5 }]);
+  eq("so thu tu khong co ten hang thi bo", parseTkhoXuat([...rows, [103, null, null, 9, null]], "Sheet1", coMaTam).unknownCodes.length, 1);
   eq("van doc dong ma SAP", kq.drafts.filter((d) => d.productId === "p1").length, 1);
   eq(
     "khong co mat hang ma tam thi khong doc",
@@ -620,6 +621,8 @@ eq("o trong", docCotHaoHut(""), { laHao: false, tenGoc: "" });
   ];
   const kn = parseTkhoNhap(nhap, "T Kho T12", coMaTam);
   eq("phan nhap doc ma 101", kn.drafts.filter((d) => d.productId === "p19").length, 2);
+  const la = parseTkhoNhap(nhap, "T Kho T12", products);
+  eq("phan nhap ma la: khong ghi, bao ra", [la.drafts.length, la.unknownCodes], [0, [{ code: "101", ten: "Bia Mau", soLuong: 226.6 }]]);
 }
 
 /* Ngày thật của Excel, tồn đầu kỳ hai tháng liền (25/12/2026) */

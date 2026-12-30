@@ -75,22 +75,21 @@ for (const mau of ["BNC · 1901", "Cầu Vàng", "ĐẶC BIỆT  Bia", "Nhà hà
   eq(`normalizeDiemBan trung normalizeKey: ${mau}`, normalizeDiemBan(mau), normalizeKey(mau));
 }
 
-/* Mặt hàng đổi từ mã tạm sang mã SAP: tệp ghi mã nào cũng ra đúng một mặt hàng (29/12/2026) */
+/* Bia Marzen chỉ còn mã SAP: tệp ghi mã tạm hoặc tên trước đây KHÔNG vào, và phải báo ra (30/12/2026) */
 {
   const marzen = INITIAL_PRODUCTS.find((p) => p.id === "p19")!;
   eq("Marzen mang ma SAP", marzen.materialCode, "10280940");
   eq("ma SAP", khopMatHang(INITIAL_PRODUCTS, { materialCode: "10280940" })?.id, "p19");
-  eq("ma tam cu", khopMatHang(INITIAL_PRODUCTS, { materialCode: "101" })?.id, "p19");
-  eq("tep chi co ten cu", khopMatHang(INITIAL_PRODUCTS, { productName: "Bia Light Marzen Lager 20lit/bom" })?.id, "p19");
-  eq("ten moi", khopMatHang(INITIAL_PRODUCTS, { productName: marzen.name })?.id, "p19");
+  eq("ten", khopMatHang(INITIAL_PRODUCTS, { productName: marzen.name })?.id, "p19");
+  eq("ma tam khong con khop", khopMatHang(INITIAL_PRODUCTS, { materialCode: "101" }), undefined);
   eq("moi mat hang tu khop ten minh", INITIAL_PRODUCTS.map((p) => khopMatHang(INITIAL_PRODUCTS, { productName: p.name })?.id), INITIAL_PRODUCTS.map((p) => p.id));
-  eq("ma dang dung thang ma cu", khopMatHang([P({ id: "a", materialCode: "1", maCu: ["2"] }), P({ id: "b", materialCode: "2" })], { materialCode: "2" })?.id, "b");
   const tep = (ma: unknown) => parseTkhoXuat(
     [["MÃ HÀNG", "TÊN HÀNG", "Ngày", "26.12.26", "27.12.26"], [null, null, "Điểm bán", "NH 1901", "NH 1901"], [ma, "Marzen", "lít", 41.2, 20.6]],
     "Sheet1", INITIAL_PRODUCTS,
-  ).drafts;
-  eq("tep xuat kho ma cu va ma moi doc ra y het", tep(101), tep("10280940"));
-  eq("doc du hai dong", tep(10280940).map((d) => [d.productId, d.quantity]), [["p19", 41.2], ["p19", 20.6]]);
+  );
+  eq("tep ghi ma SAP: doc du", tep(10280940).drafts.map((d) => [d.productId, d.quantity]), [["p19", 41.2], ["p19", 20.6]]);
+  eq("tep ghi ma tam: khong ghi dong nao", tep(101).drafts.length, 0);
+  eq("tep ghi ma tam: bao ma la", tep(101).unknownCodes.map((c) => [c.code, c.ten, Math.round(c.soLuong * 10) / 10]), [["101", "Marzen", 61.8]]);
 }
 
 console.log(`\n${pass} DUNG / ${fail} SAI`);

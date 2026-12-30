@@ -317,8 +317,25 @@ export default function TkhoImport({
    */
   const vuongPhanNhap = !duocGhiNhap && (nhap?.drafts.length ?? 0) > 0;
 
+  /** Mã không có trong danh mục, ở phần xuất hoặc phần nhập. */
+  const maLa = useMemo(() => {
+    const xuat = result?.unknownCodes ?? [];
+    const co = new Set(xuat.map((c) => c.code));
+    return [...xuat, ...(nhap?.unknownCodes ?? []).filter((c) => !co.has(c.code))];
+  }, [result, nhap]);
+
   const taoGiaoDich = async () => {
     if (!result?.drafts.length || vuongPhanNhap) return;
+    if (
+      maLa.length &&
+      !window.confirm(
+        `${maLa.length} mã trong tệp KHÔNG có trong danh mục, các dòng này sẽ KHÔNG được nạp:\n` +
+          maLa.map((c) => `${c.code} · ${c.ten} · ${formatNumber(c.soLuong)}`).join("\n") +
+          "\n\nNên bấm Cancel, sửa mã trong tệp rồi chọn lại.\n\nOK = vẫn nạp phần còn lại\nCancel = dừng lại",
+      )
+    ) {
+      return;
+    }
     const loMoi = nhap?.drafts.length ? await onCreateNhap(nhap.drafts) : [];
     if (loMoi === null) return;
     await onCreate(
@@ -489,12 +506,12 @@ export default function TkhoImport({
       )}
 
       {/* ---------- Cảnh báo khác ---------- */}
-      {result && result.unknownCodes.length > 0 && (
+      {maLa.length > 0 && (
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-100 space-y-1">
           <p className="text-[13px] font-black text-rose-700">
-            {result.unknownCodes.length} mã vật tư không có trong danh mục
+            {maLa.length} mã vật tư không có trong danh mục, các dòng này sẽ không được nạp. Sửa mã trong tệp rồi chọn lại.
           </p>
-          {result.unknownCodes.map((c) => (
+          {maLa.map((c) => (
             <p key={c.code} className="text-[13px] font-bold text-rose-600">
               {c.code} · {c.ten} · {formatNumber(c.soLuong)}
             </p>

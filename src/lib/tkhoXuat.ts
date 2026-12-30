@@ -137,6 +137,8 @@ export interface TkhoNhapResult {
   thang: { nam: number; thang: number } | null;
   /** Đối chiếu với cột "Tổng Nhập" mà chính sheet tự cộng. */
   totalChecks: TkhoTotalCheck[];
+  /** Mã không có trong danh mục mà có số tồn đầu / nhập: KHÔNG ghi, phải báo ra. */
+  unknownCodes: TkhoUnknownCode[];
   tonDauCount: number;
   nhapCount: number;
 }
@@ -280,13 +282,25 @@ function ngayThatCuaExcel(cell: unknown): string | null {
  * Ô này có phải MÃ VẬT TƯ không.
  *
  * Mã SAP là dãy từ 6 chữ số trở lên. Nhưng mặt hàng mới chưa có mã SAP thì
- * dùng MÃ TẠM ngắn (vd "101", nay là `maCu` của bia Marzen) — chỉ đòi 6 chữ số
- * thì dòng đó bị bỏ qua lặng lẽ, xuất kho không ghi. Nên mã ngắn vẫn nhận nếu
- * ĐÚNG là mã của một mặt hàng trong danh mục (số dòng / số thứ tự lạc vào cột
- * mã thì không khớp danh mục, vẫn bị bỏ).
+ * dùng MÃ TẠM ngắn, nên mã ngắn vẫn nhận nếu ĐÚNG là mã của một mặt hàng trong
+ * danh mục. Mã ngắn không có trong danh mục: xem `laDongMaLa`.
  */
 const laMaVatTu = (code: string, maDanhMuc: ReadonlySet<string>): boolean =>
   /^\d{6,}$/.test(code) || (/^\d+$/.test(code) && maDanhMuc.has(code));
+
+/**
+ * Dòng mang MÃ NGẮN KHÔNG CÓ TRONG DANH MỤC (vd mã tạm đã đổi sang mã SAP) mà
+ * vẫn có tên hàng: phải BÁO RA, bỏ qua lặng lẽ là xuất kho thiếu mà không ai
+ * biết. Số thứ tự lạc vào cột mã thì không có tên hàng bên cạnh, bỏ được.
+ */
+const laDongMaLa = (code: string, ten: string): boolean =>
+  /^\d+$/.test(code) && /\p{L}/u.test(ten);
+
+const themMaLa = (m: Map<string, TkhoUnknownCode>, code: string, ten: string, sl: number) => {
+  const e = m.get(code) || { code, ten, soLuong: 0 };
+  e.soLuong += sl;
+  m.set(code, e);
+};
 
 const maCuaDanhMuc = (products: readonly Product[]): Set<string> =>
   new Set(bangMaVatTu(products).keys());
@@ -485,7 +499,8 @@ export function parseTkhoXuat(
   for (let r = hRow + 2; r < rows.length; r++) {
     const row = rows[r] || [];
     const code = S(row[codeCol]);
-    if (!laMaVatTu(code, maDanhMuc)) continue;
+    const tenHang = S(row[codeCol + 1]);
+    if (!laMaVatTu(code, maDanhMuc) && !laDongMaLa(code, tenHang)) continue;
 
     const product = byCode.get(code);
     let tuBangCheo = 0;
@@ -502,13 +517,7 @@ export function parseTkhoXuat(
       }
 
       if (!product) {
-        const e = unknownCodes.get(code) || {
-          code,
-          ten: S(row[codeCol + 1]),
-          soLuong: 0,
-        };
-        e.soLuong += qty;
-        unknownCodes.set(code, e);
+        themMaLa(unknownCodes, code, tenHang, qty);
         continue;
       }
 
@@ -629,6 +638,7 @@ export function parseTkhoNhap(
     drafts: [],
     thang: null,
     totalChecks: [],
+    unknownCodes: [],
     tonDauCount: 0,
     nhapCount: 0,
   };
@@ -697,15 +707,24 @@ export function parseTkhoNhap(
 
   const drafts: TkhoNhapDraft[] = [];
   const totalChecks: TkhoTotalCheck[] = [];
+  const unknownCodes = new Map<string, TkhoUnknownCode>();
   let tonDauCount = 0;
   let nhapCount = 0;
 
   for (let r = hRow + 2; r < rows.length; r++) {
     const row = rows[r] || [];
     const code = S(row[codeCol]);
-    if (!laMaVatTu(code, maDanhMuc)) continue;
+    const tenHang = S(row[codeCol + 1]);
+    if (!laMaVatTu(code, maDanhMuc) && !laDongMaLa(code, tenHang)) continue;
     const product = byCode.get(code);
-    if (!product) continue;
+    if (!product) {
+      let sl = colTonDau >= 0 ? Math.max(0, toTkhoNumber(row[colTonDau])) : 0;
+      for (let c = nhapStart; c < nhapEnd; c++) {
+        if (ngayCuaCot(c)) sl += Math.max(0, toTkhoNumber(row[c]));
+      }
+      if (sl > 0) themMaLa(unknownCodes, code, tenHang, sl);
+      continue;
+    }
 
     // --- Tồn đầu kỳ ---
     if (colTonDau >= 0) {
@@ -754,7 +773,7 @@ export function parseTkhoNhap(
     }
   }
 
-  return { sheetName, drafts, thang, totalChecks, tonDauCount, nhapCount };
+  return { sheetName, drafts, thang, totalChecks, unknownCodes: [...unknownCodes.values()], tonDauCount, nhapCount };
 }
 
 /**
