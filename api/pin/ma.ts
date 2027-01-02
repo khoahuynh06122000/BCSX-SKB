@@ -24,6 +24,7 @@ import { createHash, createHmac } from "node:crypto";
 import { EMAIL_CHU_SO_HUU, gocFirestore, xacMinhDangNhap } from "../_auth.js";
 import { authTimeCuaToken } from "../../src/lib/phienPin.js";
 import { chuoiTinhMa, maTuBam, xetXinMa } from "../../src/lib/maPin.js";
+import { biKhoaApp } from "../../src/lib/khoaApp.js";
 
 /** Trang hiện mã. Cố định, không lấy theo tên miền của lời gọi (giả được). */
 const TRANG_HIEN_MA = "https://bcsx-skb.vercel.app/";
@@ -84,6 +85,8 @@ async function guiMa(user: { uid: string; email: string }, token: string, res: a
     return khong(403, "Email đăng nhập khác email trong hồ sơ. Nhờ admin cấp lại PIN.");
   if ((f.role?.stringValue || "PENDING") === "PENDING" && user.email.toLowerCase() !== EMAIL_CHU_SO_HUU)
     return khong(403, "Tài khoản chưa được duyệt.");
+  if (biKhoaApp(f.role?.stringValue || "PENDING") && user.email.toLowerCase() !== EMAIL_CHU_SO_HUU)
+    return khong(403, "App đã dừng vận hành.");
 
   const duong = `/pin_ma/${encodeURIComponent(user.uid)}`;
   const cu = await goiKho(duong, token);

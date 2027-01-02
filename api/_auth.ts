@@ -22,6 +22,7 @@
  */
 
 import { authTimeCuaToken, phienPinMoTuRest } from "../src/lib/phienPin.js";
+import { biKhoaApp } from "../src/lib/khoaApp.js";
 
 interface VerifiedUser {
   uid: string;
@@ -142,7 +143,8 @@ async function docVaiTroDaMoPin(user: VerifiedUser, idToken: string): Promise<st
     if (!phienPinMoTuRest(d?.fields, authTimeCuaToken(idToken), Date.now())) return "";
     // Chủ sở hữu gốc nhận diện bằng email (hồ sơ có thể ghi PENDING).
     if (user.email.toLowerCase() === EMAIL_CHU_SO_HUU) return "OWNER";
-    return String(d?.fields?.role?.stringValue || "");
+    const vaiTro = String(d?.fields?.role?.stringValue || "");
+    return biKhoaApp(vaiTro) ? "" : vaiTro;
   } catch {
     return "";
   }

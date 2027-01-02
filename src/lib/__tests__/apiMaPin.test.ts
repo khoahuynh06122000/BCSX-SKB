@@ -1,9 +1,11 @@
 /** Thử /api/pin/ma với Firestore và Google giả: không gọi mạng, không gửi thư. */
 import { createHash, createHmac } from "node:crypto";
 import handler from "../../../api/pin/ma";
+import { DUNG_VAN_HANH } from "../khoaApp";
 Object.assign(process.env,{VITE_FIREBASE_API_KEY:"k",VITE_FIREBASE_PROJECT_ID:"p",VITE_FIREBASE_DATABASE_ID:"d",CLOUDINARY_API_SECRET:"bi-mat-gia"});
 const token="x."+Buffer.from(JSON.stringify({auth_time:1700})).toString("base64")+".y";
-let email="a@t.vn", hsEmail="a@t.vn", role="SAN_XUAT", ma:any=null, st=200, thu:any=null, thuOk=true, ghi:any=null; const LUC="2026-12-24T01:02:03.456Z";
+const DUOC_VAO=DUNG_VAN_HANH?"OWNER":"SAN_XUAT"; // app dừng vận hành thì chỉ admin còn xin được mã
+let email="a@t.vn", hsEmail="a@t.vn", role=DUOC_VAO, ma:any=null, st=200, thu:any=null, thuOk=true, ghi:any=null; const LUC="2026-12-24T01:02:03.456Z";
 globalThis.fetch=(async(u:string,o:any)=>{const J=(b:any,s=200)=>new Response(JSON.stringify(b),{status:s});
  if(u.includes("accounts:lookup"))return J({users:[{localId:"U1",email,emailVerified:true}]});
  if(u.includes("sendOobCode")){thu={...JSON.parse(o.body),loc:o.headers["X-Firebase-Locale"]};return thuOk?J({email}):J({error:{message:"TOO_MANY"}},400);}
@@ -23,7 +25,8 @@ ma=lan(5,5); r=await goi(); la("du 5 ma",r.s===429&&!thu,r);
 ma=lan(5,2); r=await goi(); la("xin lai",r.s===200&&ghi.update.fields.so.integerValue==="3"&&ghi.update.fields.dau.timestampValue===ma.fields.dau.timestampValue&&ghi.updateTransforms.length===1,ghi);
 st=403; r=await goi(); la("luat tu choi: khong gui thu",r.s===409&&!thu,r); st=200;
 hsEmail="khac@t.vn"; r=await goi(); la("email khac ho so",r.s===403&&!thu,r); hsEmail="a@t.vn";
-role="PENDING"; r=await goi(); la("cho duyet",r.s===403&&!thu,r); role="SAN_XUAT";
+role="PENDING"; r=await goi(); la("cho duyet",r.s===403&&!thu,r);
+role="SAN_XUAT"; r=await goi(); la("app dung thi nguoi thuong khong xin duoc ma",DUNG_VAN_HANH?r.s===403&&!thu&&!ghi:r.s!==403,r); role=DUOC_VAO;
 thuOk=false; r=await goi(); la("Google khong gui duoc",r.s===502,r); thuOk=true;
 r=await goi({cai:true}); la("nguoi thuong khong cai duoc",r.s===403&&!ghi,r);
 email="khoa.huynh.06.12.2000@gmail.com"; r=await goi({cai:true}); la("chu so huu cai",r.s===200&&ghi.update.fields.khoa.stringValue===khoa&&!JSON.stringify(r.b).includes(khoa),r);

@@ -313,3 +313,11 @@ Bạn là một chuyên gia hàng đầu thế giới về hai lĩnh vực:
   - Tệp nạp còn ghi 101 thì dòng đó KHÔNG vào, nhưng app hiện đỏ mã lạ kèm số lượng và hỏi lại trước khi nạp (`laDongMaLa` trong `lib/tkhoXuat.ts`, cả phần xuất lẫn phần nhập). Trước đây mã ngắn không có trong danh mục bị bỏ qua không báo.
   - Tệp điều chuyển lấy mã thẳng từ danh mục: dựng thử bằng dữ liệu thật tháng 12 ra 39 dòng Marzen, đều mã mới. Máy nào mở app từ trước ngày 29/12 mà chưa tải lại trang thì vẫn xuất ra mã 101.
   - **Việc bộ phận làm**: sửa 101 thành 10280940 trong tệp "BBGN Beer 2026 T12" (sheet "chốt", "NG và HTKD") trước lần nạp tới.
+
+### 02/01/2027 (Claude Code)
+- **KHOÁ APP, chỉ admin vào được** (anh Khoa: dừng vận hành thực tế từ hôm nay). Dữ liệu, ảnh và vai trò từng tài khoản giữ nguyên.
+  - Lớp chặn thật là luật: `dungVanHanh()` trong `firestore.rules` trả `true` thì mọi vai trò trừ admin bị coi như chưa duyệt, không đọc ghi được bảng nào; không lập được hồ sơ mới. App và `/api` theo hằng `DUNG_VAN_HANH` ở `src/lib/khoaApp.ts`: người khác đăng nhập chỉ thấy màn "App đã dừng vận hành".
+  - **Mở lại**: đổi cả hai chỗ trên về `false`, đẩy code rồi đẩy luật. `khoaApp.test.ts` báo hỏng nếu hai chỗ lệch nhau. Sau đó bật lại lịch bot (dòng dưới).
+  - Bộ thử mới `python agent/thu_luat/khoa_app.py` (393 ca: 7 vai trò × mọi bảng, và các việc ghi thường ngày). Các bộ thử quyền cũ vẫn chạy như lúc app đang vận hành.
+- **Tắt thông báo MS Teams của app này**: lịch Windows "BCSX - Canh bao 17h" chuyển sang Disabled (không xoá); bên dự án harness bỏ dòng điểm danh bot này (`SCHEDULE_ROLLCALL`) và tạm dừng theo dõi app (`projects.json`, `bcsx_skb.enabled = false`), nếu không thì harness sẽ báo "bỏ ca" mỗi ngày. Mở lại thì đảo ba chỗ đó. Thông báo Teams của các app khác không đụng tới.
+  - Tải: không thêm trình nghe hay lượt gọi nào; lượt đọc Firebase từ nay chỉ còn của admin.

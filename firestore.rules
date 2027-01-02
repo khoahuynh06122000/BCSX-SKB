@@ -317,10 +317,19 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
+    // KHOA APP VI DUNG VAN HANH (02/01/2027): true = moi tai khoan tru admin bi
+    // coi nhu CHUA DUYET, khong doc ghi duoc gi. Vai tro trong users giu nguyen,
+    // mo lai thi doi false o day VA o src/lib/khoaApp.ts.
+    function dungVanHanh() {
+      return true;
+    }
+
     function role() {
-      return hasProfile()
-        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'PENDING')
-        : 'PENDING';
+      return hasProfile() ? vaiTroConHieuLuc(hoSoCua(request.auth.uid).get('role', 'PENDING')) : 'PENDING';
+    }
+
+    function vaiTroConHieuLuc(r) {
+      return dungVanHanh() && r != 'OWNER' ? 'PENDING' : r;
     }
 
     // Vai tro DA QUY DOI, tra MOT lan o `allow` roi truyen xuong cac ham ...R:
@@ -1053,6 +1062,7 @@ service cloud.firestore {
       // Nguoi moi dang nhap tu tao duoc ho so, NHUNG chi o trang thai CHO DUYET
       // va phai dung email cua chinh minh. Khong the tu dat vai tro cao hon.
       allow create: if isSignedIn()
+        && (!dungVanHanh() || isBootstrapOwner())
         && request.auth.uid == uid
         && isValidUserCreate(request.resource.data, uid);
 
@@ -1646,6 +1656,7 @@ service cloud.firestore {
     match /chu_ky_mau/{id} {
       allow read: if pinMo() && (xemKho() || (isSignedIn() && resource.data.uid == request.auth.uid));
       allow create: if pinMo() && (isSignedIn()
+        && (!dungVanHanh() || isOwner())
         && emailVerified()
         && id.matches(request.auth.uid + '_[0-9]{14}')
         && request.resource.data.keys().hasOnly(['uid', 'email', 'ten', 'net', 'rong', 'cao', 'bam', 'taoLuc'])

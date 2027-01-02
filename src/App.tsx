@@ -231,6 +231,7 @@ import {
   soPhieuCuaDong,
 } from "./lib/soPhieuBaoCao";
 import DonBNC from "./components/DonBNC";
+import { biKhoaApp, NGAY_DUNG } from "./lib/khoaApp";
 import ManHinhDangNhap from "./components/ManHinhDangNhap";
 import ManHinhPin, {
   type PinScreenMode,
@@ -849,7 +850,9 @@ export default function App() {
       } else {
         try {
           const snap = await getDocFromServer(ref);
-          if (!snap.exists()) {
+          if (!snap.exists() && biKhoaApp(emailLower === OWNER_EMAIL ? "OWNER" : "PENDING")) {
+            setUserRole("PENDING"); // app đã dừng: không lập hồ sơ chờ duyệt mới
+          } else if (!snap.exists()) {
             const fresh: UserProfile = {
               uid,
               email: emailLower,
@@ -977,7 +980,7 @@ export default function App() {
   }, []);
 
   // FIRESTORE SYNC — chỉ tải dữ liệu nghiệp vụ sau khi xác thực PIN hợp lệ (preload trong nhịp 2s mở khóa)
-  const canSyncData = Boolean(user) && userRole !== "PENDING" && (pinUnlocked || pinPreloadData);
+  const canSyncData = Boolean(user) && userRole !== "PENDING" && !biKhoaApp(userRole) && (pinUnlocked || pinPreloadData);
   /** Bỏ mọi dữ liệu nghiệp vụ đang giữ trên trang. */
   const xoaDuLieuTrongRam = () => {
     setKhoDaTai(new Set());
@@ -8112,6 +8115,29 @@ Phải lưu dạng "Đơn đi đường", rồi kho tổng chụp ảnh xác nh�
    * lop bao ve that: quy tac Firestore moi la thu chan that su - nguoi chua
    * duyet co goi thang vao co so du lieu cung khong doc duoc gi.
    */
+  // App đã dừng vận hành: chỉ admin đi tiếp, kể cả người đang mở sẵn app.
+  // Xét thêm email để admin không thấy thoáng màn này lúc hồ sơ chưa đọc xong.
+  if (user && biKhoaApp(userRole) && auth.currentUser?.email?.toLowerCase() !== OWNER_EMAIL) {
+    return (
+      <div className="min-h-screen bg-bg-main flex items-center justify-center p-6 font-sans">
+        <div className="w-full max-w-md bg-white rounded-3xl p-8 sm:p-12 border border-slate-200 premium-shadow text-center space-y-6">
+          <div className="w-16 h-16 mx-auto rounded-3xl bg-slate-100 flex items-center justify-center">
+            <Lock className="w-8 h-8 text-slate-600" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">App đã dừng vận hành</h2>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              App ngừng sử dụng từ ngày {NGAY_DUNG}. Dữ liệu cũ vẫn được giữ. Cần tra cứu thì liên hệ quản trị viên.
+            </p>
+          </div>
+          <Button variant="outline" className="w-full" onClick={() => void handleLogout(true)}>
+            <LogOut className="w-4 h-4" /> Đăng xuất
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   // Đứng TRƯỚC màn hình chờ duyệt: chưa đọc được hồ sơ thì chưa biết người này
   // đang chờ duyệt hay đã là quản trị, nói bừa cái nào cũng sai.
   if (user && loiHoSo) {
